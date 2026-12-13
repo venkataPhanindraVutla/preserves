@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mid-Century Glass — write a Places note</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&family=Instrument+Serif:ital@1&family=Caveat:wght@500&display=swap">
+<style>
+body{margin:0;background:#F1E8D6}
+a{color:#2F7F7A}a:hover{color:#1F5C58}
+input:focus{outline:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#F1E8D6;color:#2B2420;font-family:Jost,system-ui,sans-serif;display:flex;flex-direction:column">
+
+<div style="position:relative;height:430px;flex:none;overflow:hidden">
+<svg role="img" aria-label="Map, centred on your current location" width="390" height="430" viewBox="0 0 390 430" style="position:absolute;inset:0">
+<rect width="390" height="430" fill="#EDE3CF"/>
+<path d="M-20 300C60 270 120 320 200 290S330 230 410 250V330C330 310 270 360 200 370S60 350-20 380Z" fill="#9CC6BF"/>
+<rect x="30" y="60" width="120" height="90" rx="14" fill="#C9D6B5"/>
+<rect x="250" y="120" width="110" height="70" rx="14" fill="#C9D6B5"/>
+<g stroke="#FFF8EC" stroke-linecap="round" fill="none"><path d="M-10 200H400" stroke-width="14"/><path d="M190-10V440" stroke-width="12"/><path d="M-10 40L400 160" stroke-width="8"/><path d="M60 -10V440M300-10V440M-10 410H400" stroke-width="6"/></g>
+<path d="M150 296L230 288" stroke="#FFF8EC" stroke-width="10" stroke-linecap="round"/>
+<circle cx="195" cy="236" r="46" fill="#D9643A" fill-opacity=".14"/>
+<path d="M195 252c-15-17-24-30-24-41a24 24 0 0 1 48 0c0 11-9 24-24 41z" fill="#D9643A" stroke="#2B2420" stroke-width="2"/>
+<circle cx="195" cy="211" r="8" fill="#FFF8EC"/>
+<ellipse cx="195" cy="256" rx="10" ry="3" fill="#2B2420" fill-opacity=".25"/>
+</svg>
+<div style="position:absolute;left:24px;right:24px;top:20px;display:flex;align-items:center;justify-content:space-between">
+<a href="F-Circle.dc.html" aria-label="Close" style="width:44px;height:44px;border-radius:50%;color:#2B2420;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 20px rgba(43,36,32,.12);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+<div style="height:36px;padding:0 14px;border-radius:999px;display:flex;align-items:center;font-size:13px;font-weight:500;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));border:1px solid rgba(255,255,255,.75);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">Week 11 · Places</div>
+<div style="width:44px"></div>
+</div>
+<button style="position:absolute;right:24px;bottom:56px;height:44px;padding:0 14px;border-radius:999px;color:#2B2420;font-family:inherit;font-weight:500;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));border:1px solid rgba(255,255,255,.75);box-shadow:0 8px 20px rgba(43,36,32,.12);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Where I am</button>
+<div style="position:absolute;left:24px;bottom:66px;font-size:13px;font-weight:500;color:#2B2420">Drag the map to move the pin</div>
+</div>
+
+<div style="position:relative;margin-top:-30px;flex:1;border-radius:28px 28px 0 0;padding:22px 24px 26px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(180deg,rgba(255,250,240,.92),#F1E8D6 40%);box-shadow:0 -10px 30px rgba(43,36,32,.12),inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">
+<h1 style="margin:0;font-weight:500;font-size:28px;line-height:1.08;letter-spacing:-.01em">Where <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:34px">were</span> you?</h1>
+<div style="display:flex;flex-direction:column;gap:6px">
+<label for="place" style="font-size:12px;font-weight:600;letter-spacing:.22em">NAME THIS PLACE</label>
+<input id="place" value="The chai stall by the bridge" style="height:50px;box-sizing:border-box;padding:0 16px;border-radius:16px;border:1px solid rgba(43,36,32,.18);background:#FFF8EC;font-family:inherit;font-size:16px;color:#2B2420">
+</div>
+<div style="display:flex;gap:10px">
+<button style="flex:1;height:48px;border-radius:999px;border:1px solid rgba(43,36,32,.18);background:#FFF8EC;color:#2B2420;font-family:inherit;font-weight:500;font-size:14px;cursor:pointer">Add a line</button>
+<button style="flex:1;height:48px;border-radius:999px;border:1px solid rgba(43,36,32,.18);background:#FFF8EC;color:#2B2420;font-family:inherit;font-weight:500;font-size:14px;cursor:pointer">Add a photo</button>
+</div>
+<div style="font-size:13px;line-height:1.4">On 30 June your places come back as a map of your half-year.</div>
+<button style="margin-top:auto;height:58px;border-radius:999px;border:0;background:#2B2420;color:#FFF8EC;font-family:inherit;font-weight:500;font-size:16px;cursor:pointer">Pin it and drop it in</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

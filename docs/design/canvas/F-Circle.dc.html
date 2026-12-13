@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mid-Century Glass — circle home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&family=Instrument+Serif:ital@1&display=swap">
+<style>
+body{margin:0;background:#F1E8D6}
+a{color:#2F7F7A}a:hover{color:#1F5C58}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#F1E8D6;color:#2B2420;font-family:Jost,system-ui,sans-serif;padding:20px 24px 26px;display:flex;flex-direction:column;gap:16px">
+<div aria-hidden="true" style="position:absolute;left:-80px;top:-60px;width:240px;height:240px;border-radius:50%;background:#E3A83B"></div>
+<div aria-hidden="true" style="position:absolute;right:-110px;top:380px;width:320px;height:180px;border-radius:55% 45% 60% 40% / 65% 55% 45% 35%;background:#2F7F7A;transform:rotate(18deg)"></div>
+<div aria-hidden="true" style="position:absolute;left:-40px;top:470px;width:200px;height:200px;border-radius:50%;background:#D9643A"></div>
+<div aria-hidden="true" style="position:absolute;left:120px;top:250px;width:160px;height:80px;border-radius:160px 160px 0 0;background:#8A8F4A"></div>
+<svg aria-hidden="true" width="64" height="64" viewBox="0 0 80 80" style="position:absolute;right:40px;top:120px" stroke="#2B2420" stroke-width="1.6" stroke-linecap="round"><path d="M40 6v68M6 40h68M16 16l48 48M64 16L16 64"/><circle cx="40" cy="40" r="4" fill="#2B2420"/></svg>
+
+<div style="position:relative;display:flex;align-items:center;justify-content:space-between;height:44px">
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">YOUR CIRCLE</div>
+<button style="height:44px;padding:0 18px;border-radius:999px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 20px rgba(43,36,32,.12);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);color:#2B2420;font-family:inherit;font-weight:500;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Invite</button>
+</div>
+
+<div style="position:relative;display:flex;flex-direction:column;gap:10px">
+<h1 style="margin:0;font-weight:500;font-size:42px;line-height:1;letter-spacing:-.02em">Sunday <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:48px">Gang</span></h1>
+<div style="display:flex;align-items:center;gap:10px">
+<div style="display:flex;gap:5px">
+<div style="width:26px;height:26px;border-radius:50%;background:#2F7F7A;color:#FFF8EC;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">P</div>
+<div style="width:26px;height:26px;border-radius:50%;background:#E3A83B;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">S</div>
+<div style="width:26px;height:26px;border-radius:50%;background:#D9643A;color:#FFF8EC;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">A</div>
+<div style="width:26px;height:26px;border-radius:50%;background:#8A8F4A;color:#FFF8EC;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">M</div>
+<div style="width:26px;height:26px;border-radius:50%;background:#2B2420;color:#FFF8EC;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">Y</div>
+</div>
+<div style="font-size:13px;color:#5E5249">You and 4 friends</div>
+</div>
+</div>
+
+<div style="position:relative;display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(43,36,32,.06),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">
+<div style="font-weight:600;font-size:46px;line-height:1;letter-spacing:-.02em">108</div>
+<div style="font-size:14px;line-height:1.35">days until the jars open<br><span style="color:#5E5249">30 June · 8 pm</span></div>
+</div>
+
+<div style="position:relative;display:flex;align-items:baseline;justify-content:space-between">
+<h2 style="margin:0;font-size:12px;font-weight:600;letter-spacing:.22em">JARS</h2>
+<div style="font-size:13px;color:#5E5249">1 waiting on you</div>
+</div>
+
+<div style="position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<sc-for list="{{jars}}" as="j" hint-placeholder-count="4">
+<a href="F-Jar.dc.html" style="height:136px;box-sizing:border-box;padding:14px;border-radius:26px;text-decoration:none;color:#2B2420;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(43,36,32,.06),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">
+<div style="display:flex;align-items:flex-start;justify-content:space-between">
+<dc-import name="RealJar" width="{{44}}" level="{{j.level}}" tag="" animate="{{false}}" hint-size="44px,58px"></dc-import>
+<div style="font-weight:600;font-size:28px;line-height:1">{{j.count}}</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<div style="font-weight:500;font-size:18px;line-height:1.1">{{j.name}}</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#5E5249">
+<sc-if value="{{j.isPrivate}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></sc-if>
+<sc-if value="{{j.isShared}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="14" height="12" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><circle cx="19" cy="8" r="4"/><path d="M2 21c1-4 4-6 7-6s6 2 7 6M12 21c1-4 4-6 7-6s6 2 7 6"/></svg></sc-if>
+<span>{{j.who}}</span>
+</div>
+</div>
+</a>
+</sc-for>
+</div>
+
+<div style="position:relative;display:flex;flex-direction:column;gap:8px">
+<h2 style="margin:0;font-size:12px;font-weight:600;letter-spacing:.22em">JUST YOU TWO</h2>
+<a href="F-Jar.dc.html" style="display:flex;align-items:center;gap:12px;padding:8px 16px 8px 10px;border-radius:22px;text-decoration:none;color:#2B2420;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">
+<dc-import name="RealJar" width="{{36}}" level="{{0.28}}" tag="" animate="{{false}}" hint-size="36px,47px"></dc-import>
+<div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0"><span style="font-weight:500;font-size:16px">You &amp; Priya · Beauty</span><span style="font-size:12px;color:#5E5249">You two read it on 30 June</span></div>
+<span style="font-weight:600;font-size:22px">6</span>
+</a>
+</div>
+
+<a href="F-NewJar.dc.html" style="position:relative;margin-top:auto;height:56px;border-radius:999px;border:1.5px dashed #2B2420;background:rgba(255,255,255,.35);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);color:#2B2420;font-family:Jost,sans-serif;font-weight:500;font-size:15px;text-decoration:none;display:flex;align-items:center;justify-content:center">Start a new jar</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const jars = [
+      ['Beauty', '#D9643A', 11, 'Only you read yours', true, .45],
+      ['Songs', '#2F7F7A', 9, 'Only you read yours', true, .38],
+      ['Out of context', '#E3A83B', 23, 'Everyone reads all', false, .7],
+      ['Firsts', '#8C5A3C', 4, 'Only you read yours', true, .2]
+    ];
+    return { jars: jars.map(([n, t, k, w, p, f]) => ({ name: n, tint: t, count: k, who: w, isPrivate: p, isShared: !p, level: f, fillH: Math.round(30 * f), fillY: 45 - Math.round(30 * f) })) };
+  }
+}
+</script>
+</body>
+</html>

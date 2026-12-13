@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jar — Foundations (Mid-Century Glass)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&family=Instrument+Serif:ital@1&display=swap">
+<style>
+body{margin:0;background:#F1E8D6}
+a{color:#2F7F7A}a:hover{color:#1F5C58}
+</style>
+</helmet>
+<div style="width:1800px;height:1100px;box-sizing:border-box;position:relative;overflow:hidden;background:#F1E8D6;color:#2B2420;font-family:Jost,system-ui,sans-serif;padding:56px 64px;display:flex;flex-direction:column;gap:36px">
+<div aria-hidden="true" style="position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;background:#E3A83B"></div>
+<div aria-hidden="true" style="position:absolute;left:560px;top:560px;width:420px;height:240px;border-radius:55% 45% 60% 40% / 65% 55% 45% 35%;background:#2F7F7A;transform:rotate(-10deg)"></div>
+<div aria-hidden="true" style="position:absolute;left:760px;top:470px;width:200px;height:100px;border-radius:200px 200px 0 0;background:#D9643A"></div>
+
+<div style="position:relative;display:flex;align-items:baseline;gap:20px">
+<h1 style="margin:0;font-weight:500;font-size:56px;letter-spacing:-.02em;line-height:1">Jar <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:64px">foundations</span></h1>
+<div style="font-size:16px;color:#5E5249">Mid-Century Glass · minimal, retro, frosted · light and dark are equal themes</div>
+</div>
+
+<div style="position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;flex:1;min-height:0">
+
+<div style="display:flex;flex-direction:column;gap:22px">
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">COLOUR · SEMANTIC TOKENS</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<sc-for list="{{core}}" as="c" hint-placeholder-count="9">
+<div style="display:flex;align-items:center;gap:10px"><div style="{{c.chip}}"></div><div style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:600">{{c.name}}</span><span style="font-size:12px;color:#5E5249">{{c.hex}}</span></div></div>
+</sc-for>
+</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em;margin-top:6px">ONE COLOUR PER JAR KIND</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+<sc-for list="{{kinds}}" as="k" hint-placeholder-count="8">
+<div style="display:flex;flex-direction:column;gap:6px"><div style="{{k.chip}}"></div><span style="font-size:13px;font-weight:500">{{k.name}}</span></div>
+</sc-for>
+</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em;margin-top:6px">DARK THEME · SAME ROLES</div>
+<div style="display:flex;gap:10px;padding:14px;border-radius:20px;background:#1E1915">
+<sc-for list="{{dark}}" as="d" hint-placeholder-count="6">
+<div style="display:flex;flex-direction:column;gap:6px;align-items:center"><div style="{{d.chip}}"></div><span style="font-size:11px;color:#BFB2A0">{{d.name}}</span></div>
+</sc-for>
+</div>
+<div style="font-size:13px;color:#5E5249;line-height:1.45">Status is always a word plus a mark: "Filled this week ✓", "Not yet". Never colour alone. Text pairs pass 4.5:1 in both themes; plain teal is for shapes only (3.9:1 on cream).</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:22px">
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">TYPE · JOST + ONE SERIF WORD</div>
+<div style="display:flex;flex-direction:column;gap:12px;padding:20px 22px;border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">
+<div style="font-weight:500;font-size:34px;line-height:1.05;letter-spacing:-.01em">Display 34 <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:40px">accent</span></div>
+<div style="font-weight:500;font-size:20px">Title 20 · Jost Medium</div>
+<div style="font-size:15px;line-height:1.45">Body 15 · Jost Regular. Short sentences, second person, no exclamation marks.</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">LABEL 12 · CAPS · +0.22EM</div>
+<div style="font-weight:600;font-size:28px;font-variant-numeric:tabular-nums">108 · 11 · 47 <span style="font-size:13px;font-weight:400;color:#5E5249">numbers: semibold, tabular</span></div>
+</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">GLASS RECIPE · ONLY OVER COLOUR</div>
+<div style="font-size:13px;line-height:1.55;color:#2B2420;padding:16px 18px;border-radius:20px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);font-family:ui-monospace,Menlo,monospace">fill: 135° white 66% → 20%<br>edge: 1px white 75% + inner top light<br>shadow: 0 14 34 ink 13%<br>backdrop: blur 26 · saturate 170%<br>radius: pane 24 · card 26 · pill full</div>
+<div style="font-size:13px;color:#5E5249;line-height:1.45">A pane only frosts when a sun, boomerang or arch sits behind it, so every screen places one or two shapes under its panes. Reduce transparency → solid cream panes.</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">SIZES</div>
+<div style="font-size:13px;line-height:1.55">Primary button 58 tall, full width, bottom of screen · touch targets ≥ 44 · one primary per screen · screen padding 24</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:18px">
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em">MOTION · WHERE EACH PRINCIPLE LIVES</div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<sc-for list="{{motion}}" as="m" hint-placeholder-count="10">
+<div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;font-size:13px;line-height:1.35"><span style="font-weight:600">{{m.k}}</span><span style="color:#3D342E">{{m.v}}</span></div>
+</sc-for>
+</div>
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em;margin-top:4px">UX LAWS</div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<sc-for list="{{laws}}" as="m" hint-placeholder-count="8">
+<div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;font-size:13px;line-height:1.35"><span style="font-weight:600">{{m.k}}</span><span style="color:#3D342E">{{m.v}}</span></div>
+</sc-for>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const chip = (c, s) => 'width:' + s + 'px;height:' + s + 'px;border-radius:' + (s > 40 ? 16 : 12) + 'px;background:' + c + ';box-shadow:inset 0 0 0 1px rgba(43,36,32,.12)';
+    const core = [['ground','#F1E8D6'],['paper','#FFF8EC'],['ink','#2B2420'],['ink muted','#5E5249'],['teal · shapes','#2F7F7A'],['teal · text','#1F5C58'],['mustard · sun','#E3A83B'],['terracotta · warm','#D9643A'],['olive','#8A8F4A']].map(([n,h]) => ({ name: n, hex: h, chip: chip(h, 40) }));
+    const kinds = [['Beauty','#D9643A'],['Worries','#4F6D8A'],['Firsts','#8C5A3C'],['Lessons','#8A8F4A'],['Letters','#D98C8C'],['Songs','#2F7F7A'],['Places','#9DB39A'],['Out of context','#E3A83B']].map(([n,h]) => ({ name: n, chip: 'height:44px;border-radius:14px;background:' + h }));
+    const dark = [['ground','#1E1915'],['ink','#F3EAD8'],['muted','#BFB2A0'],['teal','#4FA39D'],['mustard','#E8B451'],['terra','#E07A52']].map(([n,h]) => ({ name: n, chip: chip(h, 36) }));
+    const motion = [
+      ['Anticipation', 'The note lifts 4 px before it drops'],
+      ['Arcs', 'It falls on a curve into the jar, not a straight line'],
+      ['Squash & stretch', 'It lands, squashes 6%, settles'],
+      ['Follow-through', 'The jar wobbles 2° and the tag swings'],
+      ['Slow in & out', 'Every curve eased, never linear'],
+      ['Staging', 'One thing moves at a time; the rest holds still'],
+      ['Timing', 'Taps answer in under 120 ms; UI moves under 300 ms'],
+      ['Exaggeration', 'Kept for the seal and opening day only'],
+      ['Solid drawing', 'The real jar: thick glass, lid, twine, folded paper'],
+      ['Reduce motion', 'Everything jumps to its resting state']
+    ].map(([k,v]) => ({ k, v }));
+    const laws = [
+      ['Fitts', 'Drop button big, full width, at the thumb'],
+      ['Hick', '8 jar kinds, 3 ways to share: no more'],
+      ['Miller', 'Jars in groups of up to 7 per circle'],
+      ['Doherty', 'A note saves on the phone instantly, uploads later'],
+      ['Postel', 'Invite codes take spaces and lower case'],
+      ['Jakob', 'Lists, cards and sheets work like any phone app'],
+      ['Frequency', 'Weekly drop is quick; twice-a-year opening is the show']
+    ].map(([k,v]) => ({ k, v }));
+    return { core, kinds, dark, motion, laws };
+  }
+}
+</script>
+</body>
+</html>
