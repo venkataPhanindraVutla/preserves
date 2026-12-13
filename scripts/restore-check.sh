@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Restores a backup tarball (from scripts/backup.sh) into the LOCAL supabase stack and prints row/object counts.
 # Usage: scripts/restore-check.sh <tarball> [--yes]
+# Restore path: migrated database -> wipe -> data.sql with triggers off -> files. (roles.sql and schema.sql in the tarball are reference only.)
 # It WIPES the local stack's data first (jar-app local stack, db port 55322 only).
 set -euo pipefail
 
@@ -26,21 +27,16 @@ tar -xzf "$tarball" -C "$work"
 dir=$(echo "$work"/jar-backup-*)
 [ -f "$dir/data.sql" ] || { echo "not a jar backup: data.sql missing" >&2; exit 1; }
 
-# Wipe: bucket files, then every public table, auth users (cascades) (buckets come from the migrations).
+# Wipe: bucket files (folder by folder: removing a bucket itself would lose its settings), then the tables.
 for bucket in photos voice; do
-  supabase storage rm --experimental --yes -r "ss:///$bucket" >/dev/null 2>&1 || true  # an empty bucket makes rm complain
+  for owner in $(run_psql "$db_url" -At -c "select distinct split_part(name, '/', 1) from storage.objects where bucket_id = '$bucket'"); do
+    supabase storage rm --experimental --yes -r "ss:///$bucket/$owner" >/dev/null
+  done
 done
-run_psql "$db_url" -q <<'SQL'
-set client_min_messages = warning;
-do $$ declare t text; begin
-  for t in select format('%I.%I', schemaname, tablename) from pg_tables where schemaname = 'public' loop
-    execute 'truncate ' || t || ' cascade';
-  end loop;
-end $$;
-truncate auth.users cascade;
-SQL
+run_psql "$db_url" -q < supabase/restore-wipe.sql
 
-run_psql "$db_url" -q < "$dir/data.sql" >/dev/null
+# Load with triggers off (the on_auth_user_created trigger would otherwise insert profiles that data.sql also has).
+{ echo "set session_replication_role = replica;"; cat "$dir/data.sql"; echo "reset session_replication_role;"; } | run_psql "$db_url" -q >/dev/null
 for bucket in photos voice; do
   [ -z "$(ls -A "$dir/storage/$bucket")" ] || supabase storage cp --experimental -r "$dir/storage/$bucket/." "ss:///$bucket" >/dev/null
 done
@@ -53,4 +49,7 @@ union all select 'jars', count(*) from public.jars
 union all select 'jar_members', count(*) from public.jar_members
 union all select 'profiles', count(*) from public.profiles
 union all select 'objects in ' || bucket_id, count(*) from storage.objects group by bucket_id
+union all select 'notes whose media file is missing', count(*) from public.notes n
+  where (n.photo_path is not null and not exists (select 1 from storage.objects o where o.bucket_id = 'photos' and o.name = n.photo_path))
+     or (n.voice_path is not null and not exists (select 1 from storage.objects o where o.bucket_id = 'voice' and o.name = n.voice_path))
 SQL

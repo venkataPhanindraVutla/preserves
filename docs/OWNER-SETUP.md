@@ -60,6 +60,8 @@ Without all four `RELEASE_*` keys, the release build still works but the APK is 
 
 A GitHub Actions job dumps the database and the `photos` and `voice` buckets every day at 21:00 UTC and keeps the result for 30 days. Running it also keeps the free Supabase project awake. After uploading, it removes storage folders that belong to deleted accounts (it refuses if that would delete more than 3 folders or 20% of them, or if there are no profiles).
 
+The backup artifact is **not encrypted**: it holds every friend's notes and media, readable by anyone with access to the repository. Keep the repository private; the workflow refuses to run on a public one.
+
 Do this **before 1 January**:
 
 1. Create a private GitHub repository and push this project to it.
@@ -72,3 +74,16 @@ Do this **before 1 January**:
 5. Start the local stack (`supabase start`) and run `scripts/restore-check.sh path/to/jar-backup-<date>.tar.gz`. It wipes the local stack's data, restores the backup into it and prints row counts (notes, circles, jars, jar_members, profiles) and the object count per bucket. Compare them with the dashboard.
 
 To try the scripts without the hosted project: `supabase start`, load `supabase/seed-check.sql`, run `scripts/backup.sh --local`, then `scripts/restore-check.sh` on the result.
+
+### Restoring into a new hosted project
+
+The tarball holds `data.sql` (public and auth data), the `storage/` files, and `roles.sql` and `schema.sql` for reference only (they will not load into a project that already has Supabase's managed schemas). The restore path is:
+
+1. Create a new Supabase project and note its database URL and project ref.
+2. `supabase link --project-ref <ref>` then `supabase db push` to apply the migrations.
+3. Empty the seeded rows: `psql "<db url>" -f supabase/restore-wipe.sql`.
+4. Load the data with triggers off (the signup trigger would otherwise insert profiles that `data.sql` already contains):
+   `{ echo "set session_replication_role = replica;"; cat data.sql; echo "reset session_replication_role;"; } | psql "<db url>"`
+5. Upload the files with `supabase storage cp --experimental --remote=<ref> -r storage/photos/. ss:///photos`, and the same for `voice`.
+
+`scripts/restore-check.sh` does exactly this against the local stack.
