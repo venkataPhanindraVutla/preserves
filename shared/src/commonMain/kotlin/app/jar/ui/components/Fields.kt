@@ -1,0 +1,97 @@
+package app.jar.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.jar.ui.theme.Jar
+import app.jar.ui.theme.JarDims
+
+private val FieldShape = RoundedCornerShape(16.dp)
+private const val CODE_LENGTH = 6
+
+/** A paper field with a caps label above it. [label] is also its accessibility name. */
+@Composable
+fun JarField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val c = Jar.colors
+    var focused by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label.uppercase(), style = Jar.type.label.copy(color = c.inkMuted))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = Jar.type.body,
+            cursorBrush = SolidColor(c.ink),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            modifier = Modifier.fillMaxWidth().height(JarDims.touch + 4.dp).onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = label; if (error != null) error(error) },
+            decorationBox = { inner ->
+                Box(
+                    Modifier.background(c.paper, FieldShape).border(if (focused) 2.dp else 1.dp, if (error != null) c.terracotta else if (focused) c.ink else c.inkMuted, FieldShape).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) { inner() }
+            },
+        )
+        if (error != null) Text(error, style = Jar.type.body.copy(color = c.ink))
+    }
+}
+
+/** Six boxes driven by one hidden field, so paste and autofill fill them all. */
+@Composable
+fun CodeBoxes(value: String, onValueChange: (String) -> Unit, description: String, error: Boolean, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+    val c = Jar.colors
+    BasicTextField(
+        value = value,
+        onValueChange = { onValueChange(it.filter(Char::isDigit).take(CODE_LENGTH)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
+        decorationBox = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(CODE_LENGTH) { i ->
+                    val active = i == value.length.coerceAtMost(CODE_LENGTH - 1)
+                    Box(
+                        Modifier.weight(1f).height(JarDims.button).background(c.paper, FieldShape)
+                            .border(if (active) 2.dp else 1.dp, if (error) c.terracotta else if (active) c.ink else c.inkMuted, FieldShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(value.getOrNull(i)?.toString().orEmpty(), style = Jar.type.number, textAlign = TextAlign.Center) }
+                }
+            }
+        },
+    )
+}

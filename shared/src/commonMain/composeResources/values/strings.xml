@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_title">Jar</string>
+
+    <!-- Messages (app.jar.account.Msg) -->
+    <string name="msg_enter_full_email">Enter a full email address.</string>
+    <string name="msg_wrong_code">That code didn't work. Check it or send a new one.</string>
+    <string name="msg_rate_limited">Too many tries. Wait a minute and send a new code.</string>
+    <string name="msg_no_signal">No signal. Try again when you're back online.</string>
+    <string name="msg_something_wrong">Something went wrong. Try again.</string>
+    <string name="msg_no_circle_with_code">No circle with that code</string>
+    <string name="msg_no_jar_with_code">No jar with that code</string>
+    <string name="msg_jar_full">This jar already has two people</string>
+    <string name="msg_too_many_join_tries">Too many tries. Try again in an hour.</string>
+    <string name="msg_already_member">You're already in that one.</string>
+
+    <!-- Jar kinds -->
+    <string name="kind_beauty">Beauty</string>
+    <string name="kind_worries">Worries</string>
+    <string name="kind_firsts">Firsts</string>
+    <string name="kind_lessons">Lessons</string>
+    <string name="kind_letters">Letters</string>
+    <string name="kind_songs">Songs</string>
+    <string name="kind_places">Places</string>
+    <string name="kind_out_of_context">Out of context</string>
+
+    <!-- Sign in -->
+    <string name="signin_tagline">One small note a week. Opened twice a year, with the people you love.</string>
+    <string name="signin_google">Continue with Google</string>
+    <string name="signin_email_cta">Email me a 6-digit code</string>
+    <string name="signin_email_send">Send the code</string>
+    <string name="signin_email_label">Your email</string>
+    <string name="signin_no_passwords">No passwords to remember.</string>
+    <string name="code_title_prefix">Check your </string>
+    <string name="code_title_accent">email</string>
+    <string name="code_sent_to">We sent a 6-digit code to %1$s.</string>
+    <string name="code_boxes_description">Sign-in code, 6 digits</string>
+    <string name="code_verify">Sign in</string>
+    <string name="code_resend">Send a new code</string>
+    <string name="code_resend_in">Send a new code in %1$s</string>
+    <string name="code_change_email">Use a different email</string>
+
+    <!-- First run and profile -->
+    <string name="first_run_title_prefix">What should we call </string>
+    <string name="first_run_title_accent">you?</string>
+    <string name="first_run_lead">Your circle sees this name next to the notes you share.</string>
+    <string name="first_run_continue">Start my jar</string>
+    <string name="profile_title_prefix">Your </string>
+    <string name="profile_title_accent">profile</string>
+    <string name="profile_name_label">Your name</string>
+    <string name="profile_avatar_label">Pick a face</string>
+    <string name="profile_avatar_description">Face %1$s</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Saved ✓</string>
+    <string name="profile_sign_out">Sign out</string>
+    <string name="profile_delete">Delete account</string>
+    <string name="profile_back">Back</string>
+    <string name="delete_title">Delete your account?</string>
+    <string name="delete_body">This removes your account and every note you wrote. It can't be undone.</string>
+    <string name="delete_type_label">Type DELETE to confirm</string>
+    <string name="delete_confirm">Delete forever</string>
+    <string name="delete_keep">Keep my account</string>
+</resources>

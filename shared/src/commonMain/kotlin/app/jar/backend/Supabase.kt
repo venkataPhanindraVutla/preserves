@@ -24,3 +24,7 @@ fun createSupabase(url: String, anonKey: String, engine: HttpClientEngine? = nul
         install(Postgrest)
         install(Storage)
     }
+
+/** The production wiring for the platform shells, so they need no Supabase types of their own. */
+fun createAuthRepository(url: String, anonKey: String, scope: kotlinx.coroutines.CoroutineScope): app.jar.account.AuthRepository =
+    app.jar.account.SupabaseAuthRepository(createSupabase(url, anonKey), scope)
