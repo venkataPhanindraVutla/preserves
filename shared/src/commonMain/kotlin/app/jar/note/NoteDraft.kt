@@ -1,0 +1,40 @@
+package app.jar.note
+
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+@Serializable
+data class NoteDraft(
+    val id: String,
+    val jarId: String,
+    val kind: JarKind,
+    val writtenAt: Instant,
+    val body: String = "",
+    val linkUrl: String? = null,
+    val placeName: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val photoFile: String? = null,
+    val voiceFile: String? = null,
+)
+
+enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace, NotAllowed }
+
+private val httpLink = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
+
+/** Mirrors note_valid in the database (paths aside: files are named by the client at upload). */
+fun NoteDraft.problem(): DraftProblem? {
+    val hasPlace = placeName != null || lat != null || lng != null
+    if (linkUrl != null && !kind.allowsLink) return DraftProblem.NotAllowed
+    if (photoFile != null && !kind.allowsPhoto) return DraftProblem.NotAllowed
+    if (hasPlace && !kind.allowsPlace) return DraftProblem.NotAllowed
+    if (body.length > kind.maxBody) return DraftProblem.TooLong
+    if (linkUrl != null && (linkUrl.length > 2000 || !httpLink.matches(linkUrl))) return DraftProblem.BadLink
+    if (kind.allowsPlace) {
+        val ok = !placeName.isNullOrBlank() && placeName.length <= 200 &&
+            lat != null && lat in -90.0..90.0 && lng != null && lng in -180.0..180.0
+        if (!ok) return DraftProblem.NeedsPlace
+    }
+    val empty = body.isBlank() && linkUrl == null && placeName == null && photoFile == null && voiceFile == null
+    return if (empty) DraftProblem.Empty else null
+}
