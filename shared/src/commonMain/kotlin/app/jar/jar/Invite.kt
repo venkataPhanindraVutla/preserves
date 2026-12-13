@@ -12,8 +12,8 @@ sealed interface Invite {
 private const val SCHEME = "app.jar://"
 private const val MAX_FROM = 40
 
-/** Same clean-up as CirclesModel: trimmed and upper case. */
-fun cleanCode(raw: String) = raw.trim().uppercase()
+/** Every whitespace character dropped and upper case, like join_circle and join_jar in SQL: "ab 12cd" is AB12CD. */
+fun cleanCode(raw: String) = raw.filterNot { it.isWhitespace() }.uppercase()
 
 fun parseInvite(link: String): Invite? {
     val rest = link.trim().takeIf { it.startsWith(SCHEME, ignoreCase = true) }?.substring(SCHEME.length) ?: return null

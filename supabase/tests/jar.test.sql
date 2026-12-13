@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(157);
+select plan(159);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -279,6 +279,15 @@ select tt.login('a0000000-0000-0000-0000-000000000005');
 select is(public.join_circle(' ab2c3d '), 'joined', 'join_circle normalises: lower case with spaces');
 select is(public.join_circle(' ab2c3d '), 'already_member', 'join_circle normalises: idempotent');
 select is(public.join_circle('ZZZZZZ'), 'not_found', 'join_circle normalises: unknown');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table circ3 as select * from public.create_circle('Third');
+create temp table jd3 as select * from public.create_duo('beauty');
+reset role;
+update public.circles set code = 'CD4E5F' where id = (select id from circ3);
+update public.jars set code = 'GH6J7K' where id = (select id from jd3);
+select tt.login('a0000000-0000-0000-0000-000000000005');
+select is(public.join_circle(E'cd 4e\t5f'), 'joined', 'code with inner space joins');
+select is(public.join_jar('GH6 J7K'), 'joined', 'duo code with inner space joins');
 select tt.login('a0000000-0000-0000-0000-000000000001');
 create temp table jd2 as select * from public.create_duo('songs');
 select tt.login('a0000000-0000-0000-0000-000000000006');

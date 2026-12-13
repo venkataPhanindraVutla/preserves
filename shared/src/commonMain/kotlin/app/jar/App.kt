@@ -100,6 +100,8 @@ class AppGraph(
     /** Whether the phone is online right now; editing a sent note needs it. */
     val online: @Composable () -> Boolean = { true },
     val share: (String) -> Unit,
+    /** Puts text on the clipboard. */
+    val copy: (String) -> Unit = {},
     val invite: MutableStateFlow<Invite?> = MutableStateFlow(null),
     /** A jar id from a tapped reminder, cleared once handled. */
     val openJar: MutableStateFlow<String?> = MutableStateFlow(null),
@@ -190,6 +192,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         is Route.CircleR -> CircleScreen(
             route.circle, remember(route) { CircleModel(route.circle, graph.circles, graph.jars, scope, cache) { graph.onRemindersChanged(it) } },
             onShare = graph.share,
+            onCopy = graph.copy,
             onNewJar = { jars, members -> stack.add(Route.NewJar(route.circle, jars, members.filter { it.userId != me })) },
             onOpenJar = { stack.add(Route.JarR(it)) },
             onLeave = { circles.leave(route.circle.id); pop() },

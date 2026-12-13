@@ -61,9 +61,10 @@ fun CircleScreen(
     onOpenJar: (String) -> Unit,
     onLeave: () -> Unit,
     onBack: () -> Unit,
+    onCopy: (String) -> Unit = {},
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack, model::setReminder)
+    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack, model::setReminder, onCopy)
 }
 
 @Composable
@@ -76,6 +77,7 @@ fun CircleContent(
     onLeave: () -> Unit,
     onBack: () -> Unit,
     onReminder: (Int, LocalTime) -> Unit = { _, _ -> },
+    onCopy: (String) -> Unit = {},
 ) {
     var leaving by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
@@ -94,6 +96,10 @@ fun CircleContent(
             AccentHeading(if (words.isEmpty()) "" else "$words ", circle.name.trim().substringAfterLast(' '))
             Text(stringResource(Res.string.circle_members, state.members.size), style = Theme.type.body.copy(color = Theme.colors.inkMuted))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { state.members.forEach { Text(it.avatar, style = Theme.type.title) } }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+                Text(stringResource(Res.string.duo_wait_code, circle.code), style = Theme.type.number)
+                TextAction(stringResource(Res.string.circle_copy_code), { onCopy(circle.code) })
+            }
             val (day, time) = state.reminder ?: (circle.reminderWeekday to circle.reminderTime)
             Text(
                 stringResource(Res.string.circle_reminder, stringResource(weekday(day)), time.toString().take(5)),

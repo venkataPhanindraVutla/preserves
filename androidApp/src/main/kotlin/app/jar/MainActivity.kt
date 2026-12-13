@@ -1,6 +1,8 @@
 package app.jar
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.ActivityCompat
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
             media = { id -> androidNoteMedia(drafts, id) },
             online = { rememberOnline() },
             share = ::share,
+            copy = ::copy,
             invite = invite,
             openJar = openJar,
             onRemindersChanged = { scheduleReminders(it) },
@@ -123,6 +126,10 @@ class MainActivity : ComponentActivity() {
 
     private fun openLink(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) { /* no browser: nothing to open */ }
+    }
+
+    private fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
     }
 
     private fun share(text: String) {

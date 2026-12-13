@@ -19,6 +19,8 @@ class InviteTest {
         assertEquals(cleanCode("  ab12cd "), "AB12CD")
     }
 
+    @Test fun innerSpacesAreDropped() = assertEquals("AB12CD", cleanCode("AB 12CD\t"))
+
     @Test fun badLinksAreIgnored() {
         assertNull(parseInvite("https://example.com/duo/ABC"))
         assertNull(parseInvite("app.jar://duo/"))

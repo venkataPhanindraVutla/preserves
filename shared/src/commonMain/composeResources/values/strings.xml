@@ -101,6 +101,7 @@
     <string name="circle_leave_body">You'll stop seeing its jars.</string>
     <string name="circle_leave_confirm">Leave</string>
     <string name="circle_leave_keep">Stay</string>
+    <string name="circle_copy_code">Copy code</string>
     <string name="circle_share">Join %1$s on Jar. Code: %2$s\n%3$s</string>
     <string name="who_private">Only you read yours</string>
     <string name="who_circle">Everyone reads all</string>

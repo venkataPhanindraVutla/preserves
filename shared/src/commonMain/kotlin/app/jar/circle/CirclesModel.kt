@@ -5,6 +5,7 @@ import app.jar.account.Notice
 import app.jar.jar.Jar
 import app.jar.jar.JarJoinResult
 import app.jar.jar.JarRepository
+import app.jar.jar.cleanCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,7 @@ class CirclesModel(private val circles: CircleRepository, private val jars: JarR
     fun leave(id: String) = run { circles.leave(id); load() }
 
     fun join(code: String) = run {
-        val notice = when (circles.join(clean(code))) {
+        val notice = when (circles.join(cleanCode(code))) {
             JoinResult.Joined -> null
             JoinResult.AlreadyMember -> Notice(Msg.ALREADY_MEMBER)
             JoinResult.NotFound -> Notice(Msg.NO_CIRCLE_WITH_CODE)
@@ -44,7 +45,7 @@ class CirclesModel(private val circles: CircleRepository, private val jars: JarR
     }
 
     fun joinDuo(code: String) = run {
-        val notice = when (jars.join(clean(code))) {
+        val notice = when (jars.join(cleanCode(code))) {
             JarJoinResult.Joined -> null
             JarJoinResult.AlreadyMember -> Notice(Msg.ALREADY_MEMBER)
             JarJoinResult.NotFound -> Notice(Msg.NO_JAR_WITH_CODE)
@@ -53,8 +54,6 @@ class CirclesModel(private val circles: CircleRepository, private val jars: JarR
         }
         load(); _state.value = _state.value.copy(error = notice)
     }
-
-    private fun clean(code: String) = code.trim().uppercase()
 
     private suspend fun load() {
         val (c, d) = try {

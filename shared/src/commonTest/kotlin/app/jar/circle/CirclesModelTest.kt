@@ -24,7 +24,7 @@ class CirclesModelTest {
     @Test
     fun codeIsTrimmedAndUppercased() = runTest {
         val m = CirclesModel(circles, jars, this)
-        m.join("  ab12cd "); advanceUntilIdle()
+        m.join("  ab 12cd "); advanceUntilIdle()
         assertEquals(listOf("AB12CD"), circles.joined)
         assertNull(m.state.value.error)
         assertEquals(false, m.state.value.joining)

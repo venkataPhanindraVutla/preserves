@@ -30,6 +30,17 @@ class CircleScreenTest {
     }
 
     @Test
+    fun showsTheCodeAndCopiesIt() {
+        var copied = ""
+        rule.setContent {
+            JarTheme { CircleContent(Circle("c1", "Sunday Gang", "K7M2QX", 7, LocalTime(18, 0)), CircleState(), {}, {}, {}, {}, {}, onCopy = { copied = it }) }
+        }
+        rule.onNodeWithText("Code K7M2QX").assertExists()
+        rule.onNodeWithText("Copy code").performClick()
+        kotlin.test.assertEquals("K7M2QX", copied)
+    }
+
+    @Test
     fun changingReminderSavesAndReschedules() {
         val saved = mutableListOf<Pair<Int, LocalTime>>()
         rule.setContent {
