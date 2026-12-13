@@ -1,0 +1,70 @@
+package app.jar.jar
+
+import app.jar.circle.Member
+import app.jar.circle.UserIdRow
+import app.jar.circle.profilesOf
+import app.jar.note.JarKind
+import app.jar.note.Visibility
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+interface JarRepository {
+    suspend fun jars(circleId: String): List<Jar>
+    /** The caller's duo jars, which belong to no circle. */
+    suspend fun duos(): List<Jar>
+    /** [visibility] is Private or Circle. */
+    suspend fun create(circleId: String, kind: JarKind, visibility: Visibility): Jar
+    suspend fun createDuo(kind: JarKind, friendId: String?): Jar
+    suspend fun join(code: String): JarJoinResult
+    suspend fun members(jarId: String): List<Member>
+    suspend fun summary(jarId: String): JarSummary
+    suspend fun streaks(jarId: String): List<Streak>
+}
+
+class SupabaseJarRepository(private val client: SupabaseClient) : JarRepository {
+    private val db get() = client.postgrest
+
+    override suspend fun jars(circleId: String) =
+        client.from("jars").select { filter { eq("circle_id", circleId) } }.decodeList<Jar>()
+
+    override suspend fun duos() =
+        client.from("jars").select { filter { eq("visibility", Visibility.Duo.key) } }.decodeList<Jar>()
+
+    override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility) =
+        db.rpc("create_jar", buildJsonObject {
+            put("p_circle_id", circleId); put("p_kind", kind.key); put("p_visibility", visibility.key)
+        }).decodeAs<Jar>()
+
+    // p_friend is left out when nobody is picked: the function's default is null.
+    override suspend fun createDuo(kind: JarKind, friendId: String?) =
+        db.rpc("create_duo", buildJsonObject {
+            put("p_kind", kind.key)
+            if (friendId != null) put("p_friend", friendId)
+        }).decodeAs<Jar>()
+
+    override suspend fun join(code: String) =
+        when (val r = db.rpc("join_jar", buildJsonObject { put("p_code", code.trim()) }).decodeAs<String>()) {
+            "joined" -> JarJoinResult.Joined
+            "already_member" -> JarJoinResult.AlreadyMember
+            "not_found" -> JarJoinResult.NotFound
+            "full" -> JarJoinResult.Full
+            "too_many_tries" -> JarJoinResult.TooManyTries
+            else -> error("unknown join_jar result: $r")
+        }
+
+    override suspend fun members(jarId: String): List<Member> {
+        val ids = client.from("jar_members").select { filter { eq("jar_id", jarId) } }
+            .decodeList<UserIdRow>().map { it.userId }
+        return client.profilesOf(ids)
+    }
+
+    // A table function comes back as a one-row array.
+    override suspend fun summary(jarId: String) =
+        db.rpc("jar_summary", buildJsonObject { put("p_jar_id", jarId) }).decodeList<JarSummary>().first()
+
+    override suspend fun streaks(jarId: String) =
+        db.rpc("jar_streaks", buildJsonObject { put("p_jar_id", jarId) }).decodeList<Streak>()
+}

@@ -16,6 +16,8 @@ data class NoteDraft(
     val lng: Double? = null,
     val photoFile: String? = null,
     val voiceFile: String? = null,
+    /** Set when the server refused this draft for good; kept so the UI can show it. */
+    val failed: DropResult? = null,
 )
 
 enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace, NotAllowed }

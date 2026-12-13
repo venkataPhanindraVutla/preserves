@@ -1,0 +1,87 @@
+package app.jar.note
+
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+private class FakeStore(drafts: List<NoteDraft>, val files: MutableMap<String, ByteArray> = mutableMapOf()) : DraftStore {
+    val drafts = drafts.associateBy { it.id }.toMutableMap()
+    override suspend fun save(d: NoteDraft) { drafts[d.id] = d }
+    override suspend fun all() = drafts.values.toList()
+    override suspend fun remove(id: String) {
+        drafts.remove(id)?.let { d -> listOfNotNull(d.photoFile, d.voiceFile).forEach { files.remove(it) } }
+    }
+    override suspend fun readFile(name: String) = files.getValue(name)
+}
+
+private class FakeNotes(private val onDrop: (Int, NoteDraft) -> DropResult) : NoteRepository {
+    val dropped = mutableListOf<String>()
+    val uploads = mutableListOf<String>()
+    override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) { uploads += "$bucket/$path" }
+    override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?): DropResult {
+        dropped += d.id
+        return onDrop(dropped.size, d)
+    }
+    override suspend fun editable(jarId: String) = emptyList<EditableNote>()
+    override suspend fun update(n: EditableNote) {}
+    override suspend fun delete(id: String) {}
+    override fun userId() = "u1"
+}
+
+private fun draft(id: String, photo: String? = null) =
+    NoteDraft(id, "j1", JarKind.Beauty, Instant.parse("2027-01-02T03:04:05Z"), body = "hi", photoFile = photo)
+
+class DraftUploaderTest {
+    @Test
+    fun retryAfterTimeoutMakesOneNote() = runTest {
+        val store = FakeStore(listOf(draft("a")))
+        val notes = FakeNotes { n, _ -> if (n == 1) throw RuntimeException("timeout") else DropResult.AlreadyDropped }
+        val up = DraftUploader(store, notes)
+        assertEquals(1, up.uploadAll())
+        assertEquals(1, store.drafts.size)
+        assertEquals(0, up.uploadAll())
+        assertTrue(store.drafts.isEmpty())
+        assertEquals(listOf("a", "a"), notes.dropped)
+    }
+
+    @Test
+    fun partialFailureKeepsRemainingDrafts() = runTest {
+        val store = FakeStore(listOf(draft("a"), draft("b"), draft("c")))
+        val notes = FakeNotes { n, _ -> if (n == 2) throw RuntimeException("offline") else DropResult.Dropped }
+        assertEquals(2, DraftUploader(store, notes).uploadAll())
+        assertEquals(setOf("b", "c"), store.drafts.keys)
+        assertEquals(listOf("a", "b"), notes.dropped)
+    }
+
+    @Test
+    fun filesDeletedOnlyAfterConfirm() = runTest {
+        val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
+        val notes = FakeNotes { _, _ -> throw RuntimeException("timeout") }
+        DraftUploader(store, notes).uploadAll()
+        assertEquals(listOf("photos/u1/a/photo.jpg"), notes.uploads)
+        assertTrue("a.jpg" in store.files)
+        assertTrue("a" in store.drafts)
+    }
+
+    @Test
+    fun confirmedDropRemovesFiles() = runTest {
+        val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
+        DraftUploader(store, FakeNotes { _, _ -> DropResult.Dropped }).uploadAll()
+        assertTrue(store.files.isEmpty())
+    }
+
+    @Test
+    fun invalidIsKeptAndMarked() = runTest {
+        val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
+        val notes = FakeNotes { _, _ -> DropResult.Invalid }
+        val up = DraftUploader(store, notes)
+        assertEquals(0, up.uploadAll())
+        assertEquals(DropResult.Invalid, assertNotNull(store.drafts["a"]).failed)
+        assertTrue("a.jpg" in store.files)
+        up.uploadAll()
+        assertEquals(1, notes.dropped.size, "a failed draft is not retried")
+    }
+}

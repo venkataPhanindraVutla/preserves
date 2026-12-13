@@ -1,0 +1,39 @@
+package app.jar.account
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Profile(
+    val id: String,
+    @SerialName("display_name") val displayName: String,
+    val avatar: String = "🫙",
+)
+
+class AuthFailure(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
+    enum class Reason { WRONG_OR_EXPIRED_CODE, RATE_LIMITED, NETWORK, OTHER }
+}
+
+/** Every message a screen can show. Android maps each to a string resource; [en] is the English source. */
+enum class Msg(val en: String) {
+    ENTER_FULL_EMAIL("Enter a full email address."),
+    WRONG_CODE("That code didn't work. Check it or send a new one."),
+    RATE_LIMITED("Too many tries. Wait a minute and send a new code."),
+    NO_SIGNAL("No signal. Try again when you're back online."),
+    SOMETHING_WRONG("Something went wrong. Try again."),
+}
+
+data class Notice(val msg: Msg) {
+    val en: String get() = msg.en
+}
+
+fun Throwable.notice(): Notice = Notice(
+    when ((this as? AuthFailure)?.reason) {
+        AuthFailure.Reason.WRONG_OR_EXPIRED_CODE -> Msg.WRONG_CODE
+        AuthFailure.Reason.RATE_LIMITED -> Msg.RATE_LIMITED
+        AuthFailure.Reason.NETWORK -> Msg.NO_SIGNAL
+        else -> Msg.SOMETHING_WRONG
+    },
+)
+
+fun normaliseEmail(raw: String): String = raw.trim().lowercase()

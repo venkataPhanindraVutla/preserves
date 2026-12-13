@@ -1,6 +1,26 @@
 package app.jar.note
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+
+object JarKindSerializer : KSerializer<JarKind> {
+    override val descriptor = PrimitiveSerialDescriptor("JarKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: JarKind) = encoder.encodeString(value.key)
+    override fun deserialize(decoder: Decoder) = decoder.decodeString().let { k -> JarKind.entries.first { it.key == k } }
+}
+
+object VisibilitySerializer : KSerializer<Visibility> {
+    override val descriptor = PrimitiveSerialDescriptor("Visibility", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: Visibility) = encoder.encodeString(value.key)
+    override fun deserialize(decoder: Decoder) = decoder.decodeString().let { k -> Visibility.entries.first { it.key == k } }
+}
+
 /** Mirrors the jar_kinds seed in the database. */
+@Serializable(with = JarKindSerializer::class)
 enum class JarKind(
     val key: String,
     val allowsPhoto: Boolean = false,
@@ -18,6 +38,7 @@ enum class JarKind(
     OutOfContext("out_of_context"),
 }
 
+@Serializable(with = VisibilitySerializer::class)
 enum class Visibility(val key: String) {
     Private("private"), Circle("circle"), Duo("duo");
 
