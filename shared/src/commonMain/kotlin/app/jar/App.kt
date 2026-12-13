@@ -94,8 +94,8 @@ class AppGraph(
     val invite: MutableStateFlow<Invite?> = MutableStateFlow(null),
     /** A jar id from a tapped reminder, cleared once handled. */
     val openJar: MutableStateFlow<String?> = MutableStateFlow(null),
-    /** A circle's reminder was muted or unmuted: the platform reschedules. */
-    val onRemindersChanged: () -> Unit = {},
+    /** A circle was muted or unmuted (null), or its day/time changed (its id): the platform reschedules. */
+    val onRemindersChanged: (circleId: String?) -> Unit = {},
     /** After the first successful drop: the platform may ask to post notifications. */
     val afterDrop: () -> Unit = {},
     /** The platform back gesture; a no-op where there is none. */
@@ -174,11 +174,11 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             ProfileScreen(
                 remember { ProfileModel(graph.auth, scope, gate.cachedProfile()) }, onBack = ::pop,
                 circles = mine, muted = mutedIds,
-                onMute = { id, m -> muted.set(id, m); mutedIds = muted.ids(); graph.onRemindersChanged() },
+                onMute = { id, m -> muted.set(id, m); mutedIds = muted.ids(); graph.onRemindersChanged(null) },
             )
         }
         is Route.CircleR -> CircleScreen(
-            route.circle, remember(route) { CircleModel(route.circle, graph.circles, graph.jars, scope) },
+            route.circle, remember(route) { CircleModel(route.circle, graph.circles, graph.jars, scope) { graph.onRemindersChanged(it) } },
             onShare = graph.share,
             onNewJar = { jars, members -> stack.add(Route.NewJar(route.circle, jars, members.filter { it.userId != me })) },
             onOpenJar = { stack.add(Route.JarR(it)) },

@@ -46,4 +46,23 @@ class ReminderWorkerTest {
         assertEquals(ReminderScheduler.DUOS, duo.name)
         assertEquals((6 * 24 + 9).hours, ReminderScheduler.delay(Instant.parse("2027-01-04T10:00:00+05:30"), duo))
     }
+
+    private val slot = Slot("remind-circle-c1", "c1", 3, kotlinx.datetime.LocalTime(18, 0))
+    private val open = Instant.parse("2027-01-06T19:00:00+05:30")
+
+    private fun run(now: Instant = open, muted: Set<String> = emptySet(), signedIn: Boolean = true, repo: JarRepository = Jars(emptySet())): Pair<List<String>, Int> {
+        val posted = mutableListOf<String>()
+        var generic = 0
+        runBlocking { remindOnce(slot, now, muted, { signedIn }, repo, { posted += it.id }, { generic++ }) }
+        return posted to generic
+    }
+
+    @Test fun signedOutPostsNothing() = assertEquals(emptyList<String>() to 0, run(signedIn = false))
+    @Test fun mutedCircleWorkerPostsNothing() = assertEquals(emptyList<String>() to 0, run(muted = setOf("c1")))
+    @Test fun nothingBeforeTheStart() = assertEquals(emptyList<String>() to 0, run(now = Instant.parse("2026-12-20T19:00:00+05:30")))
+    @Test fun offlineGivesOneGenericNotice() {
+        val down = object : JarRepository by Jars(emptySet()) { override suspend fun jars(circleId: String): List<Jar> = error("offline") }
+        assertEquals(emptyList<String>() to 1, run(repo = down))
+    }
+    @Test fun postsUnfilledJars() = assertEquals(listOf("a", "b") to 0, run())
 }

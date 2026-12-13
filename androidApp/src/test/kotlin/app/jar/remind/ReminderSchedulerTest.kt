@@ -51,4 +51,20 @@ class ReminderSchedulerTest {
         assertEquals(listOf(WorkInfo.State.ENQUEUED), states("remind-circle-c1"))
         assertTrue(ReminderScheduler.slots(listOf(wed, sun), setOf("c2")).none { it.circleId == "c2" })
     }
+
+    @Test
+    fun appStartKeepsUnchangedSlot() {
+        fun id(name: String) = WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get().first { !it.state.isFinished }.id
+        runBlocking { ReminderScheduler.apply(context, ReminderScheduler.slots(listOf(wed), emptySet()), monday) }
+        val first = id("remind-circle-c1")
+        // Opened again later with nothing changed: the queued run (maybe overdue) stays.
+        runBlocking { ReminderScheduler.apply(context, ReminderScheduler.slots(listOf(wed), emptySet()), Instant.parse("2027-01-06T19:30:00+05:30")) }
+        assertEquals(first, id("remind-circle-c1"))
+        // A real change of day or time replaces it, and so does a forced circle.
+        runBlocking { ReminderScheduler.apply(context, ReminderScheduler.slots(listOf(wed.copy(reminderWeekday = 4)), emptySet()), monday) }
+        val second = id("remind-circle-c1")
+        assertTrue(second != first)
+        runBlocking { ReminderScheduler.apply(context, ReminderScheduler.slots(listOf(wed.copy(reminderWeekday = 4)), emptySet()), monday, replace = setOf("remind-circle-c1")) }
+        assertTrue(id("remind-circle-c1") != second)
+    }
 }

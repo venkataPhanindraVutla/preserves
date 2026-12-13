@@ -49,14 +49,17 @@ class MainActivity : ComponentActivity() {
             share = ::share,
             invite = invite,
             openJar = openJar,
-            onRemindersChanged = ::scheduleReminders,
+            onRemindersChanged = { scheduleReminders(it) },
             afterDrop = ::askToNotify,
             backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
         )
         // Only a fresh launch: a recreated activity would replay the link.
         if (savedInstanceState == null) takeInvite(intent)
-        // The weekly reminders are re-planned on every open.
-        scheduleReminders()
+        // Re-planned on every open and on sign-in; cancelled on sign-out or account delete.
+        lifecycleScope.launch {
+            backend.auth.awaitLoaded()
+            backend.auth.signedInUserId.collect { if (it == null) ReminderScheduler.cancelAll(applicationContext) else scheduleReminders() }
+        }
         setContent { App(graph) }
     }
 
@@ -65,13 +68,13 @@ class MainActivity : ComponentActivity() {
         takeInvite(intent)
     }
 
-    private fun scheduleReminders() {
+    private fun scheduleReminders(changed: String? = null) {
         val app = application as JarApp
         lifecycleScope.launch {
             try {
                 app.backend.auth.awaitLoaded()
                 val circles = app.backend.circles.mine()
-                ReminderScheduler.apply(applicationContext, ReminderScheduler.slots(circles, MutedCircles(PrefsStore(applicationContext)).ids()), Clock.System.now())
+                ReminderScheduler.apply(applicationContext, ReminderScheduler.slots(circles, MutedCircles(PrefsStore(applicationContext)).ids()), Clock.System.now(), replace = setOfNotNull(changed?.let { "remind-circle-$it" }))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) { /* signed out or offline: the work already queued keeps running */ }

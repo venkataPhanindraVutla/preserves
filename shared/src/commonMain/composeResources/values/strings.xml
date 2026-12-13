@@ -86,6 +86,10 @@
     <string name="circle_invite">Invite</string>
     <string name="circle_members">%1$d in this circle</string>
     <string name="circle_reminder">Reminder: %1$s at %2$s</string>
+    <string name="circle_reminder_earlier">Earlier</string>
+    <string name="circle_reminder_later">Later</string>
+    <string name="circle_reminder_save">Save reminder</string>
+    <string name="circle_reminder_cancel">Cancel</string>
     <string name="circle_jars">Jars</string>
     <string name="circle_jars_empty">No jars yet. Start the first one.</string>
     <string name="circle_new_jar">Start a new jar</string>

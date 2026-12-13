@@ -5,43 +5,65 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
 import app.jar.JarApp
+import app.jar.PrefsStore
 import app.jar.jar.Jar
 import app.jar.jar.JarRepository
 import app.jar.seal.Openings
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Jars of [circleId] (the duo jars when null) that have no note from me this week. */
 suspend fun unfilledJars(jars: JarRepository, circleId: String?): List<Jar> =
     (if (circleId == null) jars.duos() else jars.jars(circleId)).filter { !jars.summary(it.id).droppedThisWeek }
 
+/** Everything one run decides, apart from the queueing of the next run. */
+suspend fun remindOnce(
+    slot: Slot, now: Instant, muted: Set<String>, signedIn: suspend () -> Boolean,
+    jars: JarRepository, post: (Jar) -> Unit, generic: () -> Unit,
+) {
+    // Muted, notes not accepted yet, or nobody signed in: nothing to say.
+    if (slot.circleId in muted || now < Openings.start || !signedIn()) return
+    try { unfilledJars(jars, slot.circleId).forEach(post) } catch (e: CancellationException) { throw e } catch (_: Exception) { generic() }
+}
+
 /** Posts the unfilled-jar reminders for one slot and queues the next week's run. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val slot = Slot(
-            inputData.getString(NAME)!!, inputData.getString(CIRCLE),
-            inputData.getInt(WEEKDAY, 7), LocalTime.fromSecondOfDay(inputData.getInt(SECOND, 0)),
-        )
-        val now = Clock.System.now()
-        // Queue the next run first, so a crash or a failure below never ends the weekly habit.
-        ReminderScheduler.enqueueNext(applicationContext, slot, now)
-        // Notes are not accepted yet.
-        if (now < Openings.start) return Result.success()
-        val backend = (applicationContext as JarApp).backend
-        backend.auth.awaitLoaded()
+        val slot = try {
+            Slot(
+                inputData.getString(NAME)!!, inputData.getString(CIRCLE),
+                inputData.getInt(WEEKDAY, 7), LocalTime.fromSecondOfDay(inputData.getInt(SECOND, 0)),
+            )
+        } catch (_: Exception) { return Result.success() }
+        val now = clock.now()
+        val muted = try { MutedCircles(PrefsStore(applicationContext)).ids() } catch (_: Exception) { emptySet() }
+        // Muted while this run was queued: end the chain; unmuting queues it again.
+        if (slot.circleId in muted) return Result.success()
+        // Queue the next run first, and always end in success: a failed run would fail its appended successor too.
+        try { ReminderScheduler.enqueueNext(applicationContext, slot, now) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         try {
-            unfilledJars(backend.jars, slot.circleId).forEach { ReminderNotifier.jarWaiting(applicationContext, it) }
+            val backend = (applicationContext as JarApp).backend
+            remindOnce(
+                slot, now, muted,
+                signedIn = { backend.auth.awaitLoaded(); backend.auth.signedInUserId.value != null },
+                jars = backend.jars,
+                post = { ReminderNotifier.jarWaiting(applicationContext, it) },
+                generic = { ReminderNotifier.generic(applicationContext) },
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Offline or the server is down: one generic nudge, no retry.
-            ReminderNotifier.generic(applicationContext)
+            // The backend or the session would not load: one generic nudge.
+            runCatching { ReminderNotifier.generic(applicationContext) }
         }
         return Result.success()
     }
 
     companion object {
+        /** Tests move the clock. */
+        @JvmField var clock: Clock = Clock.System
         private const val NAME = "name"
         private const val CIRCLE = "circle"
         private const val WEEKDAY = "weekday"

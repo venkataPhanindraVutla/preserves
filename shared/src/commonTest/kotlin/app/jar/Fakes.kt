@@ -63,7 +63,13 @@ class FakeCircles : CircleRepository {
     override suspend fun join(code: String): JoinResult { joined += code; return joinResult }
     override suspend fun leave(id: String) { left += id; circles = circles.filter { it.id != id } }
     override suspend fun members(id: String) = emptyList<Member>()
-    override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {}
+    val reminders = mutableListOf<Triple<String, Int, LocalTime>>()
+    var reminderFails = false
+    override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {
+        if (reminderFails) error("offline")
+        reminders += Triple(id, weekday, time)
+        circles = circles.map { if (it.id == id) it.copy(reminderWeekday = weekday, reminderTime = time) else it }
+    }
 }
 
 class FakeJars : JarRepository {
