@@ -5,6 +5,7 @@ import app.jar.account.Msg
 import app.jar.account.Notice
 import app.jar.note.JarKind
 import jar.shared.generated.resources.*
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,5 +35,21 @@ fun JarKind.label(): String = stringResource(
         JarKind.Songs -> Res.string.kind_songs
         JarKind.Places -> Res.string.kind_places
         JarKind.OutOfContext -> Res.string.kind_out_of_context
+    },
+)
+
+/** "30 June, 8 pm" or "31 December, 8 pm": the next opening after [now]. */
+@Composable
+fun openingDate(now: kotlin.time.Instant): String {
+    val month = app.jar.seal.Openings.next(now).toLocalDateTime(app.jar.seal.Openings.zone).month
+    return stringResource(if (month == kotlinx.datetime.Month.JUNE) Res.string.opening_jun else Res.string.opening_dec)
+}
+
+@Composable
+fun app.jar.note.Visibility.who(): String = stringResource(
+    when (this) {
+        app.jar.note.Visibility.Private -> Res.string.who_private
+        app.jar.note.Visibility.Circle -> Res.string.who_circle
+        app.jar.note.Visibility.Duo -> Res.string.who_duo
     },
 )

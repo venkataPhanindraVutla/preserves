@@ -62,4 +62,86 @@
     <string name="delete_type_label">Type DELETE to confirm</string>
     <string name="delete_confirm">Delete forever</string>
     <string name="delete_keep">Keep my account</string>
+
+    <!-- Circles -->
+    <string name="back">Back</string>
+    <string name="circles_title_prefix">Your </string>
+    <string name="circles_title_accent">circles</string>
+    <string name="circles_profile">Profile</string>
+    <string name="circles_empty">No circle yet. Start one, or join a friend's with their code.</string>
+    <string name="circles_start_label">Start a circle</string>
+    <string name="circles_name_label">Circle name</string>
+    <string name="circles_start">Start circle</string>
+    <string name="circles_join_label">Join a circle</string>
+    <string name="circles_code_label">Circle code</string>
+    <string name="circles_join">Join circle</string>
+    <string name="circles_try_duo">Try it as a duo code</string>
+    <string name="duo_section">Just you two</string>
+    <string name="duo_start">Start a duo jar</string>
+    <string name="duo_row_title">You &amp; %1$s · %2$s</string>
+    <string name="duo_row_waiting">Waiting for your friend · %1$s</string>
+    <string name="duo_row_sub">You two read it on %1$s</string>
+    <string name="circle_invite">Invite</string>
+    <string name="circle_members">%1$d in this circle</string>
+    <string name="circle_reminder">Reminder: %1$s at %2$s</string>
+    <string name="circle_jars">Jars</string>
+    <string name="circle_jars_empty">No jars yet. Start the first one.</string>
+    <string name="circle_new_jar">Start a new jar</string>
+    <string name="circle_leave">Leave circle</string>
+    <string name="circle_leave_title">Leave %1$s?</string>
+    <string name="circle_leave_body">You'll stop seeing its jars.</string>
+    <string name="circle_leave_confirm">Leave</string>
+    <string name="circle_leave_keep">Stay</string>
+    <string name="circle_share">Join %1$s on Jar. Code: %2$s\n%3$s</string>
+    <string name="who_private">Only you read yours</string>
+    <string name="who_circle">Everyone reads all</string>
+    <string name="who_duo">Just you two</string>
+    <string name="weekday_1">Mondays</string>
+    <string name="weekday_2">Tuesdays</string>
+    <string name="weekday_3">Wednesdays</string>
+    <string name="weekday_4">Thursdays</string>
+    <string name="weekday_5">Fridays</string>
+    <string name="weekday_6">Saturdays</string>
+    <string name="weekday_7">Sundays</string>
+    <string name="opening_jun">30 June, 8 pm</string>
+    <string name="opening_dec">31 December, 8 pm</string>
+
+    <!-- New jar -->
+    <string name="newjar_title_prefix">Start a </string>
+    <string name="newjar_title_accent">new jar</string>
+    <string name="newjar_close">Close</string>
+    <string name="newjar_what">What goes in</string>
+    <string name="newjar_who">Who reads it</string>
+    <string name="who_me_title">Just me</string>
+    <string name="who_me_sub">Only you read your notes</string>
+    <string name="who_all_title">The whole circle</string>
+    <string name="who_all_sub">Everyone in the circle reads every note</string>
+    <string name="who_duo_title">A duo</string>
+    <string name="who_duo_sub">You and one friend, in the circle or not</string>
+    <string name="newjar_friend_desc">Make the duo with %1$s</string>
+    <string name="newjar_invite_link">Invite link</string>
+    <string name="cta_create_private">Create my %1$s jar</string>
+    <string name="cta_create_circle">Create jar for the circle</string>
+    <string name="cta_with_friend">Create jar with %1$s</string>
+    <string name="cta_invite">Create jar and send invite</string>
+    <string name="cta_open_private">Open your %1$s jar</string>
+    <string name="cta_open_circle">Open the circle’s %1$s jar</string>
+    <string name="seal_private">Sealed until %1$s. Only you can open yours.</string>
+    <string name="seal_shared">Signed with your name. Sealed for everyone until %1$s.</string>
+    <string name="share_duo">Fill a %1$s jar with me on Jar. Code: %2$s\n%3$s</string>
+
+    <!-- Duo invite -->
+    <string name="join_header">An invite</string>
+    <string name="join_from_prefix">%1$s wants to fill a jar </string>
+    <string name="join_from_accent">with you</string>
+    <string name="join_generic_prefix">You've been invited to a </string>
+    <string name="join_generic_accent">duo jar</string>
+    <string name="join_jar_description">An empty duo jar</string>
+    <string name="join_kind_duo">%1$s · Duo</string>
+    <string name="join_duo_only">Duo</string>
+    <string name="join_step1">Each week, drop one note into the jar.</string>
+    <string name="join_step2">It's sealed. Neither of you can read anything yet.</string>
+    <string name="join_step3">On %1$s you open it and read each other's notes.</string>
+    <string name="join_cta">Join the jar</string>
+    <string name="join_not_now">Not now</string>
 </resources>

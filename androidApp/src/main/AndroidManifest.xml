@@ -10,11 +10,22 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:exported="true"
+            android:launchMode="singleTop"
             android:name=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- app.jar://join/{CODE} (circle) and app.jar://duo/{CODE} (duo). A web link host waits for a domain. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="app.jar" android:host="join" />
+                <data android:scheme="app.jar" android:host="duo" />
             </intent-filter>
         </activity>
     </application>

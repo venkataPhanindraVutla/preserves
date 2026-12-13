@@ -1,0 +1,134 @@
+package app.jar.circle
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.jar.jar.Jar
+import app.jar.jar.circleLink
+import app.jar.ui.components.AccentHeading
+import app.jar.ui.components.BackChevron
+import app.jar.ui.components.Backdrop
+import app.jar.ui.components.CalmShapes
+import app.jar.ui.components.GlassButton
+import app.jar.ui.components.SectionLabel
+import app.jar.ui.components.TextAction
+import app.jar.ui.label
+import app.jar.ui.who
+import app.jar.ui.theme.CardShape
+import app.jar.ui.theme.Jar as Theme
+import app.jar.ui.theme.JarDims
+import app.jar.ui.theme.PaneShape
+import app.jar.ui.theme.PillShape
+import app.jar.ui.theme.glass
+import app.jar.ui.theme.palette
+import jar.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun CircleScreen(
+    circle: Circle,
+    model: CircleModel,
+    onShare: (String) -> Unit,
+    onNewJar: (List<Jar>, List<Member>) -> Unit,
+    onOpenJar: (String) -> Unit,
+    onLeave: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val state by model.state.collectAsStateWithLifecycle()
+    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack)
+}
+
+@Composable
+fun CircleContent(
+    circle: Circle,
+    state: CircleState,
+    onShare: (String) -> Unit,
+    onNewJar: () -> Unit,
+    onOpenJar: (String) -> Unit,
+    onLeave: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var leaving by remember { mutableStateOf(false) }
+    val shareText = stringResource(Res.string.circle_share, circle.name, circle.code, circleLink(circle.code))
+    Backdrop({ CalmShapes() }) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BackChevron(onBack, stringResource(Res.string.back), Theme.colors.ink)
+                Row(Modifier.weight(1f)) {}
+                Row(
+                    Modifier.defaultMinSize(minHeight = JarDims.touch).glass(PillShape, lift = false).clickable(role = Role.Button) { onShare(shareText) }.padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Text(stringResource(Res.string.circle_invite), style = Theme.type.body) }
+            }
+            val words = circle.name.trim().substringBeforeLast(' ', "")
+            AccentHeading(if (words.isEmpty()) "" else "$words ", circle.name.trim().substringAfterLast(' '))
+            Text(stringResource(Res.string.circle_members, state.members.size), style = Theme.type.body.copy(color = Theme.colors.inkMuted))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { state.members.forEach { Text(it.avatar, style = Theme.type.title) } }
+            Text(
+                stringResource(Res.string.circle_reminder, stringResource(weekday(circle.reminderWeekday)), circle.reminderTime.toString().take(5)),
+                style = Theme.type.small.copy(color = Theme.colors.inkMuted),
+            )
+
+            SectionLabel(stringResource(Res.string.circle_jars))
+            if (state.jars.isEmpty()) Text(stringResource(Res.string.circle_jars_empty), style = Theme.type.body.copy(color = Theme.colors.inkMuted))
+            state.jars.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { j -> JarCard(j, Modifier.weight(1f)) { onOpenJar(j.id) } }
+                    if (row.size == 1) Row(Modifier.weight(1f)) {}
+                }
+            }
+            GlassButton(stringResource(Res.string.circle_new_jar), onNewJar)
+
+            if (leaving) {
+                Column(Modifier.fillMaxWidth().glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+                    Text(stringResource(Res.string.circle_leave_title, circle.name), style = Theme.type.title)
+                    Text(stringResource(Res.string.circle_leave_body), style = Theme.type.body)
+                    GlassButton(stringResource(Res.string.circle_leave_confirm), onLeave)
+                    TextAction(stringResource(Res.string.circle_leave_keep), { leaving = false })
+                }
+            } else TextAction(stringResource(Res.string.circle_leave), { leaving = true }, muted = true)
+        }
+    }
+}
+
+@Composable
+private fun JarCard(jar: Jar, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.defaultMinSize(minHeight = 96.dp).glass(CardShape).clickable(role = Role.Button, onClick = onClick).padding(JarDims.panePad),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(jar.kind.palette().color, CircleShape))
+            Text(jar.kind.label(), style = Theme.type.title)
+        }
+        Text(jar.visibility.who(), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+    }
+}
+
+private fun weekday(n: Int) = when (n) {
+    1 -> Res.string.weekday_1; 2 -> Res.string.weekday_2; 3 -> Res.string.weekday_3; 4 -> Res.string.weekday_4
+    5 -> Res.string.weekday_5; 6 -> Res.string.weekday_6; else -> Res.string.weekday_7
+}
