@@ -14,10 +14,13 @@ import kotlinx.datetime.LocalTime
 
 data class CircleState(val jars: List<Jar> = emptyList(), val members: List<Member> = emptyList(), val loaded: Boolean = false, val error: Notice? = null,
     /** The circle's reminder once changed here; null until then (the route's circle is the starting point). */
-    val reminder: Pair<Int, LocalTime>? = null)
+    val reminder: Pair<Int, LocalTime>? = null,
+    /** No signal: jars and members are the last ones seen. */
+    val offline: Boolean = false)
 
 /** One circle's jars and members. */
 class CircleModel(private val circle: Circle, private val circles: CircleRepository, private val jars: JarRepository, private val scope: CoroutineScope,
+    private val cache: HomeCache? = null,
     /** Runs after a new reminder day/time is saved, so the platform can reschedule that circle. */
     private val onReminderSaved: (circleId: String) -> Unit = {}) {
     private val _state = MutableStateFlow(CircleState())
@@ -44,11 +47,17 @@ class CircleModel(private val circle: Circle, private val circles: CircleReposit
     fun refresh() {
         scope.launch {
             try {
-                _state.value = CircleState(jars.jars(circle.id), circles.members(circle.id), loaded = true, reminder = _state.value.reminder)
+                val j = jars.jars(circle.id)
+                val m = circles.members(circle.id)
+                cache?.saveCircle(circle.id, j, m)
+                _state.value = CircleState(j, m, loaded = true, reminder = _state.value.reminder)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+                // No signal: the last jars and members seen, with a quiet notice.
+                val cached = cache?.circle(circle.id)
+                _state.value = if (cached == null) _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+                else _state.value.copy(jars = cached.first, members = cached.second, loaded = true, offline = true)
             }
         }
     }

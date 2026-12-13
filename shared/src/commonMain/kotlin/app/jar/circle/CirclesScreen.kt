@@ -80,6 +80,7 @@ fun CirclesContent(
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextAction(stringResource(Res.string.circles_profile), onProfile) }
             AccentHeading(stringResource(Res.string.circles_title_prefix), stringResource(Res.string.circles_title_accent))
+            if (state.offline) Text(stringResource(Res.string.offline_last_seen), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
             if (state.circles.isEmpty()) Text(stringResource(Res.string.circles_empty), style = Theme.type.body.copy(color = Theme.colors.inkMuted))
             state.circles.forEach { c ->
                 Row(

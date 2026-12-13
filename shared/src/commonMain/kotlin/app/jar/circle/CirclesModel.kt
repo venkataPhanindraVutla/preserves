@@ -17,9 +17,11 @@ data class CirclesState(
     val duos: List<Jar> = emptyList(),
     val joining: Boolean = false,
     val error: Notice? = null,
+    /** No signal: the lists are the last ones seen. */
+    val offline: Boolean = false,
 )
 
-class CirclesModel(private val circles: CircleRepository, private val jars: JarRepository, private val scope: CoroutineScope) {
+class CirclesModel(private val circles: CircleRepository, private val jars: JarRepository, private val scope: CoroutineScope, private val cache: HomeCache? = null) {
     private val _state = MutableStateFlow(CirclesState())
     val state: StateFlow<CirclesState> = _state.asStateFlow()
 
@@ -55,7 +57,18 @@ class CirclesModel(private val circles: CircleRepository, private val jars: JarR
     private fun clean(code: String) = code.trim().uppercase()
 
     private suspend fun load() {
-        _state.value = _state.value.copy(circles = circles.mine(), duos = jars.duos())
+        val (c, d) = try {
+            circles.mine() to jars.duos()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // No signal: the last lists seen, with a quiet notice rather than an error.
+            val (c, d) = cache?.home() ?: throw e
+            _state.value = _state.value.copy(circles = c, duos = d, offline = true)
+            return
+        }
+        cache?.saveHome(c, d)
+        _state.value = _state.value.copy(circles = c, duos = d, offline = false)
     }
 
     private fun run(block: suspend () -> Unit) {

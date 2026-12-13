@@ -27,6 +27,11 @@ import app.jar.circle.Circle
 import app.jar.circle.CircleModel
 import app.jar.circle.CircleScreen
 import app.jar.circle.CircleRepository
+import app.jar.circle.HomeCache
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import app.jar.ui.components.GlassButton
 import app.jar.circle.CirclesModel
 import app.jar.circle.CirclesScreen
 import app.jar.circle.Member
@@ -52,6 +57,8 @@ import app.jar.ui.components.CalmShapes
 import app.jar.ui.theme.JarDims
 import jar.shared.generated.resources.Res
 import jar.shared.generated.resources.back
+import jar.shared.generated.resources.jar_open_failed
+import jar.shared.generated.resources.retry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -125,8 +132,9 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     val stack = rememberBackStack()
     // A circle link only fills the join field: nothing joins until the user taps Join.
     var prefill by rememberSaveable { mutableStateOf<String?>(null) }
-    val circles = remember { CirclesModel(graph.circles, graph.jars, scope) }
     val me = graph.auth.signedInUserId.value
+    val cache = remember { HomeCache(graph.store, me.orEmpty()) }
+    val circles = remember { CirclesModel(graph.circles, graph.jars, scope, cache) }
     val myName = remember { gate.cachedProfile()?.displayName.orEmpty() }
     val now = remember { Clock.System.now() }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -178,7 +186,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             )
         }
         is Route.CircleR -> CircleScreen(
-            route.circle, remember(route) { CircleModel(route.circle, graph.circles, graph.jars, scope) { graph.onRemindersChanged(it) } },
+            route.circle, remember(route) { CircleModel(route.circle, graph.circles, graph.jars, scope, cache) { graph.onRemindersChanged(it) } },
             onShare = graph.share,
             onNewJar = { jars, members -> stack.add(Route.NewJar(route.circle, jars, members.filter { it.userId != me })) },
             onOpenJar = { stack.add(Route.JarR(it)) },
@@ -197,49 +205,62 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             onNotNow = ::pop,
         )
         is Route.JarR -> {
-            val jar by produceState<Jar?>(null, route.id) { value = runCatching { graph.jars.jar(route.id) }.getOrNull() }
-            val open = jar
+            var tries by remember(route) { mutableIntStateOf(0) }
+            // From the cache first, so a jar opens with no signal; the network only for one never seen on this phone.
+            val jar by produceState<Result<Jar>?>(null, route.id, tries) {
+                value = cache.jar(route.id)?.let { Result.success(it) } ?: runCatching { graph.jars.jar(route.id) }
+            }
+            val open = jar?.getOrNull()
             if (open == null) Backdrop({ CalmShapes() }) {
-                Box(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad)) { BackChevron(::pop, stringResource(Res.string.back), app.jar.ui.theme.Jar.colors.ink) }
-            } else {
-                // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
-                val screenScope = rememberCoroutineScope()
-                val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope, keep = scope) }
-                // Leaving inside the undo window still deletes: the commit runs in the app scope.
-                DisposableEffect(model) { onDispose(model::flush) }
-                // The sheet sits over the jar, which stays composed beneath it so the drop can play when a note lands.
-                var sheet by remember(open.id) { mutableStateOf<NoteSheet?>(null) }
-                var dropped by remember(open.id) { mutableIntStateOf(0) }
-                val online = graph.online()
-                fun close(sent: Boolean) {
-                    // Once saving or saved, the seal is playing: Back and the close button wait for it.
-                    sheet?.editor?.state?.value?.let { if (!sent && (it.saved || it.saving)) return }
-                    sheet?.let { scope.launch { it.editor.release(graph.drafts) } }
-                    sheet = null
-                    model.refresh()
-                    if (sent) { dropped++; graph.afterDrop() }
-                }
-                // The upload runs in the background: look again for a while so the note drops in once it lands.
-                LaunchedEffect(dropped) { if (dropped > 0) repeat(8) { delay(3.seconds); model.refresh() } }
-                graph.backHandler(sheet != null) { close(false) }
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().semantics { if (sheet != null) hideFromAccessibility() }) {
-                        JarScreen(
-                            model,
-                            me.orEmpty(), myName, onBack = ::pop,
-                            onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System), false) },
-                            onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
-                            onShare = graph.share,
-                            onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, initial = d), false) },
-                        )
-                    }
-                    sheet?.let { s ->
-                        // Swallow touches so nothing reaches the jar underneath.
-                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
-                            DropNoteSheet(s.editor, remember(s) { graph.media(s.editor.mediaId) }, Clock.System.now(), offline = !online, editing = s.editing, onClose = ::close)
-                        }
+                Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+                    BackChevron(::pop, stringResource(Res.string.back), app.jar.ui.theme.Jar.colors.ink)
+                    if (jar?.isFailure == true) {
+                        Text(stringResource(Res.string.jar_open_failed), style = app.jar.ui.theme.Jar.type.body)
+                        GlassButton(stringResource(Res.string.retry), { tries++ })
                     }
                 }
+            } else OpenJar(graph, open, me.orEmpty(), myName, scope, ::pop)
+        }
+    }
+}
+
+@Composable
+private fun OpenJar(graph: AppGraph, open: Jar, me: String, myName: String, scope: CoroutineScope, pop: () -> Unit) {
+    // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
+    val screenScope = rememberCoroutineScope()
+    val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope, keep = scope) }
+    // Leaving inside the undo window still deletes: the commit runs in the app scope.
+    DisposableEffect(model) { onDispose(model::flush) }
+    // The sheet sits over the jar, which stays composed beneath it so the drop can play when a note lands.
+    var sheet by remember(open.id) { mutableStateOf<NoteSheet?>(null) }
+    var dropped by remember(open.id) { mutableIntStateOf(0) }
+    val online = graph.online()
+    fun close(sent: Boolean) {
+        // Once saving or saved, the seal is playing: Back and the close button wait for it.
+        sheet?.editor?.state?.value?.let { if (!sent && (it.saved || it.saving)) return }
+        sheet?.let { scope.launch { it.editor.release(graph.drafts) } }
+        sheet = null
+        model.refresh()
+        if (sent) { dropped++; graph.afterDrop() }
+    }
+    // The upload runs in the background: look again for a while so the note drops in once it lands.
+    LaunchedEffect(dropped) { if (dropped > 0) repeat(8) { delay(3.seconds); model.refresh() } }
+    graph.backHandler(sheet != null) { close(false) }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().semantics { if (sheet != null) hideFromAccessibility() }) {
+            JarScreen(
+                model,
+                me, myName, onBack = pop,
+                onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System), false) },
+                onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
+                onShare = graph.share,
+                onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, initial = d), false) },
+            )
+        }
+        sheet?.let { s ->
+            // Swallow touches so nothing reaches the jar underneath.
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+                DropNoteSheet(s.editor, remember(s) { graph.media(s.editor.mediaId) }, Clock.System.now(), offline = !online, editing = s.editing, onClose = ::close)
             }
         }
     }

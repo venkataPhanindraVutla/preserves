@@ -58,12 +58,15 @@ class FakeCircles : CircleRepository {
     var joinResult = JoinResult.Joined
     val joined = mutableListOf<String>()
     val left = mutableListOf<String>()
-    override suspend fun mine() = circles
+    /** Set to make every read fail, as with no signal. */
+    var offline: Exception? = null
+    override suspend fun mine() = offline?.let { throw it } ?: circles
     override suspend fun create(name: String) =
         Circle("c${circles.size + 1}", name, "CODE", 7, LocalTime(18, 0)).also { circles = circles + it }
     override suspend fun join(code: String): JoinResult { joined += code; return joinResult }
     override suspend fun leave(id: String) { left += id; circles = circles.filter { it.id != id } }
-    override suspend fun members(id: String) = emptyList<Member>()
+    var memberList = listOf<Member>()
+    override suspend fun members(id: String) = offline?.let { throw it } ?: memberList
     val reminders = mutableListOf<Triple<String, Int, LocalTime>>()
     var reminderFails = false
     override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {
@@ -82,9 +85,12 @@ class FakeJars : JarRepository {
     val joined = mutableListOf<String>()
     val created = mutableListOf<String>()
     var gate: CompletableDeferred<Unit>? = null
-    override suspend fun jars(circleId: String) = emptyList<Jar>()
+    var circleJars = listOf<Jar>()
+    /** Set to make every read fail, as with no signal. */
+    var offline: Exception? = null
+    override suspend fun jars(circleId: String) = offline?.let { throw it } ?: circleJars
     override suspend fun jar(id: String) = duoJars.first { it.id == id }
-    override suspend fun duos() = duoJars
+    override suspend fun duos() = offline?.let { throw it } ?: duoJars
     override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility): Jar {
         created += "$circleId/${kind.key}/${visibility.key}"
         return Jar("j1", circleId, kind, visibility)

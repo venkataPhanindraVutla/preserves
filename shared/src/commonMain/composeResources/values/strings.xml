@@ -70,6 +70,9 @@
     <string name="circles_title_prefix">Your </string>
     <string name="circles_title_accent">circles</string>
     <string name="circles_profile">Profile</string>
+    <string name="offline_last_seen">No signal. Showing what you last saw.</string>
+    <string name="jar_open_failed">Couldn't open this jar.</string>
+    <string name="retry">Try again</string>
     <string name="circles_empty">No circle yet. Start one, or join a friend's with their code.</string>
     <string name="circles_start_label">Start a circle</string>
     <string name="circles_name_label">Circle name</string>

@@ -101,6 +101,7 @@ fun CircleContent(
                 modifier = Modifier.defaultMinSize(minHeight = JarDims.touch).clickable(role = Role.Button) { picking = !picking }.wrapContentHeight(Alignment.CenterVertically),
             )
             if (picking) ReminderPicker(day, time, onSave = { d, t -> onReminder(d, t); picking = false }, onCancel = { picking = false })
+            if (state.offline) Text(stringResource(Res.string.offline_last_seen), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
             state.error?.let { Text(it.text(), style = Theme.type.body) }
 
             SectionLabel(stringResource(Res.string.circle_jars))

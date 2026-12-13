@@ -46,9 +46,11 @@ class SessionGateTest {
         val store = MapStore()
         val auth = FakeAuth().apply { signedInUserId.value = "u1" }
         val gate = SessionGate(auth, store, backgroundScope); runCurrent()
+        app.jar.circle.HomeCache(store, "u1").saveHome(emptyList(), emptyList())
         auth.signOut(); runCurrent()
         assertEquals(Destination.SIGN_IN, gate.destination.value)
         assertEquals(null, gate.cachedProfile())
+        assertEquals(null, app.jar.circle.HomeCache(store, "u1").home())
     }
 
     @Test

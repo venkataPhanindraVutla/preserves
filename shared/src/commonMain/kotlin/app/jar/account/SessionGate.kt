@@ -1,5 +1,6 @@
 package app.jar.account
 
+import app.jar.circle.HomeCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +40,7 @@ class SessionGate(private val repo: AuthRepository, private val store: KeyValueS
     private suspend fun route(uid: String?) {
         if (uid == null) {
             // Only a real sign-out (an id, then none) drops the cache; a launch still reading its session keeps it.
-            if (hadUser) store.remove(CACHE)
+            if (hadUser) { store.remove(CACHE); HomeCache.clear(store) }
             _destination.value = Destination.SIGN_IN; return
         }
         hadUser = true
