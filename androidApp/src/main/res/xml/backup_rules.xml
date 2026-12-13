@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Never back up the sign-in session (supabase-kt keeps it in the default
+     preferences) or unsent drafts, which belong to one account on one phone. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="app.jar_preferences.xml" />
+    <exclude domain="file" path="drafts" />
+</full-backup-content>

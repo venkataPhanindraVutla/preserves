@@ -58,7 +58,7 @@ object ReminderNotifier {
         manager.notify(
             id,
             NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notify)
                 .setContentText(text)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
