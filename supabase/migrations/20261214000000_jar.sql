@@ -7,7 +7,6 @@ create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null default '',
   avatar text not null default '🫙',
-  deleting_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -370,12 +369,7 @@ end $$;
 
 -- Accounts ------------------------------------------------------------------------
 
--- Step 1 of deleting an account: lets the owner delete their own sealed media (see the storage policies).
-create function public.begin_delete_account() returns void
-language sql security definer set search_path = public as $$
-  update profiles set deleting_at = coalesce(deleting_at, now()) where id = auth.uid()
-$$;
-
+-- Storage files of a deleted account stay behind as orphans (a nightly job removes them); they stay unreadable.
 create function public.delete_account() returns void
 language sql security definer set search_path = public as $$
   delete from auth.users where id = auth.uid()
@@ -407,22 +401,15 @@ begin
   return note_readable(n, v_me);
 end $$;
 
--- True for the caller's own folder once they have started deleting their account.
-create function public.media_owner_deleting(p_object_name text) returns boolean
-language sql stable security definer set search_path = public as $$
-  select split_part(p_object_name, '/', 1) = auth.uid()::text
-     and exists (select 1 from profiles where id = auth.uid() and deleting_at is not null)
-$$;
-
 create policy jar_media_read on storage.objects for select to authenticated
-  using (bucket_id in ('photos', 'voice') and (public.note_media_ok(name, false) or public.media_owner_deleting(name)));
+  using (bucket_id in ('photos', 'voice') and public.note_media_ok(name, false));
 create policy jar_media_insert on storage.objects for insert to authenticated
   with check (bucket_id in ('photos', 'voice') and public.note_media_ok(name, true));
 create policy jar_media_update on storage.objects for update to authenticated
   using (bucket_id in ('photos', 'voice') and public.note_media_ok(name, true))
   with check (bucket_id in ('photos', 'voice') and public.note_media_ok(name, true));
 create policy jar_media_delete on storage.objects for delete to authenticated
-  using (bucket_id in ('photos', 'voice') and (public.note_media_ok(name, true) or public.media_owner_deleting(name)));
+  using (bucket_id in ('photos', 'voice') and public.note_media_ok(name, true));
 
 -- Row rules -----------------------------------------------------------------------------
 
@@ -474,6 +461,6 @@ grant execute on function
   public.leave_circle(uuid), public.set_reminder(uuid, smallint, time), public.is_jar_member(uuid, uuid),
   public.is_circle_member(uuid, uuid), public.create_jar(uuid, text, text), public.create_duo(text, uuid),
   public.join_jar(text), public.drop_note(uuid, uuid, timestamptz, text, text, text, float8, float8, text, text),
-  public.jar_summary(uuid), public.jar_streaks(uuid), public.begin_delete_account(), public.delete_account(),
-  public.note_media_ok(text, boolean), public.media_owner_deleting(text)
+  public.jar_summary(uuid), public.jar_streaks(uuid), public.delete_account(),
+  public.note_media_ok(text, boolean)
   to authenticated;

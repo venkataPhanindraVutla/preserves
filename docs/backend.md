@@ -9,7 +9,7 @@ Needs Docker. Ports are in the 55320-55329 range so it can run beside other Supa
 ```sh
 supabase start        # first run pulls images
 supabase db reset     # re-applies every migration to a clean database
-supabase test db      # runs the pgTAP tests (148 checks)
+supabase test db      # runs the pgTAP tests (146 checks)
 supabase stop
 ```
 
@@ -29,4 +29,4 @@ supabase db push      # applies new migrations to the hosted database
 
 - Notes are written only with `rpc('drop_note', ...)`; there is no INSERT policy. The client makes the note id, so a retry returns `already_dropped`.
 - Media paths are `{user_id}/{note_id}/photo.jpg` and `.../voice.m4a` in the private `photos` and `voice` buckets. Reading follows the note's seal.
-- Account deletion, in this order: `begin_delete_account()`, delete the user's storage folders, then `delete_account()`. The first call lets the owner remove their own sealed files, which the client otherwise cannot.
+- Account deletion: `delete_account()` removes the user's rows (notes, memberships, profile) but leaves their storage files as orphans; a later nightly job removes top-level folders whose user id has no `profiles` row. Orphans stay unreadable meanwhile.

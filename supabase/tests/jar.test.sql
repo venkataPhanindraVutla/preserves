@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(148);
+select plan(146);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -71,7 +71,6 @@ select throws_ok(format('select public.set_reminder(%L, 3::smallint, %L)', (sele
 select tt.login('a0000000-0000-0000-0000-000000000002');
 select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'Alice', 'profile: circle-mate reads a fellow member');
 select is(tt.changed($$ update public.profiles set display_name = 'Hacked' where id = 'a0000000-0000-0000-0000-000000000001' $$), 0::bigint, 'profile: cannot update someone else');
-select throws_ok($$ update public.profiles set deleting_at = null where id = 'a0000000-0000-0000-0000-000000000002' $$, '42501', null, 'profile: deleting_at is not directly writable');
 select lives_ok(format('select public.set_reminder(%L, 3::smallint, %L)', (select id from circ), '08:00'), 'reminder: member can set it');
 select is((select reminder_weekday from public.circles where id = (select id from circ)), 3::smallint, 'reminder: stored');
 
@@ -295,16 +294,16 @@ reset role;
 update public.notes set created_at = now() - interval '25 hours' where id = 'f0000000-0000-0000-0000-000000000061';
 insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000005/f0000000-0000-0000-0000-000000000061/photo.jpg');
 select tt.login('a0000000-0000-0000-0000-000000000005');
-select is(tt.changed($$ delete from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%' $$), 0::bigint, 'account deletion frees media: a sealed note''s object cannot be deleted normally');
-select public.begin_delete_account();
-select is(tt.changed($$ delete from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%' $$), 1::bigint, 'account deletion frees media: after begin_delete_account it can');
-select is(tt.changed($$ delete from storage.objects where name like 'a0000000-0000-0000-0000-000000000001/%' $$), 0::bigint, 'account deletion frees media: only the caller''s own folder');
 select public.delete_account();
 reset role;
 select is((select count(*) from public.notes where author_id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: notes');
 select is((select count(*) from public.circle_members where user_id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: memberships');
 select is((select count(*) from public.profiles where id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: profile');
 select is((select count(*) from public.circles where id = (select id from circ2)), 1::bigint, 'delete_account: the circle survives its creator');
+select is((select count(*) from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%'), 1::bigint, 'delete_account: the orphaned file is still there');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select count(*) from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%'), 0::bigint, 'deleted account''s sealed media stays unreadable: a former jar-mate gets 0 rows');
+reset role;
 
 -- misc -----------------------------------------------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000002');
