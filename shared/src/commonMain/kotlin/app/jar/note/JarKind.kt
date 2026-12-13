@@ -26,11 +26,13 @@ enum class JarKind(
     val allowsPhoto: Boolean = false,
     val allowsLink: Boolean = false,
     val allowsPlace: Boolean = false,
+    /** Voice is offered where a moment is being kept (the database takes it anywhere). */
+    val allowsVoice: Boolean = false,
     val maxBody: Int = 2000,
 ) {
-    Beauty("beauty", allowsPhoto = true),
+    Beauty("beauty", allowsPhoto = true, allowsVoice = true),
     Worries("worries"),
-    Firsts("firsts", allowsPhoto = true),
+    Firsts("firsts", allowsPhoto = true, allowsVoice = true),
     Lessons("lessons"),
     Letters("letters", maxBody = 10000),
     Songs("songs", allowsLink = true),

@@ -9,6 +9,10 @@ import kotlinx.io.IOException
 private fun Throwable.isNetwork() = this is IOException || this is HttpRequestException || this is HttpRequestTimeoutException
 
 class DraftUploader(private val store: DraftStore, private val notes: NoteRepository) {
+    /** True when the last run stopped on a connectivity error, so a caller knows to try again later. */
+    var stoppedOffline = false
+        private set
+
     /**
      * Uploads each draft's media, then drops the note. A draft and its files go only after the server
      * confirms. Returns how many drafts are still waiting; ones the server refused for good are kept and
@@ -17,6 +21,7 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
      */
     suspend fun uploadAll(): Int {
         var left = 0
+        stoppedOffline = false
         val todo = store.all().filter { it.failed == null }
         for ((i, d) in todo.withIndex()) {
             var refused = false
@@ -43,7 +48,7 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (e.isNetwork()) return todo.size - i
+                if (e.isNetwork()) { stoppedOffline = true; return todo.size - i }
                 left++
                 continue
             }

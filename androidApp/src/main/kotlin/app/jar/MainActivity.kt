@@ -6,9 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
 import app.jar.account.googleIdToken
-import app.jar.backend.createBackend
+import app.jar.note.FileDraftStore
+import app.jar.note.UploadDraftsWorker
+import app.jar.note.androidNoteMedia
+import app.jar.note.rememberOnline
 import app.jar.jar.Invite
 import app.jar.jar.parseInvite
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +21,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val backend = createBackend(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, lifecycleScope)
+        val backend = (application as JarApp).backend
+        val drafts = FileDraftStore.at(applicationContext)
+        // Anything left from last time goes up as soon as there is a network.
+        UploadDraftsWorker.enqueue(applicationContext)
         val graph = AppGraph(
             auth = backend.auth,
             store = PrefsStore(applicationContext),
@@ -27,6 +32,10 @@ class MainActivity : ComponentActivity() {
             circles = backend.circles,
             jars = backend.jars,
             notes = backend.notes,
+            drafts = drafts,
+            enqueueUpload = { UploadDraftsWorker.enqueue(applicationContext) },
+            media = { id -> androidNoteMedia(drafts, id) },
+            online = { rememberOnline() },
             share = ::share,
             invite = invite,
             backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },

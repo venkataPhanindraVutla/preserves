@@ -7,7 +7,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.jar.nav.Route
@@ -30,7 +38,11 @@ import app.jar.jar.NewJarScreen
 import app.jar.jar.JarModel
 import app.jar.jar.JarScreen
 import app.jar.note.DraftStore
-import app.jar.note.NoteDraft
+import app.jar.note.DropNoteModel
+import app.jar.note.DropNoteSheet
+import app.jar.note.EditNoteModel
+import app.jar.note.NoteEditor
+import app.jar.note.NoteMedia
 import app.jar.note.NoteRepository
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
@@ -68,20 +80,21 @@ class AppGraph(
     val circles: CircleRepository,
     val jars: JarRepository,
     val notes: NoteRepository,
-    /** The phone's unsent notes; Task 10 supplies the real store, until then none are ever waiting. */
-    val drafts: DraftStore = NoDrafts,
+    /** The phone's unsent notes, on disk so they survive the app being killed. */
+    val drafts: DraftStore,
+    /** Asks the platform to upload waiting drafts when there is a network. */
+    val enqueueUpload: () -> Unit = {},
+    /** The platform's photo, voice and place pickers for one note's draft folder. */
+    val media: (mediaId: String) -> NoteMedia = { NoteMedia.None },
+    /** Whether the phone is online right now; editing a sent note needs it. */
+    val online: @Composable () -> Boolean = { true },
     val share: (String) -> Unit,
     val invite: MutableStateFlow<Invite?> = MutableStateFlow(null),
     /** The platform back gesture; a no-op where there is none. */
     val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
 )
 
-private object NoDrafts : DraftStore {
-    override suspend fun save(d: NoteDraft) = Unit
-    override suspend fun all() = emptyList<NoteDraft>()
-    override suspend fun remove(id: String) = Unit
-    override suspend fun readFile(name: String) = ByteArray(0)
-}
+private class NoteSheet(val editor: NoteEditor, val editing: Boolean)
 
 /** Session-driven navigation: the gate picks sign-in, first run or home; home is the circles list. */
 @Composable
@@ -170,13 +183,36 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                 val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope, keep = scope) }
                 // Leaving inside the undo window still deletes: the commit runs in the app scope.
                 DisposableEffect(model) { onDispose(model::flush) }
-                JarScreen(
-                    model,
-                    me.orEmpty(), myName, onBack = ::pop,
-                    onDrop = {}, // Task 10: the note sheet
-                    onEdit = {}, // Task 10: the note sheet, prefilled
-                    onShare = graph.share,
-                )
+                // The sheet sits over the jar, which stays composed beneath it so the drop can play when a note lands.
+                var sheet by remember(open.id) { mutableStateOf<NoteSheet?>(null) }
+                var dropped by remember(open.id) { mutableIntStateOf(0) }
+                val online = graph.online()
+                fun close(sent: Boolean) {
+                    sheet?.let { if (!sent || it.editing) scope.launch { graph.drafts.remove(it.editor.mediaId) } }
+                    sheet = null
+                    model.refresh()
+                    if (sent) dropped++
+                }
+                // The upload runs in the background: look again for a while so the note drops in once it lands.
+                LaunchedEffect(dropped) { if (dropped > 0) repeat(8) { delay(3.seconds); model.refresh() } }
+                graph.backHandler(sheet != null) { close(false) }
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().semantics { if (sheet != null) hideFromAccessibility() }) {
+                        JarScreen(
+                            model,
+                            me.orEmpty(), myName, onBack = ::pop,
+                            onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System), false) },
+                            onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
+                            onShare = graph.share,
+                        )
+                    }
+                    sheet?.let { s ->
+                        // Swallow touches so nothing reaches the jar underneath.
+                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+                            DropNoteSheet(s.editor, remember(s) { graph.media(s.editor.mediaId) }, Clock.System.now(), offline = !online, editing = s.editing, onClose = ::close)
+                        }
+                    }
+                }
             }
         }
     }

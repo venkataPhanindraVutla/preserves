@@ -54,6 +54,16 @@ class DraftUploaderTest {
     }
 
     @Test
+    fun saysWhenItStoppedOffline() = runTest {
+        val offline = DraftUploader(FakeStore(listOf(draft("a"))), FakeNotes { _, _ -> throw IOException("offline") })
+        offline.uploadAll()
+        assertTrue(offline.stoppedOffline)
+        val other = DraftUploader(FakeStore(listOf(draft("a"))), FakeNotes { _, _ -> throw IllegalStateException("bad") })
+        other.uploadAll()
+        assertTrue(!other.stoppedOffline)
+    }
+
+    @Test
     fun partialFailureKeepsRemainingDrafts() = runTest {
         val store = FakeStore(listOf(draft("a"), draft("b"), draft("c")))
         val notes = FakeNotes { n, _ -> if (n == 2) throw IOException("offline") else DropResult.Dropped }

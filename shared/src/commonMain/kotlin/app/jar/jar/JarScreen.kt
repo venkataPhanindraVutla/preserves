@@ -77,7 +77,7 @@ fun JarContent(
                 KindBadge(jar.kind)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-                PromptHeading(jar)
+                PromptHeading(jar.kind)
                 Text(whoReads(state, me), style = Theme.type.small.copy(color = c.inkMuted))
                 // The art waits for the first load so it does not play a drop for notes that were already there.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -140,9 +140,10 @@ fun JarContent(
 private fun shareText(jar: Jar, myName: String) =
     stringResource(Res.string.share_duo, jar.kind.label(), jar.code.orEmpty(), duoShareLink(jar, myName).orEmpty())
 
+/** The kind's prompt as a display heading with its one serif accent word. */
 @Composable
-private fun PromptHeading(jar: Jar) {
-    val (prompt, accent) = jar.kind.prompt()
+fun PromptHeading(kind: app.jar.note.JarKind, modifier: Modifier = Modifier) {
+    val (prompt, accent) = kind.prompt()
     val type = Theme.type
     val at = prompt.indexOf(accent, ignoreCase = true)
     Text(
@@ -154,7 +155,7 @@ private fun PromptHeading(jar: Jar) {
             }
         },
         style = type.display,
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
     )
 }
 

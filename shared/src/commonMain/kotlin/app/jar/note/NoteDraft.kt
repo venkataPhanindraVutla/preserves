@@ -23,7 +23,7 @@ data class NoteDraft(
 enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace, NotAllowed }
 
 // The database counts code points; a surrogate pair is one character.
-private fun String.charCount() = count { !it.isLowSurrogate() }
+internal fun String.charCount() = count { !it.isLowSurrogate() }
 
 private val httpLink = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
 

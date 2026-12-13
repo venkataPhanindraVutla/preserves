@@ -1,0 +1,51 @@
+package app.jar.note
+
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import org.junit.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Instant
+
+class FileDraftStoreTest {
+    private val dir = kotlin.io.path.createTempDirectory("drafts").toFile()
+    private val draft = NoteDraft("d1", "j1", JarKind.Beauty, Instant.fromEpochSeconds(100), body = "rain", photoFile = "d1/photo.jpg")
+
+    @Test
+    fun survivesNewInstance() = runBlocking {
+        File(dir, "d1").mkdirs()
+        File(dir, "d1/photo.jpg").writeBytes(byteArrayOf(1, 2, 3))
+        FileDraftStore(dir).save(draft)
+        val again = FileDraftStore(dir)
+        assertEquals(listOf(draft), again.all())
+        assertContentEquals(byteArrayOf(1, 2, 3), again.readFile("d1/photo.jpg"))
+    }
+
+    @Test
+    fun removeDeletesTheFolder() = runBlocking {
+        val store = FileDraftStore(dir)
+        File(dir, "d1").mkdirs()
+        File(dir, "d1/photo.jpg").writeBytes(byteArrayOf(1))
+        store.save(draft)
+        store.remove("d1")
+        assertEquals(emptyList(), store.all())
+        assertFalse(File(dir, "d1").exists())
+    }
+
+    @Test
+    fun brokenDraftIsSkippedNotFatal() = runBlocking {
+        val store = FileDraftStore(dir)
+        store.save(draft)
+        File(dir, "bad").mkdirs()
+        File(dir, "bad/draft.json").writeText("{nope")
+        assertEquals(listOf(draft), store.all())
+    }
+
+    @Test
+    fun readFileStaysInsideTheStore() = runBlocking {
+        File(dir.parentFile, "secret.txt").writeText("x")
+        val r = runCatching { FileDraftStore(dir).readFile("../secret.txt") }
+        assertFalse(r.isSuccess)
+    }
+}

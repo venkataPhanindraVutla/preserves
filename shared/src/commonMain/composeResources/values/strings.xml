@@ -199,4 +199,28 @@
     <string name="duo_wait_title">Waiting for your friend</string>
     <string name="duo_wait_code">Code %1$s</string>
     <string name="duo_share">Share invite</string>
+    <!-- Note sheet -->
+    <string name="sheet_close">Close</string>
+    <string name="sheet_your_note">Your note</string>
+    <string name="sheet_counter">%1$d / %2$d</string>
+    <string name="sheet_link_label">Paste a link</string>
+    <string name="sheet_link_hint">Spotify link. YouTube, Apple Music or any link works too.</string>
+    <string name="sheet_why_label">Why this one? (optional)</string>
+    <string name="sheet_place_label">Name this place</string>
+    <string name="sheet_add_line">Add a line</string>
+    <string name="sheet_map_hint">Drag the map to move the pin</string>
+    <string name="sheet_songs_footer">On %1$s your songs come back as your half-year playlist.</string>
+    <string name="sheet_places_footer">On %1$s your places come back as a map of your half-year.</string>
+    <string name="sheet_seal_line">You can change it for 24 hours. Then it's sealed until %1$s, even from you.</string>
+    <string name="sheet_signed">Signed with your name</string>
+    <string name="sheet_submit">Fold it and drop it in</string>
+    <string name="sheet_submit_place">Pin it and drop it in</string>
+    <string name="sheet_save">Save changes</string>
+    <string name="sheet_connect_to_edit">Connect to edit</string>
+    <string name="sheet_sealed">Sealed</string>
+    <string name="problem_empty">Write something, or add a photo, before you drop it.</string>
+    <string name="problem_too_long">That's too long for this jar.</string>
+    <string name="problem_bad_link">That link needs to start with http:// or https://.</string>
+    <string name="problem_needs_place">Pin a spot on the map and give it a name.</string>
+    <string name="problem_not_allowed">This jar doesn't take that kind of attachment.</string>
 </resources>
