@@ -41,6 +41,17 @@ class JarModelTest {
         assertEquals(Openings.next(now) - now, m.state.value.countdown)
     }
 
+    @Test
+    fun exposesThisJarsPendingDrafts() = runTest {
+        val drafts = FakeDrafts()
+        val mine = app.jar.note.NoteDraft("d1", "j1", JarKind.Beauty, Openings.start, body = "x")
+        drafts.drafts["d1"] = mine
+        drafts.drafts["d2"] = mine.copy(id = "d2", jarId = "other")
+        val m = JarModel(jar, FakeJars(), FakeNotes(), drafts, FakeClock(Openings.start), backgroundScope); runCurrent()
+        assertEquals(listOf(mine), m.state.value.drafts)
+        assertEquals(1, m.state.value.pendingDrafts)
+    }
+
     private val note = app.jar.note.EditableNote("n1", "j1", Openings.start)
 
     @Test

@@ -18,11 +18,14 @@ class UploadDraftsWorker(context: Context, params: WorkerParameters) : Coroutine
         val backend = (applicationContext as JarApp).backend
         backend.auth.awaitLoaded()
         val uploader = DraftUploader(FileDraftStore.at(applicationContext), backend.notes)
-        uploader.uploadAll()
-        return if (uploader.stoppedOffline) Result.retry() else Result.success()
+        val left = uploader.uploadAll()
+        // Drafts still waiting (not started yet, a server error) try again with backoff, which WorkManager caps at 5 h.
+        return if (shouldRetry(uploader.stoppedOffline, left)) Result.retry() else Result.success()
     }
 
     companion object {
+        fun shouldRetry(stoppedOffline: Boolean, left: Int) = stoppedOffline || left > 0
+
         const val NAME = "upload-drafts"
 
         /** Appends, so a save made during a run is picked up by the next one. */

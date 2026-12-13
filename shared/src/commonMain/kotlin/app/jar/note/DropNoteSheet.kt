@@ -152,10 +152,10 @@ fun DropNoteSheet(
                         if (kind.allowsLink) Text(stringResource(Res.string.sheet_why_label).uppercase(), style = Jar.type.label)
                         LinedPaper(d.body, editor::setBody, kind.maxBody)
                     }
-                    if (kind.allowsPhoto || kind.allowsVoice) {
+                    run {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JarDims.tight)) {
                             if (kind.allowsPhoto) media.photo(d.photoFile, editor::attachPhoto, Modifier.weight(1f))
-                            if (kind.allowsVoice) media.voice(d.voiceFile, editor::attachVoice, Modifier.weight(1f))
+                            media.voice(d.voiceFile, editor::attachVoice, Modifier.weight(1f))
                         }
                     }
                     when (kind) {

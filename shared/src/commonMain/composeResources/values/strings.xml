@@ -193,6 +193,8 @@
     <string name="note_sealing_min">Sealing in %1$d min</string>
     <string name="note_edit_hint">Tap to edit, swipe to delete</string>
     <string name="note_edit_description">Edit your note. %1$s</string>
+    <string name="draft_waiting">Waiting to upload</string>
+    <string name="draft_edit_hint">Tap to edit</string>
     <string name="note_delete">Delete note</string>
     <string name="note_deleted">Note deleted</string>
     <string name="note_undo">Undo</string>

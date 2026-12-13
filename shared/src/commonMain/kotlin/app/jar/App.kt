@@ -44,6 +44,7 @@ import app.jar.note.EditNoteModel
 import app.jar.note.NoteEditor
 import app.jar.note.NoteMedia
 import app.jar.note.NoteRepository
+import app.jar.note.release
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.CalmShapes
@@ -188,7 +189,9 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                 var dropped by remember(open.id) { mutableIntStateOf(0) }
                 val online = graph.online()
                 fun close(sent: Boolean) {
-                    sheet?.let { if (!sent || it.editing) scope.launch { graph.drafts.remove(it.editor.mediaId) } }
+                    // Once saving or saved, the seal is playing: Back and the close button wait for it.
+                    sheet?.editor?.state?.value?.let { if (!sent && (it.saved || it.saving)) return }
+                    sheet?.let { scope.launch { it.editor.release(graph.drafts) } }
                     sheet = null
                     model.refresh()
                     if (sent) dropped++
@@ -204,6 +207,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                             onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System), false) },
                             onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
                             onShare = graph.share,
+                            onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, initial = d), false) },
                         )
                     }
                     sheet?.let { s ->

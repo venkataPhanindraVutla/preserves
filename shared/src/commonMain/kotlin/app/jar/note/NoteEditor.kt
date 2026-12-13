@@ -9,6 +9,8 @@ interface NoteEditor {
     val state: StateFlow<DropNoteState>
     /** The draft folder the platform writes picked photo and voice files into. */
     val mediaId: String
+    /** True while the draft folder must outlive the sheet (the note was saved to the store). */
+    val keepMedia: Boolean
     fun setBody(v: String)
     fun setLink(v: String?)
     fun setPlace(name: String?, lat: Double?, lng: Double?)
@@ -32,3 +34,6 @@ class NoteMedia(
         val None = NoteMedia({ _, _, _ -> }, { _, _, _ -> }, { _, _, _, _ -> })
     }
 }
+
+/** Call when the sheet closes: deletes picked media unless the draft was saved (or is a draft being edited). */
+suspend fun NoteEditor.release(store: DraftStore) { if (!keepMedia) store.remove(mediaId) }

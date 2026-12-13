@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import app.jar.note.EditableNote
+import app.jar.note.NoteDraft
 import app.jar.ui.components.SectionLabel
 import app.jar.ui.theme.CardShape
 import app.jar.ui.theme.Jar as Theme
@@ -41,11 +42,25 @@ private fun Duration.sealing(): String =
  * Only the time is shown: a note's words are never drawn on this screen.
  */
 @Composable
-fun EditableNotes(notes: List<EditableNote>, now: Instant, onEdit: (EditableNote) -> Unit, onDelete: (EditableNote) -> Unit, modifier: Modifier = Modifier) {
+fun EditableNotes(
+    notes: List<EditableNote>, now: Instant, onEdit: (EditableNote) -> Unit, onDelete: (EditableNote) -> Unit, modifier: Modifier = Modifier,
+    drafts: List<NoteDraft> = emptyList(), onEditDraft: (NoteDraft) -> Unit = {},
+) {
     val open = notes.filter { it.sealsAt > now }
-    if (open.isEmpty()) return
+    if (open.isEmpty() && drafts.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
         SectionLabel(stringResource(Res.string.editable_title))
+        drafts.forEach { d ->
+            key(d.id) {
+                Column(
+                    Modifier.fillMaxWidth().glass(CardShape, lift = false).defaultMinSize(minHeight = JarDims.touch)
+                        .clickable(role = Role.Button) { onEditDraft(d) }.semantics(mergeDescendants = true) {}.padding(JarDims.panePad),
+                ) {
+                    Text(stringResource(Res.string.draft_waiting), style = Theme.type.title)
+                    Text(stringResource(Res.string.draft_edit_hint), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+                }
+            }
+        }
         open.forEach { n ->
             key(n.id) {
                 val left = (n.sealsAt - now).sealing()

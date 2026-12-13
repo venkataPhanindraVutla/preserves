@@ -48,7 +48,18 @@ class DropNoteSheetTest {
     @Test
     fun onlyAllowedAttachmentsShown() {
         show(model(JarKind.Lessons))
-        listOf("PHOTO PICKER", "VOICE RECORDER", "PLACE PICKER", "Paste a link").forEach { rule.onNodeWithText(it).assertDoesNotExist() }
+        listOf("PHOTO PICKER", "PLACE PICKER", "Paste a link").forEach { rule.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    @Test
+    fun everyKindOffersVoice() {
+        var current by mutableStateOf<NoteEditor>(model(JarKind.entries.first()))
+        rule.setContent { JarTheme { DropNoteSheet(current, media, now, onClose = {}) } }
+        for (kind in JarKind.entries) {
+            current = model(kind)
+            rule.waitForIdle()
+            rule.onNodeWithText("VOICE RECORDER").assertExists()
+        }
     }
 
     @Test
@@ -63,7 +74,7 @@ class DropNoteSheetTest {
         show(model(JarKind.Places))
         rule.onNodeWithText("PLACE PICKER").assertExists()
         rule.onNodeWithText("PHOTO PICKER").assertExists()
-        rule.onNodeWithText("VOICE RECORDER").assertDoesNotExist()
+        rule.onNodeWithText("VOICE RECORDER").assertExists()
     }
 
     @Test

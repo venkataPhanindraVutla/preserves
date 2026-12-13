@@ -18,6 +18,8 @@ data class DropNoteState(
     /** Shared jars show the writer's name when opened. */
     val signed: Boolean,
     val error: Notice? = null,
+    /** True once the draft is in the store, so its media must stay. */
+    val saved: Boolean = false,
 )
 
 class DropNoteModel(
@@ -25,12 +27,16 @@ class DropNoteModel(
     private val store: DraftStore,
     private val enqueueUpload: () -> Unit,
     private val clock: Clock,
+    initial: NoteDraft? = null,
 ) : NoteEditor {
     @OptIn(ExperimentalUuidApi::class)
     private val _state = MutableStateFlow(
-        DropNoteState(NoteDraft(Uuid.random().toString(), jar.id, jar.kind, clock.now()), signed = jar.visibility.isShared),
+        DropNoteState(initial ?: NoteDraft(Uuid.random().toString(), jar.id, jar.kind, clock.now()), signed = jar.visibility.isShared),
     )
     override val state: StateFlow<DropNoteState> = _state.asStateFlow()
+    // A draft being edited stays in the store whatever happens to the sheet.
+    private val editingDraft = initial != null
+    override val keepMedia get() = editingDraft || _state.value.saved
     override val mediaId get() = _state.value.draft.id
 
     private fun edit(f: (NoteDraft) -> NoteDraft) { _state.value = _state.value.let { it.copy(draft = f(it.draft), problem = null) } }
@@ -44,11 +50,13 @@ class DropNoteModel(
     /** Saves the draft, then asks for an upload; the save must land first so nothing is lost if the app dies. */
     override suspend fun submit(): Boolean {
         if (_state.value.saving) return false
-        val d = _state.value.draft.copy(writtenAt = clock.now())
+        // An edited draft keeps the time it was first written.
+        val d = _state.value.draft.let { if (editingDraft) it else it.copy(writtenAt = clock.now()) }
         d.problem()?.let { _state.value = _state.value.copy(problem = it); return false }
         _state.value = _state.value.copy(draft = d, saving = true, problem = null, error = null)
         try {
             store.save(d)
+            _state.value = _state.value.copy(saved = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

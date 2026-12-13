@@ -27,6 +27,8 @@ data class JarState(
     val summary: JarSummary? = null,
     val streaks: List<Streak> = emptyList(),
     val pendingDrafts: Int = 0,
+    /** This jar's unsent notes, editable in place. */
+    val drafts: List<app.jar.note.NoteDraft> = emptyList(),
     /** To the start of notes before 2027-01-01, then to the next opening. */
     val countdown: Duration = Duration.ZERO,
     val notStarted: Boolean = false,
@@ -61,12 +63,14 @@ class JarModel(
     fun refresh() {
         scope.launch {
             try {
+                // Local first: waiting drafts show (and can be edited) even when the network calls below fail.
+                val mine = drafts.all().filter { it.jarId == jar.id && it.failed == null }
+                _state.value = _state.value.copy(drafts = mine, pendingDrafts = mine.size)
                 _state.value = _state.value.copy(
                     readers = if (jar.visibility.isShared) jars.members(jar.id) else emptyList(),
                     summary = jars.summary(jar.id),
                     streaks = jars.streaks(jar.id),
                     editable = notes.editable(jar.id).filter { it.id != _state.value.deleted?.id },
-                    pendingDrafts = drafts.all().count { it.jarId == jar.id && it.failed == null },
                     error = null,
                 )
             } catch (e: CancellationException) {

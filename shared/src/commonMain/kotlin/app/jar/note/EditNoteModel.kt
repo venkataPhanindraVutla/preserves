@@ -33,6 +33,7 @@ class EditNoteModel(
     )
     override val state: StateFlow<DropNoteState> = _state.asStateFlow()
     // Not the note's id: a draft of the same note may still be waiting in the store.
+    override val keepMedia = false
     override val mediaId = "edit-${note.id}"
 
     private fun edit(f: (NoteDraft) -> NoteDraft) { _state.value = _state.value.let { it.copy(draft = f(it.draft), problem = null) } }

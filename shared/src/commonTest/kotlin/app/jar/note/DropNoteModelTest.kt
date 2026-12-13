@@ -78,4 +78,44 @@ class DropNoteModelTest {
         store.gate = null
         assertTrue(m.submit())
     }
+
+    @Test
+    fun backAfterSubmitKeepsDraft() = runTest {
+        val m = model(); m.setBody("hello")
+        assertTrue(m.submit())
+        m.release(store)
+        assertEquals(1, store.drafts.size)
+    }
+
+    @Test
+    fun backBeforeSubmitDropsTheMedia() = runTest {
+        val m = model(); m.setBody("hello")
+        store.drafts[m.mediaId] = m.state.value.draft
+        m.release(store)
+        assertTrue(store.drafts.isEmpty())
+    }
+
+    @Test
+    fun pendingDraftEditsInStore() = runTest {
+        val old = NoteDraft("d1", "j1", JarKind.Worries, Instant.fromEpochSeconds(10), body = "first")
+        store.drafts["d1"] = old
+        val m = DropNoteModel(jar, store, { log += "enqueue" }, clock, initial = old)
+        m.setBody("second")
+        assertTrue(m.submit())
+        val saved = store.drafts.getValue("d1")
+        assertEquals("second", saved.body)
+        assertEquals(Instant.fromEpochSeconds(10), saved.writtenAt)
+        assertEquals(1, store.drafts.size)
+        assertEquals("enqueue", log.last())
+        m.release(store)
+        assertEquals(1, store.drafts.size)
+    }
+
+    @Test
+    fun abandonedDraftEditKeepsTheDraft() = runTest {
+        val old = NoteDraft("d1", "j1", JarKind.Worries, Instant.fromEpochSeconds(10), body = "first")
+        store.drafts["d1"] = old
+        DropNoteModel(jar, store, {}, clock, initial = old).release(store)
+        assertEquals(1, store.drafts.size)
+    }
 }

@@ -55,9 +55,9 @@ fun jarLevel(jar: Jar, summary: JarSummary): Float =
  * so build it in a per-screen scope. [onDrop] and [onEdit] open the note sheet.
  */
 @Composable
-fun JarScreen(model: JarModel, me: String, myName: String, onBack: () -> Unit, onDrop: () -> Unit, onEdit: (EditableNote) -> Unit, onShare: (String) -> Unit) {
+fun JarScreen(model: JarModel, me: String, myName: String, onBack: () -> Unit, onDrop: () -> Unit, onEdit: (EditableNote) -> Unit, onShare: (String) -> Unit, onEditDraft: (app.jar.note.NoteDraft) -> Unit = {}) {
     val state by model.state.collectAsStateWithLifecycle()
-    JarContent(state, me, myName, onBack, onDrop, onEdit, model::delete, model::undo, onShare)
+    JarContent(state, me, myName, onBack, onDrop, onEdit, model::delete, model::undo, onShare, onEditDraft)
 }
 
 @Composable
@@ -65,6 +65,7 @@ fun JarContent(
     state: JarState, me: String, myName: String,
     onBack: () -> Unit, onDrop: () -> Unit, onEdit: (EditableNote) -> Unit,
     onDelete: (EditableNote) -> Unit, onUndo: () -> Unit, onShare: (String) -> Unit,
+    onEditDraft: (app.jar.note.NoteDraft) -> Unit = {},
 ) {
     val c = Theme.colors
     val jar = state.jar
@@ -121,7 +122,7 @@ fun JarContent(
                         style = Theme.type.small,
                     )
                 }
-                EditableNotes(state.editable, state.now, onEdit, onDelete)
+                EditableNotes(state.editable, state.now, onEdit, onDelete, drafts = state.drafts, onEditDraft = onEditDraft)
                 state.error?.let { Text(it.text(), style = Theme.type.body) }
             }
             if (state.deleted != null) {
