@@ -40,4 +40,29 @@ class JarModelTest {
         assertFalse(m.state.value.notStarted)
         assertEquals(Openings.next(now) - now, m.state.value.countdown)
     }
+
+    private val note = app.jar.note.EditableNote("n1", "j1", Openings.start)
+
+    @Test
+    fun deleteHidesAtOnceAndCommitsAfterTheUndoWindow() = runTest {
+        val notes = FakeNotes().apply { editable = listOf(note) }
+        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), FakeClock(Openings.start), backgroundScope); runCurrent()
+        m.delete(note); runCurrent()
+        assertEquals(emptyList(), m.state.value.editable)
+        assertEquals(note, m.state.value.deleted)
+        assertEquals(emptyList(), notes.deleted)
+        advanceTimeBy(6_000); runCurrent()
+        assertEquals(listOf("n1"), notes.deleted)
+        assertEquals(null, m.state.value.deleted)
+    }
+
+    @Test
+    fun undoBringsTheNoteBackAndNeverDeletesIt() = runTest {
+        val notes = FakeNotes().apply { editable = listOf(note) }
+        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), FakeClock(Openings.start), backgroundScope); runCurrent()
+        m.delete(note); runCurrent()
+        m.undo(); advanceTimeBy(6_000); runCurrent()
+        assertEquals(listOf(note), m.state.value.editable)
+        assertEquals(emptyList(), notes.deleted)
+    }
 }

@@ -36,7 +36,7 @@ import app.jar.ui.components.CalmShapes
 import app.jar.ui.components.CodeBoxes
 import app.jar.ui.components.GlassButton
 import app.jar.ui.components.GoogleMark
-import app.jar.ui.components.JarArt
+import app.jar.jar.JarArt
 import app.jar.ui.components.JarField
 import app.jar.ui.components.PrimaryButton
 import app.jar.ui.components.TextAction

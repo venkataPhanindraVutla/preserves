@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
             googleIdToken = { googleIdToken(this, BuildConfig.GOOGLE_WEB_CLIENT_ID) },
             circles = backend.circles,
             jars = backend.jars,
+            notes = backend.notes,
             share = ::share,
             invite = invite,
             backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },

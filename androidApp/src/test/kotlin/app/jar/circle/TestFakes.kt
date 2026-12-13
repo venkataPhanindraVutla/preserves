@@ -23,6 +23,7 @@ class StubCircles : CircleRepository {
 class StubJars : JarRepository {
     val created = mutableListOf<String>()
     override suspend fun jars(circleId: String) = emptyList<Jar>()
+    override suspend fun jar(id: String) = error("unused")
     override suspend fun duos() = emptyList<Jar>()
     override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility) = Jar("j1", circleId, kind, visibility)
     override suspend fun createDuo(kind: JarKind, friendId: String?): Jar {

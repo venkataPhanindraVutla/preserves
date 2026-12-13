@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 
 interface JarRepository {
     suspend fun jars(circleId: String): List<Jar>
+    suspend fun jar(id: String): Jar
     /** The caller's duo jars, which belong to no circle. */
     suspend fun duos(): List<Jar>
     /** [visibility] is Private or Circle. */
@@ -29,6 +30,8 @@ class SupabaseJarRepository(private val client: SupabaseClient) : JarRepository 
 
     override suspend fun jars(circleId: String) =
         client.from("jars").select { filter { eq("circle_id", circleId) } }.decodeList<Jar>()
+
+    override suspend fun jar(id: String) = client.from("jars").select { filter { eq("id", id) } }.decodeSingle<Jar>()
 
     override suspend fun duos() =
         client.from("jars").select { filter { eq("visibility", Visibility.Duo.key) } }.decodeList<Jar>()

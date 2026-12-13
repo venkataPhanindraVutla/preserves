@@ -53,3 +53,27 @@ fun app.jar.note.Visibility.who(): String = stringResource(
         app.jar.note.Visibility.Duo -> Res.string.who_duo
     },
 )
+
+/** "30 June" or "31 December": the next opening for notes written at [now] (nothing opens before notes start). */
+@Composable
+fun openingDay(now: kotlin.time.Instant): String {
+    val at = maxOf(now, app.jar.seal.Openings.start)
+    val month = app.jar.seal.Openings.next(at).toLocalDateTime(app.jar.seal.Openings.zone).month
+    return stringResource(if (month == kotlinx.datetime.Month.JUNE) Res.string.opening_day_jun else Res.string.opening_day_dec)
+}
+
+/** The jar's prompt and the one word in it that is set in serif. */
+@Composable
+fun JarKind.prompt(): Pair<String, String> {
+    val (p, a) = when (this) {
+        JarKind.Beauty -> Res.string.prompt_beauty to Res.string.accent_beauty
+        JarKind.Worries -> Res.string.prompt_worries to Res.string.accent_worries
+        JarKind.Firsts -> Res.string.prompt_firsts to Res.string.accent_firsts
+        JarKind.Lessons -> Res.string.prompt_lessons to Res.string.accent_lessons
+        JarKind.Letters -> Res.string.prompt_letters to Res.string.accent_letters
+        JarKind.Songs -> Res.string.prompt_songs to Res.string.accent_songs
+        JarKind.Places -> Res.string.prompt_places to Res.string.accent_places
+        JarKind.OutOfContext -> Res.string.prompt_out_of_context to Res.string.accent_out_of_context
+    }
+    return stringResource(p) to stringResource(a)
+}

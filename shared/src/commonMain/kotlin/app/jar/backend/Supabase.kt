@@ -25,10 +25,10 @@ fun createSupabase(url: String, anonKey: String, engine: HttpClientEngine? = nul
         install(Storage)
     }
 
-/** The production wiring for the platform shells, so they need no Supabase types of their own. One client backs all three. */
-class Backend(val auth: app.jar.account.AuthRepository, val circles: app.jar.circle.CircleRepository, val jars: app.jar.jar.JarRepository)
+/** The production wiring for the platform shells, so they need no Supabase types of their own. One client backs all four. */
+class Backend(val auth: app.jar.account.AuthRepository, val circles: app.jar.circle.CircleRepository, val jars: app.jar.jar.JarRepository, val notes: app.jar.note.NoteRepository)
 
 fun createBackend(url: String, anonKey: String, scope: kotlinx.coroutines.CoroutineScope): Backend {
     val client = createSupabase(url, anonKey)
-    return Backend(app.jar.account.SupabaseAuthRepository(client, scope), app.jar.circle.SupabaseCircleRepository(client), app.jar.jar.SupabaseJarRepository(client))
+    return Backend(app.jar.account.SupabaseAuthRepository(client, scope), app.jar.circle.SupabaseCircleRepository(client), app.jar.jar.SupabaseJarRepository(client), app.jar.note.SupabaseNoteRepository(client))
 }

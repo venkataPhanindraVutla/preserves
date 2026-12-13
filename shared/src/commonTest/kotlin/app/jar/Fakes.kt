@@ -76,6 +76,7 @@ class FakeJars : JarRepository {
     val created = mutableListOf<String>()
     var gate: CompletableDeferred<Unit>? = null
     override suspend fun jars(circleId: String) = emptyList<Jar>()
+    override suspend fun jar(id: String) = duoJars.first { it.id == id }
     override suspend fun duos() = duoJars
     override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility): Jar {
         created += "$circleId/${kind.key}/${visibility.key}"
@@ -106,10 +107,11 @@ class FakeDrafts(val log: MutableList<String> = mutableListOf()) : DraftStore {
 
 class FakeNotes : NoteRepository {
     var editable = listOf<EditableNote>()
+    val deleted = mutableListOf<String>()
     override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) {}
     override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?) = DropResult.Dropped
     override suspend fun editable(jarId: String) = editable
     override suspend fun update(n: EditableNote) {}
-    override suspend fun delete(id: String) {}
+    override suspend fun delete(id: String) { deleted += id }
     override fun userId() = "u1"
 }

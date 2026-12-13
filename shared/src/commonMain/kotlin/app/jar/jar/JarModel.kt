@@ -9,6 +9,7 @@ import app.jar.note.NoteRepository
 import app.jar.seal.Openings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 data class JarState(
     val jar: Jar,
@@ -29,8 +31,14 @@ data class JarState(
     val countdown: Duration = Duration.ZERO,
     val notStarted: Boolean = false,
     val editable: List<EditableNote> = emptyList(),
+    /** The clock the countdown and edit windows are measured against. */
+    val now: Instant = Instant.fromEpochSeconds(0),
+    /** A note swiped away that can still be brought back. */
+    val deleted: EditableNote? = null,
     val error: Notice? = null,
 )
+
+private val UNDO_WINDOW = 5.seconds
 
 class JarModel(
     private val jar: Jar,
@@ -55,7 +63,7 @@ class JarModel(
                     readers = if (jar.visibility.isShared) jars.members(jar.id) else emptyList(),
                     summary = jars.summary(jar.id),
                     streaks = jars.streaks(jar.id),
-                    editable = notes.editable(jar.id),
+                    editable = notes.editable(jar.id).filter { it.id != _state.value.deleted?.id },
                     pendingDrafts = drafts.all().count { it.jarId == jar.id && it.failed == null },
                     error = null,
                 )
@@ -67,9 +75,41 @@ class JarModel(
         }
     }
 
+    private var pendingDelete: Job? = null
+
+    /** Hides [n] now and deletes it after [UNDO_WINDOW] unless [undo] is called; an earlier pending delete is committed first. */
+    fun delete(n: EditableNote) {
+        commitDelete()
+        _state.value = _state.value.copy(editable = _state.value.editable - n, deleted = n)
+        pendingDelete = scope.launch {
+            delay(UNDO_WINDOW)
+            commitDelete()
+        }
+    }
+
+    fun undo() {
+        val n = _state.value.deleted ?: return
+        pendingDelete?.cancel(); pendingDelete = null
+        _state.value = _state.value.copy(editable = (_state.value.editable + n).sortedBy { it.createdAt }, deleted = null)
+    }
+
+    private suspend fun send(id: String) {
+        try { notes.delete(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+            refresh()
+        }
+    }
+
+    private fun commitDelete() {
+        val n = _state.value.deleted ?: return
+        pendingDelete?.cancel(); pendingDelete = null
+        _state.value = _state.value.copy(deleted = null)
+        scope.launch { send(n.id) }
+    }
+
     private fun JarState.withTime(): JarState {
         val now = clock.now()
         val before = now < Openings.start
-        return copy(notStarted = before, countdown = (if (before) Openings.start else Openings.next(now)) - now)
+        return copy(now = now, notStarted = before, countdown = (if (before) Openings.start else Openings.next(now)) - now)
     }
 }

@@ -42,20 +42,57 @@ data class JarColors(
     val glassEdge: Color,
     val glassFillHigh: Color,
     val glassFillLow: Color,
+    val art: JarArtColors,
     val dark: Boolean,
 )
+
+/** The jar illustration: glass, brass lid, twine, tag and the note papers (each paper is 4 gradient stops). */
+@Immutable
+data class JarArtColors(
+    val glassEdgeBack: Color, val glassMidBack: Color, val glassEdgeFront: Color, val glassMidFront: Color, val glassOutline: Color,
+    val lid: List<Color>, val lidTopLight: Color, val lidTopShade: Color, val lidRing: Color,
+    val twine: Color, val twineDash: Color, val tagPaper: Color, val tagEdge: Color,
+    val folds: List<List<Color>>, val roll: List<Color>, val rollEnd: Color,
+) {
+    /** The same illustration with its warm materials darkened by [f] for the dark theme; glass stays. */
+    fun dimmed(f: Float): JarArtColors {
+        fun Color.d() = androidx.compose.ui.graphics.lerp(this, Color.Black, f)
+        return copy(
+            lid = lid.map { it.d() }, lidTopLight = lidTopLight.d(), lidTopShade = lidTopShade.d(), lidRing = lidRing.d(),
+            twine = twine.d(), twineDash = twineDash.d(), tagPaper = tagPaper.d(), tagEdge = tagEdge.d(),
+            folds = folds.map { t -> t.map { it.d() } }, roll = roll.map { it.d() }, rollEnd = rollEnd.d(),
+        )
+    }
+}
+
+val LightArt = JarArtColors(
+    glassEdgeBack = Color(0x527E9C97), glassMidBack = Color(0x2EE6F0EC), glassEdgeFront = Color(0x575E7C77), glassMidFront = Color(0x0F5E7C77),
+    glassOutline = Color(0x734E6763),
+    lid = listOf(Color(0xFF7A6848), Color(0xFFE8DAB6), Color(0xFFA8915F), Color(0xFFF4E9CB), Color(0xFF9C8656), Color(0xFF6E5D40)),
+    lidTopLight = Color(0xFFF7EDD2), lidTopShade = Color(0xFFB49E70), lidRing = Color(0x808F7B52),
+    twine = Color(0xFF9A7A50), twineDash = Color(0xFF6E5434), tagPaper = Color(0xFFF7F0E0), tagEdge = Color(0xFFC9B996),
+    folds = listOf(
+        listOf(Color(0xFFFFFBF2), Color(0xFFF4ECDB), Color(0xFFDFD2B7), Color(0xFFEDE3CD)),
+        listOf(Color(0xFFF3D08A), Color(0xFFE9BE6A), Color(0xFFCFA24F), Color(0xFFE0B460)),
+        listOf(Color(0xFFF2B79A), Color(0xFFE6A282), Color(0xFFCD8665), Color(0xFFDD9878)),
+        listOf(Color(0xFFB4D6D0), Color(0xFF9CC6BF), Color(0xFF7FAEA6), Color(0xFF93BDB6)),
+    ),
+    roll = listOf(Color(0xFFE2D6BC), Color(0xFFFFFBF2), Color(0xFFCDBF9F)), rollEnd = Color(0xFFD3C5A6),
+)
+
+val DarkArt = LightArt.dimmed(0.22f)
 
 val LightColors = JarColors(
     ground = Color(0xFFF1E8D6), paper = Color(0xFFFFF8EC), ink = Color(0xFF2B2420), inkMuted = Color(0xFF5E5249),
     teal = Color(0xFF2F7F7A), tealText = Color(0xFF1F5C58), mustard = Color(0xFFE3A83B), terracotta = Color(0xFFD9643A), olive = Color(0xFF8A8F4A),
-    glassEdge = Color.White.copy(alpha = 0.75f), glassFillHigh = Color.White.copy(alpha = 0.66f), glassFillLow = Color.White.copy(alpha = 0.20f),
+    glassEdge = Color.White.copy(alpha = 0.75f), glassFillHigh = Color.White.copy(alpha = 0.66f), glassFillLow = Color.White.copy(alpha = 0.20f), art = LightArt,
     dark = false,
 )
 
 val DarkColors = JarColors(
     ground = Color(0xFF1E1915), paper = Color(0xFF2A231E), ink = Color(0xFFF3EAD8), inkMuted = Color(0xFFBFB2A0),
     teal = Color(0xFF4FA39D), tealText = Color(0xFF4FA39D), mustard = Color(0xFFE8B451), terracotta = Color(0xFFE07A52), olive = Color(0xFFA3A862),
-    glassEdge = Color(0xFFF3EAD8).copy(alpha = 0.22f), glassFillHigh = Color(0xFF2A231E).copy(alpha = 0.66f), glassFillLow = Color(0xFF2A231E).copy(alpha = 0.20f),
+    glassEdge = Color(0xFFF3EAD8).copy(alpha = 0.22f), glassFillHigh = Color(0xFF2A231E).copy(alpha = 0.66f), glassFillLow = Color(0xFF2A231E).copy(alpha = 0.20f), art = DarkArt,
     dark = true,
 )
 
@@ -100,6 +137,8 @@ object JarDims {
     val tight = 8.dp
     val screenTop = 40.dp
     val heroJar = 220.dp
+    /** The streak row's avatar circle. */
+    val avatar = 36.dp
 }
 
 private val LocalColors = compositionLocalOf { LightColors }

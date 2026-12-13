@@ -26,6 +26,11 @@ import app.jar.jar.JarRepository
 import app.jar.jar.JoinDuoScreen
 import app.jar.jar.NewJarModel
 import app.jar.jar.NewJarScreen
+import app.jar.jar.JarModel
+import app.jar.jar.JarScreen
+import app.jar.note.DraftStore
+import app.jar.note.NoteDraft
+import app.jar.note.NoteRepository
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.CalmShapes
@@ -61,11 +66,21 @@ class AppGraph(
     val googleIdToken: suspend () -> Pair<String, String>?,
     val circles: CircleRepository,
     val jars: JarRepository,
+    val notes: NoteRepository,
+    /** The phone's unsent notes; Task 10 supplies the real store, until then none are ever waiting. */
+    val drafts: DraftStore = NoDrafts,
     val share: (String) -> Unit,
     val invite: MutableStateFlow<Invite?> = MutableStateFlow(null),
     /** The platform back gesture; a no-op where there is none. */
     val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
 )
+
+private object NoDrafts : DraftStore {
+    override suspend fun save(d: NoteDraft) = Unit
+    override suspend fun all() = emptyList<NoteDraft>()
+    override suspend fun remove(id: String) = Unit
+    override suspend fun readFile(name: String) = ByteArray(0)
+}
 
 /** Session-driven navigation: the gate picks sign-in, first run or home; home is the circles list. */
 @Composable
@@ -143,8 +158,22 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             onJoined = { stack.removeAt(stack.lastIndex); stack.add(Route.JarR(it)) },
             onNotNow = ::pop,
         )
-        is Route.JarR -> Backdrop({ CalmShapes() }) {
-            Box(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad)) { BackChevron(::pop, stringResource(Res.string.back), app.jar.ui.theme.Jar.colors.ink) }
+        is Route.JarR -> {
+            val jar by produceState<Jar?>(null, route.id) { value = runCatching { graph.jars.jar(route.id) }.getOrNull() }
+            val open = jar
+            if (open == null) Backdrop({ CalmShapes() }) {
+                Box(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad)) { BackChevron(::pop, stringResource(Res.string.back), app.jar.ui.theme.Jar.colors.ink) }
+            } else {
+                // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
+                val screenScope = rememberCoroutineScope()
+                JarScreen(
+                    remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope) },
+                    me.orEmpty(), myName, onBack = ::pop,
+                    onDrop = {}, // Task 10: the note sheet
+                    onEdit = {}, // Task 10: the note sheet, prefilled
+                    onShare = graph.share,
+                )
+            }
         }
     }
 }

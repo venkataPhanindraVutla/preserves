@@ -29,7 +29,6 @@ import app.jar.circle.CirclesState
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.CalmShapes
-import app.jar.ui.components.JarArt
 import app.jar.ui.components.PrimaryButton
 import app.jar.ui.components.SectionLabel
 import app.jar.ui.components.TextAction
