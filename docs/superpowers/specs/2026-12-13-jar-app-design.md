@@ -174,7 +174,7 @@ Tables (sketch, builder refines):
 - Weekly reminder is per circle; muting per person is allowed.
 
 - **Storage follows the note:** while a note is in its 24-hour window, its photo or voice clip is viewable, replaceable and deletable. After that, storage objects are read-only under the seal rule, and no client can delete or overwrite them.
-- **Offline drafts:** the client sends the time the note was written. The server accepts it if it is in the past and no more than 7 days old; otherwise it uses upload time. `opens_at` and the streak week come from that accepted time. A late upload that lands in an already-opened half is simply readable straight away.
+- **Offline drafts:** the client sends the time the note was written. The server accepts it if it is in the past and no more than 7 days old; otherwise it uses upload time. The streak week and the 24-hour edit window come from that accepted time; `opens_at` comes from the upload time, so a late upload never opens instantly (it waits for the next opening).
 - **`openings` rows** are written only by a `security definer` function. Clients can't insert them directly.
 - Streak counts and the opening-presence note count are visible to the circle (owner accepted counts; content never).
 - **Reminders and opening alerts** use inexact WorkManager scheduling: minutes late is fine, so no exact-alarm permission is needed. The schedule refreshes from the circle's settings on every app open and after reboot.
