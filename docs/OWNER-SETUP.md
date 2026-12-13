@@ -82,6 +82,7 @@ The tarball holds `data.sql` (public and auth data), the `storage/` files, and `
 1. Create a new Supabase project and note its database URL and project ref.
 2. `supabase link --project-ref <ref>` then `supabase db push` to apply the migrations.
 3. Empty the seeded rows: `psql "<db url>" -f supabase/restore-wipe.sql`.
+   **Only on the brand-new project you created in step 1, never the live one; this deletes every row.**
 4. Load the data with triggers off (the signup trigger would otherwise insert profiles that `data.sql` already contains):
    `{ echo "set session_replication_role = replica;"; cat data.sql; echo "reset session_replication_role;"; } | psql "<db url>"`
 5. Upload the files with `supabase storage cp --experimental --remote=<ref> -r storage/photos/. ss:///photos`, and the same for `voice`.
