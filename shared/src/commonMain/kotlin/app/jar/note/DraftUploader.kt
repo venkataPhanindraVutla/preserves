@@ -19,11 +19,26 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
         var left = 0
         val todo = store.all().filter { it.failed == null }
         for ((i, d) in todo.withIndex()) {
+            var refused = false
             val result = try {
                 val uid = notes.userId()
-                // A refused upload (e.g. past the 24 h write window) still goes on to drop, which may already know the note.
-                val photo = d.photoFile?.let { upload(uid, d, it, "photos", "photo.jpg") }
-                val voice = d.voiceFile?.let { upload(uid, d, it, "voice", "voice.m4a") }
+                // A missing file is gone for good: drop without it. A refused upload still goes on to drop, which may
+                // already know the note; if it doesn't, the draft stays so the next run can upload again.
+                suspend fun upload(file: String?, bucket: String, name: String): String? {
+                    val bytes = file?.let { runCatching { store.readFile(it) }.getOrNull() } ?: return null
+                    val path = "$uid/${d.id}/$name"
+                    try {
+                        notes.uploadMedia(path, bucket, bytes)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (e.isNetwork()) throw e
+                        refused = true
+                    }
+                    return path
+                }
+                val photo = upload(d.photoFile, "photos", "photo.jpg")
+                val voice = upload(d.voiceFile, "voice", "voice.m4a")
                 notes.drop(d, photo, voice)
             } catch (e: CancellationException) {
                 throw e
@@ -33,23 +48,12 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
                 continue
             }
             when (result) {
-                DropResult.Dropped, DropResult.AlreadyDropped -> store.remove(d.id)
+                DropResult.AlreadyDropped -> store.remove(d.id)
+                DropResult.Dropped -> if (refused) left++ else store.remove(d.id)
                 DropResult.Invalid, DropResult.NotMember -> store.save(d.copy(failed = result))
                 DropResult.NotStarted -> left++ // waits until notes open
             }
         }
         return left
-    }
-
-    private suspend fun upload(uid: String, d: NoteDraft, file: String, bucket: String, name: String): String {
-        val path = "$uid/${d.id}/$name"
-        try {
-            notes.uploadMedia(path, bucket, store.readFile(file))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (e.isNetwork()) throw e
-        }
-        return path
     }
 }

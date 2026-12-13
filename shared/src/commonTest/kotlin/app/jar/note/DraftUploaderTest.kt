@@ -8,22 +8,27 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-private class FakeStore(drafts: List<NoteDraft>, val files: MutableMap<String, ByteArray> = mutableMapOf()) : DraftStore {
+private class FakeStore(drafts: List<NoteDraft>, val files: MutableMap<String, ByteArray> = mutableMapOf(), val unreadable: Set<String> = emptySet()) : DraftStore {
     val drafts = drafts.associateBy { it.id }.toMutableMap()
     override suspend fun save(d: NoteDraft) { drafts[d.id] = d }
     override suspend fun all() = drafts.values.toList()
     override suspend fun remove(id: String) {
         drafts.remove(id)?.let { d -> listOfNotNull(d.photoFile, d.voiceFile).forEach { files.remove(it) } }
     }
-    override suspend fun readFile(name: String) = files.getValue(name)
+    override suspend fun readFile(name: String): ByteArray {
+        if (name in unreadable) throw IOException("gone")
+        return files.getValue(name)
+    }
 }
 
 private class FakeNotes(private val onUpload: () -> Unit = {}, private val onDrop: (Int, NoteDraft) -> DropResult) : NoteRepository {
     val dropped = mutableListOf<String>()
     val uploads = mutableListOf<String>()
+    val photoPaths = mutableListOf<String?>()
     override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) { onUpload(); uploads += "$bucket/$path" }
     override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?): DropResult {
         dropped += d.id
+        photoPaths += photoPath
         return onDrop(dropped.size, d)
     }
     override suspend fun editable(jarId: String) = emptyList<EditableNote>()
@@ -116,5 +121,25 @@ class DraftUploaderTest {
         val store = FakeStore(listOf(draft("a")))
         assertEquals(1, DraftUploader(store, FakeNotes { _, _ -> DropResult.NotStarted }).uploadAll())
         assertEquals(null, assertNotNull(store.drafts["a"]).failed)
+    }
+
+    @Test
+    fun refusedMediaOnFirstDropKeepsDraftForRetry() = runTest {
+        val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
+        val notes = FakeNotes(onUpload = { throw IllegalStateException("403") }) { _, _ -> DropResult.Dropped }
+        assertEquals(1, DraftUploader(store, notes).uploadAll())
+        assertTrue("a" in store.drafts)
+        assertTrue("a.jpg" in store.files)
+        assertEquals(null, store.drafts["a"]!!.failed)
+    }
+
+    @Test
+    fun missingLocalFileDropsWithoutIt() = runTest {
+        val store = FakeStore(listOf(draft("a", "a.jpg"), draft("b")), mutableMapOf("a.jpg" to byteArrayOf(1)), unreadable = setOf("a.jpg"))
+        val notes = FakeNotes { _, _ -> DropResult.Dropped }
+        assertEquals(0, DraftUploader(store, notes).uploadAll())
+        assertEquals(listOf("a", "b"), notes.dropped)
+        assertEquals(listOf<String?>(null, null), notes.photoPaths)
+        assertTrue(store.drafts.isEmpty())
     }
 }
