@@ -47,6 +47,8 @@ class JarModel(
     private val drafts: DraftStore,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    /** Outlives the screen; used only to finish a delete when the screen leaves. */
+    private val keep: CoroutineScope = scope,
 ) {
     private val _state = MutableStateFlow(JarState(jar).withTime())
     val state: StateFlow<JarState> = _state.asStateFlow()
@@ -85,6 +87,14 @@ class JarModel(
             delay(UNDO_WINDOW)
             commitDelete()
         }
+    }
+
+    /** Commits a pending delete now, in [keep] so it survives the screen's scope ending. */
+    fun flush() {
+        val n = _state.value.deleted ?: return
+        pendingDelete?.cancel(); pendingDelete = null
+        _state.value = _state.value.copy(deleted = null)
+        keep.launch { send(n.id) }
     }
 
     fun undo() {

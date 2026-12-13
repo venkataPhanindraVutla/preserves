@@ -65,4 +65,15 @@ class JarModelTest {
         assertEquals(listOf(note), m.state.value.editable)
         assertEquals(emptyList(), notes.deleted)
     }
+
+    @Test
+    fun pendingDeleteCommitsWhenScreenLeaves() = runTest {
+        val notes = FakeNotes().apply { editable = listOf(note) }
+        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), FakeClock(Openings.start), backgroundScope); runCurrent()
+        m.delete(note); runCurrent()
+        m.flush(); runCurrent()
+        assertEquals(listOf("n1"), notes.deleted)
+        advanceTimeBy(6_000); runCurrent()
+        assertEquals(listOf("n1"), notes.deleted)
+    }
 }

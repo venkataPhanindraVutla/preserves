@@ -27,6 +27,13 @@ class JarRepositoryTest {
     private val duoJson = """{"id":"j1","circle_id":null,"kind_key":"out_of_context","visibility":"duo","code":"ABC234"}"""
 
     @Test
+    fun jarByIdDecodesRow() = runTest {
+        val mock = MockSupabase { _, _ -> json("[$duoJson]") }
+        val jar = SupabaseJarRepository(mock.client).jar("j1")
+        assertEquals(Jar("j1", null, JarKind.OutOfContext, app.jar.note.Visibility.Duo, "ABC234"), jar)
+    }
+
+    @Test
     fun createDuoSendsFriend() = runTest {
         val mock = MockSupabase { _, _ -> json(duoJson) }
         val repo = SupabaseJarRepository(mock.client)

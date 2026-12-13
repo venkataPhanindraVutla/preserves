@@ -3,6 +3,8 @@ package app.jar.jar
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.jar.circle.Member
 import app.jar.note.EditableNote
 import app.jar.note.JarKind
@@ -14,7 +16,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
 @RunWith(RobolectricTestRunner::class)
@@ -70,5 +76,32 @@ class JarScreenTest {
         assertEquals(12 / 27f, jarLevel(private, summary))
         assertEquals(13 / 27f, jarLevel(private.copy(visibility = Visibility.Circle), summary.copy(totalNotes = 13)))
         assertEquals(1f, jarLevel(private.copy(visibility = Visibility.Duo), summary))
+    }
+
+    @Test
+    fun kindPromptsMatchSpec() {
+        val spec = mapOf(
+            JarKind.Beauty to "Something beautiful that happened", JarKind.Worries to "What's weighing on you?",
+            JarKind.Firsts to "A first time this week", JarKind.Lessons to "One thing you learned",
+            JarKind.Letters to "Write to yourself in six months", JarKind.Songs to "The song of your week",
+            JarKind.Places to "Where were you?", JarKind.OutOfContext to "Something someone said, out of context",
+        )
+        var kind by mutableStateOf(JarKind.Beauty)
+        rule.setContent { JarTheme { JarContent(JarState(private.copy(kind = kind), now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}) } }
+        spec.forEach { (k, text) ->
+            kind = k
+            rule.waitForIdle()
+            rule.onNodeWithText(text).assertExists()
+        }
+    }
+
+    @Test
+    fun duoWithOneMemberShowsInvite() {
+        val duo = Jar("j2", null, JarKind.Beauty, Visibility.Duo, code = "ABC123")
+        var shared = ""
+        rule.setContent { JarTheme { JarContent(JarState(duo, readers = listOf(Member("u1", "Asha", "🦊")), summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, { shared = it }) } }
+        rule.onNodeWithText("Code ABC123").assertExists()
+        rule.onNodeWithText("Share invite").performScrollTo().performClick()
+        assertTrue("ABC123" in shared && "app.jar://duo/ABC123?from=Asha&kind=beauty" in shared, shared)
     }
 }

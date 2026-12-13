@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -166,8 +167,11 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             } else {
                 // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
                 val screenScope = rememberCoroutineScope()
+                val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope, keep = scope) }
+                // Leaving inside the undo window still deletes: the commit runs in the app scope.
+                DisposableEffect(model) { onDispose(model::flush) }
                 JarScreen(
-                    remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope) },
+                    model,
                     me.orEmpty(), myName, onBack = ::pop,
                     onDrop = {}, // Task 10: the note sheet
                     onEdit = {}, // Task 10: the note sheet, prefilled
