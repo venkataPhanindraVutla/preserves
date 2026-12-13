@@ -1,0 +1,32 @@
+# Backend (Supabase)
+
+Everything server-side is SQL in `supabase/migrations/`: tables, row rules (RLS), `security definer` functions and storage policies. There are no Edge Functions. The seal (a note stays unreadable until its opening) is enforced in the database and proven by pgTAP in `supabase/tests/jar.test.sql`.
+
+## Run it locally
+
+Needs Docker. Ports are in the 55320-55329 range so it can run beside other Supabase projects.
+
+```sh
+supabase start        # first run pulls images
+supabase db reset     # re-applies every migration to a clean database
+supabase test db      # runs the pgTAP tests (148 checks)
+supabase stop
+```
+
+Local API: `http://127.0.0.1:55321`, Studio: `http://127.0.0.1:55323`. `supabase status` prints the local keys for `local.properties`.
+
+## Link and push (owner's call)
+
+Pushing changes the hosted project, so it is done by the owner, not by agents or CI.
+
+```sh
+supabase login
+supabase link --project-ref <project-ref>
+supabase db push      # applies new migrations to the hosted database
+```
+
+## Rules worth knowing
+
+- Notes are written only with `rpc('drop_note', ...)`; there is no INSERT policy. The client makes the note id, so a retry returns `already_dropped`.
+- Media paths are `{user_id}/{note_id}/photo.jpg` and `.../voice.m4a` in the private `photos` and `voice` buckets. Reading follows the note's seal.
+- Account deletion, in this order: `begin_delete_account()`, delete the user's storage folders, then `delete_account()`. The first call lets the owner remove their own sealed files, which the client otherwise cannot.

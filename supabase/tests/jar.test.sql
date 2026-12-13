@@ -1,0 +1,314 @@
+-- pgTAP: circles, jars, the seal, media. Run: supabase test db
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(148);
+
+-- jar_start() is redefined so every case works on any date; the transaction rolls it back.
+create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
+
+-- Helpers: act as a signed-in user, or go back to the test superuser (reset role).
+create schema tt;
+grant usage on schema tt to authenticated, anon;
+create function tt.login(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+-- Runs a write as the current user and returns how many rows it changed.
+create function tt.changed(q text) returns bigint language plpgsql as $$
+declare n bigint; begin perform set_config('storage.allow_delete_query', 'true', true); execute q; get diagnostics n = row_count; return n; end $$;
+create function tt.d(p_id uuid, p_jar uuid, p_body text default null, p_at timestamptz default null,
+  p_link text default null, p_place text default null, p_lat float8 default null, p_lng float8 default null,
+  p_photo text default null, p_voice text default null) returns text language sql as $$
+  select public.drop_note(p_id, p_jar, p_at, p_body, p_link, p_place, p_lat, p_lng, p_photo, p_voice) $$;
+grant execute on all functions in schema tt to authenticated, anon;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-000000000001', 'alice@test.in', '{"full_name":"Alice"}'),
+  ('a0000000-0000-0000-0000-000000000002', 'bob@test.in',   '{"name":"Bob"}'),
+  ('a0000000-0000-0000-0000-000000000003', 'cara@test.in',  '{"full_name":"Cara"}'),
+  ('a0000000-0000-0000-0000-000000000004', 'dan@test.in',   '{}'),
+  ('a0000000-0000-0000-0000-000000000005', 'eve@test.in',   '{"full_name":"Eve"}'),
+  ('a0000000-0000-0000-0000-000000000006', 'gus@test.in',   '{"full_name":"Gus"}');
+
+-- profiles ---------------------------------------------------------------
+select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'Alice', 'profile: name from Google full_name');
+select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000002'), 'Bob', 'profile: or from name');
+select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000004'), '', 'profile: empty when Google gave none');
+select is((select avatar from public.profiles where id = 'a0000000-0000-0000-0000-000000000004'), '🫙', 'profile: default avatar');
+
+-- kinds seed -------------------------------------------------------------
+select is((select count(*) from public.jar_kinds), 8::bigint, 'kinds: eight seeded');
+select is((select array_agg(key order by key) from public.jar_kinds where allows_photo), array['beauty','firsts','places'], 'kinds: photo kinds');
+select is((select array_agg(key) from public.jar_kinds where allows_link), array['songs'], 'kinds: only songs allows links');
+select is((select array_agg(key) from public.jar_kinds where allows_place), array['places'], 'kinds: only places allows places');
+select is((select array_agg(key order by key) from public.jar_kinds where max_body = 10000), array['letters'], 'kinds: only letters is long');
+select is((select count(*) from public.jar_kinds where key = 'out_of_context' and not (allows_photo or allows_link or allows_place)), 1::bigint, 'kinds: out_of_context is text only');
+
+-- next opening -----------------------------------------------------------
+select is(public.jar_next_opening('2027-01-01 00:00+05:30'), '2027-06-30 20:00+05:30'::timestamptz, 'next opening: new year -> June');
+select is(public.jar_next_opening('2027-06-30 19:59+05:30'), '2027-06-30 20:00+05:30'::timestamptz, 'next opening: a minute before June');
+select is(public.jar_next_opening('2027-06-30 20:00+05:30'), '2027-12-31 20:00+05:30'::timestamptz, 'next opening: exactly June is strictly after -> December');
+select is(public.jar_next_opening('2027-12-31 20:00+05:30'), '2028-06-30 20:00+05:30'::timestamptz, 'next opening: exactly December -> next June');
+
+-- circles ------------------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table circ as select * from public.create_circle('Friends');
+select ok((select code ~ '^[A-HJ-KMNP-Z2-9]{6}$' from circ), 'circle: code is 6 unambiguous characters');
+select throws_ok($$ insert into public.circles (name, code) values ('Sneaky', 'AAAAAA') $$, '42501', null, 'circle: no direct insert');
+select throws_ok($$ select public.create_circle('x') $$, '23514', null, 'circle: name must be 2..40 characters');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is(public.join_circle(' ' || lower((select code from circ)) || ' '), 'joined', 'join_circle: trims and ignores case');
+select is(public.join_circle((select code from circ)), 'already_member', 'join_circle: second call is already_member');
+select is(public.join_circle('ZZZZZZ'), 'not_found', 'join_circle: unknown code');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is(public.join_circle((select code from circ)), 'joined', 'cara joins');
+select tt.login('a0000000-0000-0000-0000-000000000004');
+select is((select count(*) from public.circles), 0::bigint, 'circle: outsider sees no circles');
+select is((select count(*) from public.circle_members), 0::bigint, 'circle: outsider sees no members');
+select is((select count(*) from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 0::bigint, 'profile: outsider cannot read a circle-mate');
+select throws_ok(format('select public.set_reminder(%L, 3::smallint, %L)', (select id from circ), '08:00'), 'P0001', 'not_member', 'reminder: non-member refused');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'Alice', 'profile: circle-mate reads a fellow member');
+select is(tt.changed($$ update public.profiles set display_name = 'Hacked' where id = 'a0000000-0000-0000-0000-000000000001' $$), 0::bigint, 'profile: cannot update someone else');
+select throws_ok($$ update public.profiles set deleting_at = null where id = 'a0000000-0000-0000-0000-000000000002' $$, '42501', null, 'profile: deleting_at is not directly writable');
+select lives_ok(format('select public.set_reminder(%L, 3::smallint, %L)', (select id from circ), '08:00'), 'reminder: member can set it');
+select is((select reminder_weekday from public.circles where id = (select id from circ)), 3::smallint, 'reminder: stored');
+
+-- jars -----------------------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table jc as select * from public.create_jar((select id from circ), 'beauty', 'circle');
+create temp table jp as select * from public.create_jar((select id from circ), 'beauty', 'private');
+select is((select id from public.create_jar((select id from circ), 'beauty', 'circle')), (select id from jc), 'one jar per kind and visibility: same id again');
+select isnt((select id from jp), (select id from jc), 'one jar per kind and visibility: private and circle Beauty coexist');
+select throws_ok($$ select public.create_jar((select id from circ), 'beauty', 'duo') $$, 'P0001', 'invalid_visibility', 'create_jar: duo is not allowed here');
+select tt.login('a0000000-0000-0000-0000-000000000004');
+select throws_ok($$ select public.create_jar((select id from circ), 'lessons', 'circle') $$, 'P0001', 'not_member', 'create_jar: members only');
+select is((select count(*) from public.jars), 0::bigint, 'jars: outsider sees none');
+
+-- duo: circle friend -----------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table df as select * from public.create_duo('firsts', 'a0000000-0000-0000-0000-000000000002');
+reset role;
+select is((select count(*) from public.jar_members where jar_id = (select id from df)), 2::bigint, 'create_duo with circle friend: friend is a member at once');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select throws_ok($$ select public.create_duo('firsts', 'a0000000-0000-0000-0000-000000000004') $$, 'P0001', 'not_a_circle_mate', 'create_duo: friend sharing no circle is refused');
+select throws_ok($$ select public.create_duo('firsts', 'a0000000-0000-0000-0000-000000000001') $$, 'P0001', 'not_a_circle_mate', 'create_duo: not with yourself');
+
+-- duo: invite code ---------------------------------------------------------------
+create temp table jd as select * from public.create_duo('lessons');
+select ok((select code ~ '^[A-HJ-KMNP-Z2-9]{6}$' from jd), 'duo: code is 6 unambiguous characters');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is(public.join_jar(' ' || lower((select code from jd)) || ' '), 'joined', 'join_jar: trims and ignores case');
+select is(public.join_jar((select code from jd)), 'already_member', 'join_jar: second call is already_member');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is(public.join_jar((select code from jd)), 'full', 'join_jar caps duo at two');
+select is(public.join_jar('ZZZZZZ'), 'not_found', 'join_jar: unknown code');
+reset role;
+select is((select count(*) from public.jar_members where jar_id = (select id from jd)), 2::bigint, 'join_jar: still two members');
+select throws_ok($$ insert into public.jar_members (jar_id, user_id) values ((select id from jd), 'a0000000-0000-0000-0000-000000000003') $$, '23514', null, 'jar_members: a third row is refused even for the superuser');
+
+-- drop_note: idempotent, written-time, limits ------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.d('f0000000-0000-0000-0000-000000000001', (select id from jc), 'fresh'), 'dropped', 'drop_note: first call');
+create temp table stamp as select created_at, opens_at from public.notes where id = 'f0000000-0000-0000-0000-000000000001';
+select is(tt.d('f0000000-0000-0000-0000-000000000001', (select id from jc), 'changed'), 'already_dropped', 'drop_note is idempotent');
+select is((select created_at from public.notes where id = 'f0000000-0000-0000-0000-000000000001'), (select created_at from stamp), 'drop_note: created_at unchanged on retry');
+select is((select body from public.notes where id = 'f0000000-0000-0000-0000-000000000001'), 'fresh', 'drop_note: body unchanged on retry');
+select is((select opens_at from stamp), public.jar_next_opening((select created_at from stamp)), 'drop_note: opens_at is the next opening after created_at');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is(tt.d('f0000000-0000-0000-0000-000000000001', (select id from jc), 'steal'), 'invalid', 'drop_note: someone else''s id is invalid');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.d('f0000000-0000-0000-0000-000000000011', (select id from jc), 'two days', now() - interval '2 days'), 'dropped', 'written_at: 2 days ago accepted');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000011'), 0::bigint, 'written_at: and a note written 2 days ago is already sealed to its author');
+reset role;
+select is((select created_at from public.notes where id = 'f0000000-0000-0000-0000-000000000011'), now() - interval '2 days', 'written_at: 2 days ago is kept');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select tt.d('f0000000-0000-0000-0000-000000000012', (select id from jc), 'ten days', now() - interval '10 days');
+select ok((select abs(extract(epoch from created_at - now())) < 5 from public.notes where id = 'f0000000-0000-0000-0000-000000000012'), 'written_at: 10 days ago becomes now()');
+select tt.d('f0000000-0000-0000-0000-000000000013', (select id from jc), 'future', now() + interval '1 hour');
+select ok((select abs(extract(epoch from created_at - now())) < 5 from public.notes where id = 'f0000000-0000-0000-0000-000000000013'), 'written_at: 1 hour ahead becomes now()');
+select tt.d('f0000000-0000-0000-0000-000000000014', (select id from jc), 'null');
+select ok((select abs(extract(epoch from created_at - now())) < 5 from public.notes where id = 'f0000000-0000-0000-0000-000000000014'), 'written_at: null becomes now()');
+reset role;
+create or replace function public.jar_start() returns timestamptz language sql as $$ select now() + interval '1 day' $$;
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.d('f0000000-0000-0000-0000-000000000015', (select id from jc), 'too early'), 'not_started', 'not started: before jar_start()');
+reset role;
+create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
+select tt.login('a0000000-0000-0000-0000-000000000001');
+
+-- kind rules
+create temp table jsong as select * from public.create_jar((select id from circ), 'songs', 'circle');
+create temp table jplace as select * from public.create_jar((select id from circ), 'places', 'circle');
+create temp table jless as select * from public.create_jar((select id from circ), 'lessons', 'circle');
+create temp table jlet as select * from public.create_jar((select id from circ), 'letters', 'private');
+select is(tt.d('f0000000-0000-0000-0000-000000000021', (select id from jc), 'x', p_link => 'https://x.in'), 'invalid', 'kind rules: link in beauty');
+select is(tt.d('f0000000-0000-0000-0000-000000000022', (select id from jsong), 'x', p_link => 'ftp://x'), 'invalid', 'kind rules: ftp link in songs');
+select is(tt.d('f0000000-0000-0000-0000-000000000023', (select id from jsong), null, p_link => 'https://x.in/s'), 'dropped', 'kind rules: https link in songs');
+select is(tt.d('f0000000-0000-0000-0000-000000000024', (select id from jplace), 'x', p_place => 'Cafe'), 'invalid', 'kind rules: place without lat/lng');
+select is(tt.d('f0000000-0000-0000-0000-000000000025', (select id from jplace), 'x', p_lat => 17.4, p_lng => 78.4), 'invalid', 'kind rules: place without a name');
+select is(tt.d('f0000000-0000-0000-0000-000000000026', (select id from jplace), null, p_place => 'Cafe', p_lat => 17.4, p_lng => 78.4), 'dropped', 'kind rules: full place');
+select is(tt.d('f0000000-0000-0000-0000-000000000027', (select id from jc), null), 'invalid', 'kind rules: empty note');
+select is(tt.d('f0000000-0000-0000-0000-000000000028', (select id from jc), '   '), 'invalid', 'kind rules: blank note');
+select is(tt.d('f0000000-0000-0000-0000-000000000029', (select id from jless), repeat('x', 2001)), 'invalid', 'kind rules: 2001 characters in lessons');
+select is(tt.d('f0000000-0000-0000-0000-00000000002a', (select id from jless), repeat('x', 2000)), 'dropped', 'kind rules: 2000 characters in lessons');
+select is(tt.d('f0000000-0000-0000-0000-00000000002b', (select id from jlet), repeat('x', 10000)), 'dropped', 'kind rules: 10000 characters in letters');
+select is(tt.d('f0000000-0000-0000-0000-00000000002c', (select id from jlet), repeat('x', 10001)), 'invalid', 'kind rules: 10001 characters in letters');
+select is(tt.d('f0000000-0000-0000-0000-00000000002d', (select id from jless), 'x', p_photo => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002d/photo.jpg'), 'invalid', 'kind rules: photo in lessons');
+select is(tt.d('f0000000-0000-0000-0000-00000000002e', (select id from jc), 'x', p_photo => 'a0000000-0000-0000-0000-000000000002/f0000000-0000-0000-0000-00000000002e/photo.jpg'), 'invalid', 'kind rules: photo path in someone else''s folder');
+select is(tt.d('f0000000-0000-0000-0000-00000000002f', (select id from jc), 'x', p_photo => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002f/photo.jpg', p_voice => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002f/voice.m4a'), 'dropped', 'kind rules: photo and voice at the standard paths');
+
+-- the seal --------------------------------------------------------------------------
+-- A: fresh 'f..01' in jc (circle). Backdated and sealed rows are inserted as the superuser.
+reset role;
+insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values
+  ('f0000000-0000-0000-0000-000000000002', (select id from jc), 'a0000000-0000-0000-0000-000000000001', now() - interval '25 hours', now() + interval '30 days', 'sealed'),
+  ('f0000000-0000-0000-0000-000000000003', (select id from jc), 'a0000000-0000-0000-0000-000000000001', '2026-03-01', '2026-06-30 20:00+05:30', 'opened'),
+  ('f0000000-0000-0000-0000-000000000005', (select id from jp), 'a0000000-0000-0000-0000-000000000001', now() - interval '25 hours', now() + interval '30 days', 'p sealed'),
+  ('f0000000-0000-0000-0000-000000000006', (select id from jp), 'a0000000-0000-0000-0000-000000000001', '2026-03-01', '2026-06-30 20:00+05:30', 'p opened'),
+  ('f0000000-0000-0000-0000-000000000031', (select id from jd), 'a0000000-0000-0000-0000-000000000001', now() - interval '25 hours', now() + interval '30 days', 'd sealed'),
+  ('f0000000-0000-0000-0000-000000000032', (select id from jd), 'a0000000-0000-0000-0000-000000000001', '2026-03-01', '2026-06-30 20:00+05:30', 'd opened'),
+  ('f0000000-0000-0000-0000-000000000041', (select id from jc), 'a0000000-0000-0000-0000-000000000003', '2026-03-01', '2026-06-30 20:00+05:30', 'cara opened');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select tt.d('f0000000-0000-0000-0000-000000000004', (select id from jp), 'p fresh');
+select tt.d('f0000000-0000-0000-0000-000000000030', (select id from jd), 'd fresh');
+
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000001'), 1::bigint, 'author sees within 24h: select');
+select is(tt.changed($$ update public.notes set body = 'edited' where id = 'f0000000-0000-0000-0000-000000000001' $$), 1::bigint, 'author sees within 24h: update');
+select throws_ok($$ update public.notes set body = repeat('x', 2001) where id = 'f0000000-0000-0000-0000-000000000001' $$, 'P0001', 'invalid_note', 'author sees within 24h: update still obeys the kind limits');
+select throws_ok($$ update public.notes set link_url = 'https://x.in' where id = 'f0000000-0000-0000-0000-000000000001' $$, 'P0001', 'invalid_note', 'author sees within 24h: update cannot add a link to beauty');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000002'), 0::bigint, 'sealed after 24h: author gets 0 rows');
+select is(tt.changed($$ update public.notes set body = 'peek' where id = 'f0000000-0000-0000-0000-000000000002' $$), 0::bigint, 'sealed after 24h: update changes 0 rows');
+select is(tt.changed($$ delete from public.notes where id = 'f0000000-0000-0000-0000-000000000002' $$), 0::bigint, 'sealed after 24h: delete changes 0 rows');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000003'), 1::bigint, 'opened is readable by its author');
+select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000004','f0000000-0000-0000-0000-000000000006')), 2::bigint, 'private: the author reads their own fresh and opened notes');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000005'), 0::bigint, 'private: the author cannot read their own sealed note either');
+select throws_ok($$ update public.notes set created_at = created_at + interval '1 day' where id = 'f0000000-0000-0000-0000-000000000001' $$, '42501', null, 'cannot touch stamps: created_at');
+select throws_ok($$ update public.notes set opens_at = opens_at - interval '1 year' where id = 'f0000000-0000-0000-0000-000000000001' $$, '42501', null, 'cannot touch stamps: opens_at');
+select throws_ok($$ update public.notes set author_id = 'a0000000-0000-0000-0000-000000000002' where id = 'f0000000-0000-0000-0000-000000000001' $$, '42501', null, 'cannot touch stamps: author_id');
+select throws_ok($$ insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values (gen_random_uuid(), (select id from jc), 'a0000000-0000-0000-0000-000000000001', now(), now(), 'x') $$, '42501', null, 'notes: no direct insert');
+
+-- private stays private: a circle-mate gets nothing from a private jar
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select count(*) from public.notes where jar_id = (select id from jp)), 0::bigint, 'private stays private: mate gets 0 rows (fresh, sealed and opened)');
+-- shared sealed until opening
+select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000001','f0000000-0000-0000-0000-000000000002')), 0::bigint, 'shared sealed until opening: circle-mate gets 0 for fresh and 25h-old');
+select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000003','f0000000-0000-0000-0000-000000000041')), 2::bigint, 'shared sealed until opening: circle-mate reads opened notes');
+select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000030','f0000000-0000-0000-0000-000000000031')), 0::bigint, 'shared sealed until opening: duo partner gets 0 for fresh and 25h-old');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000032'), 1::bigint, 'shared sealed until opening: duo partner reads the opened one');
+select is((select count(*) from public.jar_members where jar_id = (select id from jd)), 2::bigint, 'jar_members: a duo member sees both rows');
+select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'Alice', 'profile: readable for mates');
+
+-- outsider
+select tt.login('a0000000-0000-0000-0000-000000000004');
+select is((select count(*) from public.notes), 0::bigint, 'outsider never reads: 0 rows of any note');
+select is(tt.d('f0000000-0000-0000-0000-000000000051', (select id from jc), 'hi'), 'not_member', 'outsider never reads: drop_note is not_member');
+select throws_ok($$ select public.jar_summary((select id from jc)) $$, 'P0001', 'not_member', 'summary: non-member gets an exception');
+select throws_ok($$ select * from public.jar_streaks((select id from jc)) $$, 'P0001', 'not_member', 'streaks: non-member gets an exception');
+select throws_ok($$ select * from public.jar_streaks((select id from jd)) $$, 'P0001', 'not_member', 'streaks: non-member of a duo gets an exception');
+
+-- streaks and summaries
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select tt.d('f0000000-0000-0000-0000-000000000033', (select id from jd), 'bob d');
+select is((select count(*) from public.jar_streaks((select id from jd)) where dropped_this_week), 2::bigint, 'streaks show counts only: both people in a duo');
+select is((select count(*) from public.jar_streaks((select id from jc))), 3::bigint, 'streaks show counts only: one row per circle member');
+select is((select dropped_this_week from public.jar_streaks((select id from jc)) where display_name = 'Alice'), true, 'streaks: Alice dropped this week');
+select is((select dropped_this_week from public.jar_streaks((select id from jc)) where display_name = 'Bob'), false, 'streaks: Bob did not');
+select is((select total_notes from public.jar_summary((select id from jp))), 0::int, 'summary: private jar total shows only your own notes');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select my_notes from public.jar_summary((select id from jp))), 3::int, 'summary: my_notes');
+select ok((select my_weeks between 2 and 3 from public.jar_summary((select id from jp))), 'summary: my_weeks counts distinct weeks');
+select ok((select dropped_this_week from public.jar_summary((select id from jc))), 'summary: dropped_this_week');
+select is((select next_opening from public.jar_summary((select id from jc))), public.jar_next_opening(now()), 'summary: next_opening');
+
+-- media ----------------------------------------------------------------------------------
+reset role;
+insert into storage.objects (bucket_id, name) values
+  ('photos', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000001/photo.jpg'),
+  ('photos', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000002/photo.jpg'),
+  ('photos', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000003/photo.jpg'),
+  ('photos', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000006/photo.jpg'),
+  ('voice',  'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000003/voice.m4a');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000001/%'), 1::bigint, 'sealed media unreadable: author reads it within 24h');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000002/%'), 0::bigint, 'sealed media unreadable: author gets 0 after 24h');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000003/%'), 2::bigint, 'sealed media unreadable: author reads opened photo and voice');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000006/%'), 1::bigint, 'private media: author reads their own opened media');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000001/%' or name like '%/f0000000-0000-0000-0000-000000000002/%'), 0::bigint, 'shared media follows the note: mate gets 0 before opening');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000003/%'), 2::bigint, 'shared media follows the note: mate gets both files after opening');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000006/%'), 0::bigint, 'private media: a circle-mate never reads it');
+select tt.login('a0000000-0000-0000-0000-000000000004');
+select is((select count(*) from storage.objects), 0::bigint, 'outsider never reads: no media either');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select lives_ok($$ insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-0000000000a1/photo.jpg') $$, 'upload: own folder, no note yet');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-0000000000a1/%'), 1::bigint, 'upload: the author reads their draft upload');
+select lives_ok($$ insert into storage.objects (bucket_id, name) values ('voice', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000001/voice.m4a') $$, 'upload: own note within 24h');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-000000000002/other.jpg') $$, '42501', null, 'upload: sealed note refuses new files');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000002/f0000000-0000-0000-0000-0000000000a2/photo.jpg') $$, '42501', null, 'upload: not into someone else''s folder');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('other', 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-0000000000a3/photo.jpg') $$, '42501', null, 'upload: only the photos and voice buckets');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000002/f0000000-0000-0000-0000-000000000001/photo.jpg') $$, '42501', null, 'upload: not into someone else''s note');
+select is(tt.changed($$ delete from storage.objects where name like '%/f0000000-0000-0000-0000-000000000003/%' $$), 0::bigint, 'delete: a mate cannot delete the author''s media');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.changed($$ delete from storage.objects where name like '%/f0000000-0000-0000-0000-000000000003/%' $$), 0::bigint, 'delete: opened (past 24h) media cannot be deleted by the author');
+
+-- anon -----------------------------------------------------------------------------------
+reset role;
+set local role anon;
+select throws_ok($$ select * from public.notes $$, '42501', null, 'anon: no table access');
+select throws_ok($$ select public.join_circle('AAAAAA') $$, '42501', null, 'anon: no function access');
+reset role;
+
+-- leaving a circle --------------------------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000003','f0000000-0000-0000-0000-000000000041')), 2::bigint, 'before leaving: cara reads both opened notes');
+select public.leave_circle((select id from circ));
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000003'), 0::bigint, 'left circle loses shared jar: others'' opened notes are gone');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000041'), 1::bigint, 'left circle loses shared jar: her own opened note stays readable');
+select is(tt.d('f0000000-0000-0000-0000-000000000052', (select id from jc), 'late'), 'not_member', 'left circle: drop_note is not_member');
+select throws_ok($$ select * from public.jar_streaks((select id from jc)) $$, 'P0001', 'not_member', 'left circle: streaks refused');
+select is((select count(*) from storage.objects where name like '%/f0000000-0000-0000-0000-000000000003/%'), 0::bigint, 'left circle: and their media too');
+
+-- joining a circle by code, and the duo-only mate -----------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table circ2 as select * from public.create_circle('Second');
+reset role;
+update public.circles set code = 'AB2C3D' where id = (select id from circ2);
+select tt.login('a0000000-0000-0000-0000-000000000005');
+select is(public.join_circle(' ab2c3d '), 'joined', 'join_circle normalises: lower case with spaces');
+select is(public.join_circle(' ab2c3d '), 'already_member', 'join_circle normalises: idempotent');
+select is(public.join_circle('ZZZZZZ'), 'not_found', 'join_circle normalises: unknown');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table jd2 as select * from public.create_duo('songs');
+select tt.login('a0000000-0000-0000-0000-000000000006');
+select is(public.join_jar((select code from jd2)), 'joined', 'duo-only mate joins by code');
+select is((select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'Alice', 'profile: duo-mates read each other even with no circle');
+select is((select count(*) from public.profiles where id = 'a0000000-0000-0000-0000-000000000002'), 0::bigint, 'profile: and nobody else');
+
+-- account deletion ---------------------------------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000005');
+create temp table je as select * from public.create_jar((select id from circ2), 'beauty', 'private');
+select is(tt.d('f0000000-0000-0000-0000-000000000061', (select id from je), 'eve'), 'dropped', 'eve drops a note');
+reset role;
+update public.notes set created_at = now() - interval '25 hours' where id = 'f0000000-0000-0000-0000-000000000061';
+insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000005/f0000000-0000-0000-0000-000000000061/photo.jpg');
+select tt.login('a0000000-0000-0000-0000-000000000005');
+select is(tt.changed($$ delete from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%' $$), 0::bigint, 'account deletion frees media: a sealed note''s object cannot be deleted normally');
+select public.begin_delete_account();
+select is(tt.changed($$ delete from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%' $$), 1::bigint, 'account deletion frees media: after begin_delete_account it can');
+select is(tt.changed($$ delete from storage.objects where name like 'a0000000-0000-0000-0000-000000000001/%' $$), 0::bigint, 'account deletion frees media: only the caller''s own folder');
+select public.delete_account();
+reset role;
+select is((select count(*) from public.notes where author_id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: notes');
+select is((select count(*) from public.circle_members where user_id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: memberships');
+select is((select count(*) from public.profiles where id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: profile');
+select is((select count(*) from public.circles where id = (select id from circ2)), 1::bigint, 'delete_account: the circle survives its creator');
+
+-- misc -----------------------------------------------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select ok((select version_code is not null from public.app_version), 'app_version: readable by signed-in users');
+
+select * from finish();
+rollback;
