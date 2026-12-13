@@ -1,7 +1,7 @@
 # Releasing an update
 
 1. Bump `versionCode` (and `versionName` if you like) in `androidApp/build.gradle.kts`. It must be higher than the last release.
-2. Build: `./gradlew :androidApp:assembleRelease`. The signed APK lands in `androidApp/build/outputs/apk/release/` (it needs the `RELEASE_*` keys in `local.properties`; see OWNER-SETUP.md).
+2. Build: `./gradlew :androidApp:assembleRelease`. The signed APK is `androidApp/build/outputs/apk/release/androidApp-release.apk` (an `androidApp-release-unsigned.apk` there means the keys were missing) (it needs the `RELEASE_*` keys in `local.properties`; see OWNER-SETUP.md).
 3. Upload the APK somewhere friends can open by link (a GitHub release asset, Drive, anywhere with a direct download). Copy the link.
 4. Tell the app a new version exists, in the Supabase SQL editor:
 

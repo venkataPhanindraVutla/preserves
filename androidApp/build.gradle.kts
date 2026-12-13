@@ -73,6 +73,9 @@ android {
     // Signed only when all four keys are in local.properties; otherwise assembleRelease still builds, unsigned.
     val releaseKeys = listOf("RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD")
     val canSign = releaseKeys.all { !localProps.getProperty(it).isNullOrBlank() }
+    if (canSign) check(file(localProps.getProperty("RELEASE_STORE_FILE")).isFile) {
+        "RELEASE_STORE_FILE must be an absolute path to an existing .jks (no ~): ${localProps.getProperty("RELEASE_STORE_FILE")}"
+    }
     signingConfigs {
         if (canSign) create("release") {
             storeFile = file(localProps.getProperty("RELEASE_STORE_FILE"))

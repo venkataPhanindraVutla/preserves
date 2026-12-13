@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             // Once per launch; a failed check is simply no banner.
-            val latest by produceState<AppVersion?>(null) { value = backend.updates.latest() }
+            val latest by produceState<AppVersion?>(null) { backend.auth.awaitLoaded(); value = backend.updates.latest() }
             Box {
                 App(graph)
                 JarTheme {

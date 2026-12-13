@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(154);
+select plan(157);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -339,6 +339,11 @@ select tt.login('a0000000-0000-0000-0000-000000000002');
 -- misc -----------------------------------------------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000002');
 select ok((select version_code is not null from public.app_version), 'app_version: readable by signed-in users');
+select set_config('role', 'anon', true);
+select ok((select version_code is not null from public.app_version), 'anon reads app_version');
+select throws_ok($$ insert into public.app_version values (2, 9, 'x') $$, '42501', null, 'anon cannot insert app_version');
+select throws_ok($$ update public.app_version set version_code = 99 $$, '42501', null, 'anon cannot update app_version');
+select set_config('role', 'postgres', true);
 
 select * from finish();
 rollback;
