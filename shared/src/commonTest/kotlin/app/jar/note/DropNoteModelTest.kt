@@ -67,4 +67,15 @@ class DropNoteModelTest {
         assertEquals(1, store.saves)
         assertEquals(listOf("save", "enqueue"), log)
     }
+
+    @Test
+    fun cancelledSubmitAllowsAnotherSubmit() = runTest {
+        store.gate = CompletableDeferred()
+        val m = model(); m.setBody("hello")
+        val job = launch { m.submit() }; runCurrent()
+        job.cancel(); runCurrent()
+        assertFalse(m.state.value.saving)
+        store.gate = null
+        assertTrue(m.submit())
+    }
 }

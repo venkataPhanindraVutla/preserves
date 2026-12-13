@@ -51,10 +51,11 @@ class DropNoteModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.value = _state.value.copy(saving = false, error = Notice(Msg.SOMETHING_WRONG))
+            _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
             return false
+        } finally {
+            _state.value = _state.value.copy(saving = false)
         }
-        _state.value = _state.value.copy(saving = false)
         enqueueUpload()
         return true
     }

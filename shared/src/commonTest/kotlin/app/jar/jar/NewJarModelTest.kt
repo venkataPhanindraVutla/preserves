@@ -53,4 +53,18 @@ class NewJarModelTest {
         assertEquals(1, jars.created.size)
         assertFalse(m.state.value.creating)
     }
+
+    @Test
+    fun cancelledCreateAllowsAnotherCreate() = runTest {
+        jars.gate = CompletableDeferred()
+        val job = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job()).let { sc ->
+            val m = NewJarModel(circle, listOf(priya), emptyList(), jars, sc)
+            m.pickVisibility(Visibility.Duo); m.create(); runCurrent()
+            assertTrue(m.state.value.creating)
+            sc.coroutineContext[kotlinx.coroutines.Job]!!.cancel(); runCurrent()
+            assertFalse(m.state.value.creating)
+            m
+        }
+        assertFalse(job.state.value.creating)
+    }
 }

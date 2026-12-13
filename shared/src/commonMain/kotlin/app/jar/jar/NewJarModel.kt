@@ -59,11 +59,13 @@ class NewJarModel(
             try {
                 val jar = if (s.visibility == Visibility.Duo) jars.createDuo(s.kind, s.friend?.userId)
                 else jars.create(circle!!.id, s.kind, s.visibility)
-                _state.value = _state.value.copy(created = jar, creating = false)
+                _state.value = _state.value.copy(created = jar)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(creating = false, error = Notice(Msg.SOMETHING_WRONG))
+                _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+            } finally {
+                _state.value = _state.value.copy(creating = false)
             }
         }
     }
