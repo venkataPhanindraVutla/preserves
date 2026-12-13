@@ -10,7 +10,20 @@ import app.jar.remind.ReminderScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.os.Bundle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.jar.app.AppVersion
+import app.jar.ui.UpdateBanner
+import app.jar.ui.theme.JarTheme
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -60,7 +73,16 @@ class MainActivity : ComponentActivity() {
             backend.auth.awaitLoaded()
             backend.auth.signedInUserId.collect { if (it == null) ReminderScheduler.cancelAll(applicationContext) else scheduleReminders() }
         }
-        setContent { App(graph) }
+        setContent {
+            // Once per launch; a failed check is simply no banner.
+            val latest by produceState<AppVersion?>(null) { value = backend.updates.latest() }
+            Box {
+                App(graph)
+                JarTheme {
+                    UpdateBanner(latest, BuildConfig.VERSION_CODE, ::openLink, Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(16.dp))
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -92,6 +114,10 @@ class MainActivity : ComponentActivity() {
     private fun takeInvite(intent: Intent?) {
         intent?.getStringExtra(EXTRA_JAR_ID)?.let { openJar.value = it }
         intent?.data?.toString()?.let(::parseInvite)?.let { invite.value = it }
+    }
+
+    private fun openLink(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) { /* no browser: nothing to open */ }
     }
 
     private fun share(text: String) {
