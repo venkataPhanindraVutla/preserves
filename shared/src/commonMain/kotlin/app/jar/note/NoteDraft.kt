@@ -20,6 +20,9 @@ data class NoteDraft(
 
 enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace, NotAllowed }
 
+// The database counts code points; a surrogate pair is one character.
+private fun String.charCount() = count { !it.isLowSurrogate() }
+
 private val httpLink = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
 
 /** Mirrors note_valid in the database (paths aside: files are named by the client at upload). */
@@ -28,10 +31,10 @@ fun NoteDraft.problem(): DraftProblem? {
     if (linkUrl != null && !kind.allowsLink) return DraftProblem.NotAllowed
     if (photoFile != null && !kind.allowsPhoto) return DraftProblem.NotAllowed
     if (hasPlace && !kind.allowsPlace) return DraftProblem.NotAllowed
-    if (body.length > kind.maxBody) return DraftProblem.TooLong
-    if (linkUrl != null && (linkUrl.length > 2000 || !httpLink.matches(linkUrl))) return DraftProblem.BadLink
+    if (body.charCount() > kind.maxBody) return DraftProblem.TooLong
+    if (linkUrl != null && (linkUrl.charCount() > 2000 || !httpLink.matches(linkUrl))) return DraftProblem.BadLink
     if (kind.allowsPlace) {
-        val ok = !placeName.isNullOrBlank() && placeName.length <= 200 &&
+        val ok = !placeName.isNullOrBlank() && placeName.charCount() <= 200 &&
             lat != null && lat in -90.0..90.0 && lng != null && lng in -180.0..180.0
         if (!ok) return DraftProblem.NeedsPlace
     }

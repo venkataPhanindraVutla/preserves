@@ -21,6 +21,11 @@ class NoteDraftTest {
         assertEquals(DraftProblem.TooLong, d(JarKind.Letters, "x".repeat(10001)).problem())
     }
 
+    @Test fun lengthCountsCodePoints() {
+        assertNull(d(JarKind.Lessons, "🫙".repeat(2000)).problem())
+        assertEquals(DraftProblem.TooLong, d(JarKind.Lessons, "🫙".repeat(2001)).problem())
+    }
+
     @Test fun badLink() {
         assertEquals(DraftProblem.BadLink, d(JarKind.Songs) { copy(linkUrl = "ftp://x") }.problem())
         assertEquals(DraftProblem.BadLink, d(JarKind.Songs) { copy(linkUrl = "https://a b") }.problem())
