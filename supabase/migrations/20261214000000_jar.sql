@@ -86,6 +86,14 @@ create table public.notes (
 create index on public.notes (jar_id);
 create index on public.notes (author_id);
 
+-- Wrong join codes, so code guessing can be throttled (no client access).
+create table public.join_attempts (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index on public.join_attempts (user_id, at);
+alter table public.join_attempts enable row level security;
+
 create table public.app_version (
   id int primary key check (id = 1),
   version_code int not null,
@@ -238,8 +246,14 @@ create function public.join_circle(p_code text) returns text
 language plpgsql security definer set search_path = public as $$
 declare v_id uuid;
 begin
+  if (select count(*) from join_attempts where user_id = auth.uid() and at > now() - interval '1 hour') >= 20 then
+    return 'too_many_tries';
+  end if;
   select id into v_id from circles where code = upper(btrim(p_code));
-  if not found then return 'not_found'; end if;
+  if not found then
+    insert into join_attempts (user_id) values (auth.uid());
+    return 'not_found';
+  end if;
   insert into circle_members (circle_id, user_id) values (v_id, auth.uid()) on conflict do nothing;
   if not found then return 'already_member'; end if;
   return 'joined';
@@ -297,8 +311,14 @@ create function public.join_jar(p_code text) returns text
 language plpgsql security definer set search_path = public as $$
 declare v_id uuid; v_me uuid := auth.uid();
 begin
+  if (select count(*) from join_attempts where user_id = v_me and at > now() - interval '1 hour') >= 20 then
+    return 'too_many_tries';
+  end if;
   select id into v_id from jars where code = upper(btrim(p_code)) and visibility = 'duo' for update;
-  if not found then return 'not_found'; end if;
+  if not found then
+    insert into join_attempts (user_id) values (v_me);
+    return 'not_found';
+  end if;
   if exists (select 1 from jar_members where jar_id = v_id and user_id = v_me) then return 'already_member'; end if;
   if (select count(*) from jar_members where jar_id = v_id) >= 2 then return 'full'; end if;
   insert into jar_members (jar_id, user_id) values (v_id, v_me);
@@ -318,6 +338,7 @@ begin
     return case when v_author = v_me then 'already_dropped' else 'invalid' end;
   end if;
   if v_me is null or not is_jar_member(p_jar_id, v_me) then return 'not_member'; end if;
+  -- opens_at uses the upload time, so a note written before an opening but dropped after it waits for the next one
   -- the client's written time counts if it is in the past and at most 7 days old
   v_created := case when p_written_at <= now() and p_written_at >= now() - interval '7 days' then p_written_at else now() end;
   if v_created < jar_start() then return 'not_started'; end if;
@@ -325,7 +346,7 @@ begin
     return 'invalid';
   end if;
   insert into notes (id, jar_id, author_id, created_at, opens_at, body, link_url, place_name, lat, lng, photo_path, voice_path)
-  values (p_id, p_jar_id, v_me, v_created, jar_next_opening(v_created), p_body, p_link_url, p_place_name, p_lat, p_lng, p_photo_path, p_voice_path)
+  values (p_id, p_jar_id, v_me, v_created, jar_next_opening(now()), p_body, p_link_url, p_place_name, p_lat, p_lng, p_photo_path, p_voice_path)
   on conflict (id) do nothing;
   if not found then return 'already_dropped'; end if;
   return 'dropped';

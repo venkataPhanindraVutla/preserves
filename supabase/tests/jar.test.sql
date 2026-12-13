@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(146);
+select plan(154);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -114,7 +114,7 @@ create temp table stamp as select created_at, opens_at from public.notes where i
 select is(tt.d('f0000000-0000-0000-0000-000000000001', (select id from jc), 'changed'), 'already_dropped', 'drop_note is idempotent');
 select is((select created_at from public.notes where id = 'f0000000-0000-0000-0000-000000000001'), (select created_at from stamp), 'drop_note: created_at unchanged on retry');
 select is((select body from public.notes where id = 'f0000000-0000-0000-0000-000000000001'), 'fresh', 'drop_note: body unchanged on retry');
-select is((select opens_at from stamp), public.jar_next_opening((select created_at from stamp)), 'drop_note: opens_at is the next opening after created_at');
+select is((select opens_at from stamp), public.jar_next_opening(now()), 'drop_note: opens_at is the next opening after the upload time');
 select tt.login('a0000000-0000-0000-0000-000000000002');
 select is(tt.d('f0000000-0000-0000-0000-000000000001', (select id from jc), 'steal'), 'invalid', 'drop_note: someone else''s id is invalid');
 select tt.login('a0000000-0000-0000-0000-000000000001');
@@ -304,6 +304,37 @@ select is((select count(*) from storage.objects where name like 'a0000000-0000-0
 select tt.login('a0000000-0000-0000-0000-000000000001');
 select is((select count(*) from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%'), 0::bigint, 'deleted account''s sealed media stays unreadable: a former jar-mate gets 0 rows');
 reset role;
+
+-- late notes: written before an opening, dropped after it, wait for the next one ----------------
+-- jar_next_opening is stubbed (p_at + 1 day) so the case does not depend on today's date.
+reset role;
+create or replace function public.jar_next_opening(p_at timestamptz) returns timestamptz language sql as $$ select p_at + interval '1 day' $$;
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.d('f0000000-0000-0000-0000-000000000071', (select id from jc), 'late', now() - interval '6 days'), 'dropped', 'late note: dropped');
+reset role;
+select ok((select opens_at = now() + interval '1 day' and created_at = now() - interval '6 days' from public.notes where id = 'f0000000-0000-0000-0000-000000000071'), 'late note after an opening waits for the next one: opens_at from upload time, created_at as written');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000071'), 0::bigint, 'late note after an opening waits for the next one: a circle jar-mate gets 0 rows');
+reset role;
+create or replace function public.jar_next_opening(p_at timestamptz) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select min(t) from (
+    select make_timestamp(y, m, d, 20, 0, 0) at time zone 'Asia/Kolkata' as t
+    from generate_series(extract(year from p_at at time zone 'Asia/Kolkata')::int - 1,
+                         extract(year from p_at at time zone 'Asia/Kolkata')::int + 1) as y,
+         (values (6, 30), (12, 31)) as v(m, d)
+  ) c where t > p_at
+$$;
+
+-- throttling ------------------------------------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000004');
+select is((select count(*) from generate_series(1, 20) g where public.join_circle('ZZZZZZ') = 'not_found'), 20::bigint, 'join attempts are throttled: 20 wrong codes are all not_found');
+select is(public.join_circle((select code from circ)), 'too_many_tries', 'join attempts are throttled: then even a correct circle code is refused');
+select is(public.join_jar((select code from jd2)), 'too_many_tries', 'join attempts are throttled: and a correct duo code');
+select tt.login('a0000000-0000-0000-0000-000000000006');
+select is(public.join_circle((select code from circ)), 'joined', 'join attempts are throttled: a different user is unaffected');
+select throws_ok($$ select * from public.join_attempts $$, '42501', null, 'join attempts: no client can read the table');
+select tt.login('a0000000-0000-0000-0000-000000000002');
 
 -- misc -----------------------------------------------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000002');
