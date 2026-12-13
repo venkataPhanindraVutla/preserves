@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.jar.seal.Openings
+import kotlinx.datetime.toLocalDateTime
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.CalmShapes
@@ -99,7 +101,7 @@ private fun EmailStep(state: SignInState.EnterEmail, onGoogle: () -> Unit, onSen
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
             Box(Modifier.fillMaxWidth().padding(top = JarDims.screenTop), contentAlignment = Alignment.Center) {
-                JarArt(level = 0.12f, tag = "2027", description = stringResource(Res.string.app_title), modifier = Modifier.width(JarDims.heroJar))
+                JarArt(level = 0.12f, tag = stringResource(Res.string.jar_tag, Openings.start.toLocalDateTime(Openings.zone).year), description = stringResource(Res.string.app_title), modifier = Modifier.width(JarDims.heroJar))
             }
             Text(stringResource(Res.string.app_title), style = Jar.type.hero)
             Text(stringResource(Res.string.signin_tagline), style = Jar.type.lead)

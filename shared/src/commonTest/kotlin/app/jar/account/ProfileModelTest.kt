@@ -1,0 +1,72 @@
+package app.jar.account
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+private class ScriptedAuth : AuthRepository {
+    override val signedInUserId = MutableStateFlow<String?>("u1")
+    var failUpdate: Exception? = null
+    var failDelete: Exception? = null
+    val updates = mutableListOf<Profile>()
+    var deletes = 0
+    override suspend fun awaitLoaded() {}
+    override suspend fun sendEmailCode(email: String) {}
+    override suspend fun verifyEmailCode(email: String, code: String) {}
+    override suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String) {}
+    override suspend fun signOut() { signedInUserId.value = null }
+    override suspend fun myProfile() = Profile("u1", "Asha")
+    override suspend fun updateProfile(p: Profile) { failUpdate?.let { throw it }; updates += p }
+    override suspend fun deleteAccount() { deletes++; failDelete?.let { throw it }; signedInUserId.value = null }
+}
+
+class ProfileModelTest {
+    private val repo = ScriptedAuth()
+
+    @Test
+    fun blankNameIsNotSaved() = runTest {
+        val m = ProfileModel(repo, this); advanceUntilIdle()
+        m.save("   ", "🫙"); advanceUntilIdle()
+        assertTrue(repo.updates.isEmpty())
+    }
+
+    @Test
+    fun savedNameIsTrimmed() = runTest {
+        val m = ProfileModel(repo, this); advanceUntilIdle()
+        var done = false
+        m.save(" Asha ", "🦊") { done = true }; advanceUntilIdle()
+        assertEquals(listOf(Profile("u1", "Asha", "🦊")), repo.updates)
+        assertTrue(done)
+    }
+
+    @Test
+    fun saveFailureShowsNotice() = runTest {
+        repo.failUpdate = AuthFailure(AuthFailure.Reason.NETWORK)
+        val m = ProfileModel(repo, this); advanceUntilIdle()
+        var done = false
+        m.save("Asha", "🫙") { done = true }; advanceUntilIdle()
+        assertEquals(Msg.NO_SIGNAL, m.state.value.error?.msg)
+        assertTrue(!m.state.value.saving && !done)
+    }
+
+    @Test
+    fun deleteCallsRepositoryOnce() = runTest {
+        val m = ProfileModel(repo, this); advanceUntilIdle()
+        m.deleteAccount(); advanceUntilIdle()
+        assertEquals(1, repo.deletes)
+        assertEquals(null, repo.signedInUserId.value)
+    }
+
+    @Test
+    fun deleteFailureShowsNoticeAndStaysSignedIn() = runTest {
+        repo.failDelete = AuthFailure(AuthFailure.Reason.NETWORK)
+        val m = ProfileModel(repo, this); advanceUntilIdle()
+        m.deleteAccount(); advanceUntilIdle()
+        assertEquals(Msg.NO_SIGNAL, assertNotNull(m.state.value.error).msg)
+        assertEquals("u1", repo.signedInUserId.value)
+    }
+}
