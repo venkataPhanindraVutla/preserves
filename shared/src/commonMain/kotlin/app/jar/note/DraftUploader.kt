@@ -17,21 +17,21 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
      * Uploads each draft's media, then drops the note. A draft and its files go only after the server
      * confirms. Returns how many drafts are still waiting; ones the server refused for good are kept and
      * marked [NoteDraft.failed] for the UI, and are not counted. A network error stops the run; any other
-     * error leaves that one draft in place and moves on, so one bad draft never blocks the queue.
+     * error leaves that one draft in place and moves on, so one bad draft never blocks the queue. Only [me]'s drafts
+     * go; another account's wait, uncounted, for that account to sign in again.
      */
-    suspend fun uploadAll(): Int {
+    suspend fun uploadAll(me: String): Int {
         var left = 0
         stoppedOffline = false
-        val todo = store.all().filter { it.failed == null }
+        val todo = store.mine(me).filter { it.failed == null }
         for ((i, d) in todo.withIndex()) {
             var refused = false
             val result = try {
-                val uid = notes.userId()
                 // A missing file is gone for good: drop without it. A refused upload still goes on to drop, which may
                 // already know the note; if it doesn't, the draft stays so the next run can upload again.
                 suspend fun upload(file: String?, bucket: String, name: String): String? {
                     val bytes = file?.let { runCatching { store.readFile(it) }.getOrNull() } ?: return null
-                    val path = "$uid/${d.id}/$name"
+                    val path = "$me/${d.id}/$name"
                     try {
                         notes.uploadMedia(path, bucket, bytes)
                     } catch (e: CancellationException) {

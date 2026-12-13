@@ -92,6 +92,7 @@ private object NoDrafts : DraftStore {
     override suspend fun all() = emptyList<NoteDraft>()
     override suspend fun remove(id: String) {}
     override suspend fun readFile(name: String) = ByteArray(0)
+    override suspend fun clear() {}
 }
 
 @RunWith(RobolectricTestRunner::class)

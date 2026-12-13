@@ -69,4 +69,23 @@ class ProfileModelTest {
         assertEquals(Msg.NO_SIGNAL, assertNotNull(m.state.value.error).msg)
         assertEquals("u1", repo.signedInUserId.value)
     }
+
+    @Test
+    fun deleteAccountWipesDrafts() = runTest {
+        val drafts = app.jar.FakeDrafts().apply { drafts["d1"] = app.jar.note.NoteDraft("d1", "j1", app.jar.note.JarKind.Beauty, kotlin.time.Instant.fromEpochSeconds(0)) }
+        var cancelled = 0
+        val m = ProfileModel(repo, this, drafts = drafts, cancelUpload = { cancelled++ }); advanceUntilIdle()
+        m.deleteAccount(); advanceUntilIdle()
+        assertTrue(drafts.drafts.isEmpty())
+        assertEquals(1, cancelled)
+    }
+
+    @Test
+    fun failedDeleteKeepsDrafts() = runTest {
+        repo.failDelete = AuthFailure(AuthFailure.Reason.NETWORK)
+        val drafts = app.jar.FakeDrafts().apply { drafts["d1"] = app.jar.note.NoteDraft("d1", "j1", app.jar.note.JarKind.Beauty, kotlin.time.Instant.fromEpochSeconds(0)) }
+        val m = ProfileModel(repo, this, drafts = drafts); advanceUntilIdle()
+        m.deleteAccount(); advanceUntilIdle()
+        assertEquals(setOf("d1"), drafts.drafts.keys)
+    }
 }

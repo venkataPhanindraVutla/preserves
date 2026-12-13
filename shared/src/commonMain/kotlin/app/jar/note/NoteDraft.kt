@@ -18,6 +18,8 @@ data class NoteDraft(
     val voiceFile: String? = null,
     /** Set when the server refused this draft for good; kept so the UI can show it. */
     val failed: DropResult? = null,
+    /** Who wrote it; only that user's uploads and jar screens see it. Null in drafts saved before this field existed. */
+    val authorId: String? = null,
 )
 
 enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace, NotAllowed }

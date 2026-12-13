@@ -1,5 +1,6 @@
 package app.jar.account
 
+import app.jar.note.DraftStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +16,12 @@ data class ProfileState(
 )
 
 /** First run and the profile screen: both save a name and an avatar. [cached] lets the screen open with no signal. */
-class ProfileModel(private val repo: AuthRepository, private val scope: CoroutineScope, cached: Profile? = null) {
+class ProfileModel(
+    private val repo: AuthRepository, private val scope: CoroutineScope, cached: Profile? = null,
+    /** Wiped once the account is deleted, after [cancelUpload] stops any upload in flight. */
+    private val drafts: DraftStore? = null,
+    private val cancelUpload: () -> Unit = {},
+) {
     private val _state = MutableStateFlow(ProfileState(cached))
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
@@ -45,7 +51,11 @@ class ProfileModel(private val repo: AuthRepository, private val scope: Coroutin
 
     fun signOut() = run { scope.launch { runCatching { repo.signOut() }.onFailure { fail(it) } } }
 
-    fun deleteAccount() = run { scope.launch { runCatching { repo.deleteAccount() }.onFailure { fail(it) } } }
+    fun deleteAccount() = run {
+        scope.launch {
+            runCatching { repo.deleteAccount(); cancelUpload(); drafts?.clear() }.onFailure { fail(it) }
+        }
+    }
 
     private fun fail(e: Throwable) { if (e is CancellationException) throw e; _state.value = _state.value.copy(error = e.notice()) }
 }

@@ -93,6 +93,8 @@ class AppGraph(
     val drafts: DraftStore,
     /** Asks the platform to upload waiting drafts when there is a network. */
     val enqueueUpload: () -> Unit = {},
+    /** Stops any queued or running upload (the account was deleted). */
+    val cancelUpload: () -> Unit = {},
     /** The platform's photo, voice and place pickers for one note's draft folder. */
     val media: (mediaId: String) -> NoteMedia = { NoteMedia.None },
     /** Whether the phone is online right now; editing a sent note needs it. */
@@ -180,7 +182,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             var mutedIds by remember { mutableStateOf(muted.ids()) }
             val mine by produceState(emptyList<Circle>()) { value = runCatching { graph.circles.mine() }.getOrDefault(emptyList()) }
             ProfileScreen(
-                remember { ProfileModel(graph.auth, scope, gate.cachedProfile()) }, onBack = ::pop,
+                remember { ProfileModel(graph.auth, scope, gate.cachedProfile(), graph.drafts, graph.cancelUpload) }, onBack = ::pop,
                 circles = mine, muted = mutedIds,
                 onMute = { id, m -> muted.set(id, m); mutedIds = muted.ids(); graph.onRemindersChanged(null) },
             )
@@ -228,7 +230,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
 private fun OpenJar(graph: AppGraph, open: Jar, me: String, myName: String, scope: CoroutineScope, pop: () -> Unit) {
     // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
     val screenScope = rememberCoroutineScope()
-    val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, Clock.System, screenScope, keep = scope) }
+    val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, me, Clock.System, screenScope, keep = scope) }
     // Leaving inside the undo window still deletes: the commit runs in the app scope.
     DisposableEffect(model) { onDispose(model::flush) }
     // The sheet sits over the jar, which stays composed beneath it so the drop can play when a note lands.
@@ -251,10 +253,10 @@ private fun OpenJar(graph: AppGraph, open: Jar, me: String, myName: String, scop
             JarScreen(
                 model,
                 me, myName, onBack = pop,
-                onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System), false) },
+                onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me), false) },
                 onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
                 onShare = graph.share,
-                onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, initial = d), false) },
+                onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me, initial = d), false) },
             )
         }
         sheet?.let { s ->

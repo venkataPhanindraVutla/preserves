@@ -27,6 +27,7 @@ class DropNoteModel(
     private val store: DraftStore,
     private val enqueueUpload: () -> Unit,
     private val clock: Clock,
+    private val author: String,
     initial: NoteDraft? = null,
 ) : NoteEditor {
     @OptIn(ExperimentalUuidApi::class)
@@ -51,7 +52,7 @@ class DropNoteModel(
     override suspend fun submit(): Boolean {
         if (_state.value.saving) return false
         // An edited draft keeps the time it was first written.
-        val d = _state.value.draft.let { if (editingDraft) it else it.copy(writtenAt = clock.now()) }
+        val d = _state.value.draft.let { if (editingDraft) it else it.copy(writtenAt = clock.now()) }.copy(authorId = author)
         d.problem()?.let { _state.value = _state.value.copy(problem = it); return false }
         _state.value = _state.value.copy(draft = d, saving = true, problem = null, error = null)
         try {

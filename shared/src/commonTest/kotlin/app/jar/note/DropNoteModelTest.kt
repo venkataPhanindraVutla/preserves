@@ -18,7 +18,7 @@ class DropNoteModelTest {
     private val log = mutableListOf<String>()
     private val store = FakeDrafts(log)
     private val clock = FakeClock(Instant.fromEpochSeconds(1_000))
-    private fun model(j: Jar = jar) = DropNoteModel(j, store, { log += "enqueue" }, clock)
+    private fun model(j: Jar = jar) = DropNoteModel(j, store, { log += "enqueue" }, clock, "u1")
 
     @Test
     fun invalidDoesNotSave() = runTest {
@@ -99,7 +99,7 @@ class DropNoteModelTest {
     fun pendingDraftEditsInStore() = runTest {
         val old = NoteDraft("d1", "j1", JarKind.Worries, Instant.fromEpochSeconds(10), body = "first")
         store.drafts["d1"] = old
-        val m = DropNoteModel(jar, store, { log += "enqueue" }, clock, initial = old)
+        val m = DropNoteModel(jar, store, { log += "enqueue" }, clock, "u1", initial = old)
         m.setBody("second")
         assertTrue(m.submit())
         val saved = store.drafts.getValue("d1")
@@ -115,7 +115,15 @@ class DropNoteModelTest {
     fun abandonedDraftEditKeepsTheDraft() = runTest {
         val old = NoteDraft("d1", "j1", JarKind.Worries, Instant.fromEpochSeconds(10), body = "first")
         store.drafts["d1"] = old
-        DropNoteModel(jar, store, {}, clock, initial = old).release(store)
+        DropNoteModel(jar, store, {}, clock, "u1", initial = old).release(store)
         assertEquals(1, store.drafts.size)
+    }
+
+    @Test
+    fun submitStampsTheAuthor() = runTest {
+        val m = model()
+        m.setBody("hello")
+        assertTrue(m.submit())
+        assertEquals("u1", store.drafts.values.single().authorId)
     }
 }

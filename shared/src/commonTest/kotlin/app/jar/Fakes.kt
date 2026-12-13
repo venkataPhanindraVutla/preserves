@@ -115,6 +115,7 @@ class FakeDrafts(val log: MutableList<String> = mutableListOf()) : DraftStore {
     override suspend fun all() = drafts.values.toList()
     override suspend fun remove(id: String) { drafts.remove(id) }
     override suspend fun readFile(name: String) = ByteArray(0)
+    override suspend fun clear() { drafts.clear() }
 }
 
 

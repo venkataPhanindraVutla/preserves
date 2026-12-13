@@ -4,6 +4,7 @@ import app.jar.account.Msg
 import app.jar.account.Notice
 import app.jar.circle.Member
 import app.jar.note.DraftStore
+import app.jar.note.mine
 import app.jar.note.EditableNote
 import app.jar.note.NoteRepository
 import app.jar.seal.Openings
@@ -47,6 +48,8 @@ class JarModel(
     private val jars: JarRepository,
     private val notes: NoteRepository,
     private val drafts: DraftStore,
+    /** The signed-in user: only their drafts show here. */
+    private val me: String,
     private val clock: Clock,
     private val scope: CoroutineScope,
     /** Outlives the screen; used only to finish a delete when the screen leaves. */
@@ -64,7 +67,7 @@ class JarModel(
         scope.launch {
             try {
                 // Local first: waiting drafts show (and can be edited) even when the network calls below fail.
-                val mine = drafts.all().filter { it.jarId == jar.id && it.failed == null }
+                val mine = drafts.mine(me).filter { it.jarId == jar.id && it.failed == null }
                 _state.value = _state.value.copy(drafts = mine, pendingDrafts = mine.size)
                 _state.value = _state.value.copy(
                     readers = if (jar.visibility.isShared) jars.members(jar.id) else emptyList(),

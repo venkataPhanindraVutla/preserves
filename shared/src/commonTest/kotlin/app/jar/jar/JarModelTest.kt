@@ -21,7 +21,7 @@ class JarModelTest {
     private val jar = Jar("j1", "c1", JarKind.Beauty, Visibility.Private)
 
     private fun TestScopeModel(clock: FakeClock, scope: kotlinx.coroutines.CoroutineScope) =
-        JarModel(jar, FakeJars(), FakeNotes(), FakeDrafts(), clock, scope)
+        JarModel(jar, FakeJars(), FakeNotes(), FakeDrafts(), "u1", clock, scope)
 
     @Test
     fun countsDownToStartBeforeJan1() = runTest {
@@ -54,10 +54,10 @@ class JarModelTest {
     @Test
     fun exposesThisJarsPendingDrafts() = runTest {
         val drafts = FakeDrafts()
-        val mine = app.jar.note.NoteDraft("d1", "j1", JarKind.Beauty, Openings.start, body = "x")
+        val mine = app.jar.note.NoteDraft("d1", "j1", JarKind.Beauty, Openings.start, body = "x", authorId = "u1")
         drafts.drafts["d1"] = mine
         drafts.drafts["d2"] = mine.copy(id = "d2", jarId = "other")
-        val m = JarModel(jar, FakeJars(), FakeNotes(), drafts, FakeClock(Openings.start), backgroundScope); runCurrent()
+        val m = JarModel(jar, FakeJars(), FakeNotes(), drafts, "u1", FakeClock(Openings.start), backgroundScope); runCurrent()
         assertEquals(listOf(mine), m.state.value.drafts)
         assertEquals(1, m.state.value.pendingDrafts)
     }
@@ -67,7 +67,7 @@ class JarModelTest {
     @Test
     fun deleteHidesAtOnceAndCommitsAfterTheUndoWindow() = runTest {
         val notes = FakeNotes().apply { editable = listOf(note) }
-        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), FakeClock(Openings.start), backgroundScope); runCurrent()
+        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), "u1", FakeClock(Openings.start), backgroundScope); runCurrent()
         m.delete(note); runCurrent()
         assertEquals(emptyList(), m.state.value.editable)
         assertEquals(note, m.state.value.deleted)
@@ -80,7 +80,7 @@ class JarModelTest {
     @Test
     fun undoBringsTheNoteBackAndNeverDeletesIt() = runTest {
         val notes = FakeNotes().apply { editable = listOf(note) }
-        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), FakeClock(Openings.start), backgroundScope); runCurrent()
+        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), "u1", FakeClock(Openings.start), backgroundScope); runCurrent()
         m.delete(note); runCurrent()
         m.undo(); advanceTimeBy(6_000); runCurrent()
         assertEquals(listOf(note), m.state.value.editable)
@@ -90,11 +90,24 @@ class JarModelTest {
     @Test
     fun pendingDeleteCommitsWhenScreenLeaves() = runTest {
         val notes = FakeNotes().apply { editable = listOf(note) }
-        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), FakeClock(Openings.start), backgroundScope); runCurrent()
+        val m = JarModel(jar, FakeJars(), notes, FakeDrafts(), "u1", FakeClock(Openings.start), backgroundScope); runCurrent()
         m.delete(note); runCurrent()
         m.flush(); runCurrent()
         assertEquals(listOf("n1"), notes.deleted)
         advanceTimeBy(6_000); runCurrent()
         assertEquals(listOf("n1"), notes.deleted)
+    }
+
+    @Test
+    fun listsOnlyMyDrafts() = runTest {
+        val drafts = FakeDrafts()
+        val base = app.jar.note.NoteDraft("d1", "j1", JarKind.Beauty, Openings.start, body = "x")
+        drafts.drafts["d1"] = base.copy(authorId = "u1")
+        drafts.drafts["d2"] = base.copy(id = "d2", authorId = "u2")
+        drafts.drafts["d3"] = base.copy(id = "d3") // saved before drafts had an author: the first user to load it claims it
+        val m = JarModel(jar, FakeJars(), FakeNotes(), drafts, "u1", FakeClock(Openings.start), backgroundScope); runCurrent()
+        assertEquals(setOf("d1", "d3"), m.state.value.drafts.map { it.id }.toSet())
+        assertEquals(2, m.state.value.pendingDrafts)
+        assertEquals("u1", drafts.drafts["d3"]?.authorId)
     }
 }

@@ -48,4 +48,16 @@ class FileDraftStoreTest {
         val r = runCatching { FileDraftStore(dir).readFile("../secret.txt") }
         assertFalse(r.isSuccess)
     }
+
+    @Test
+    fun clearRemovesEverything() = runBlocking {
+        val store = FileDraftStore(dir)
+        File(dir, "d1").mkdirs()
+        File(dir, "d1/photo.jpg").writeBytes(byteArrayOf(1))
+        File(dir, "loose").mkdirs() // media of a sheet that was never saved
+        store.save(draft)
+        store.clear()
+        assertEquals(emptyList(), store.all())
+        assertEquals(0, dir.listFiles().orEmpty().size)
+    }
 }

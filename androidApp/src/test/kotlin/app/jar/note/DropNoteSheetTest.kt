@@ -25,6 +25,7 @@ private class MemDrafts : DraftStore {
     override suspend fun all() = emptyList<NoteDraft>()
     override suspend fun remove(id: String) {}
     override suspend fun readFile(name: String) = ByteArray(0)
+    override suspend fun clear() {}
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -39,7 +40,7 @@ class DropNoteSheetTest {
     )
 
     private fun model(kind: JarKind, vis: Visibility = Visibility.Private) =
-        DropNoteModel(Jar("j1", "c1", kind, vis), MemDrafts(), {}, Clock.System)
+        DropNoteModel(Jar("j1", "c1", kind, vis), MemDrafts(), {}, Clock.System, "u1")
 
     private fun show(editor: NoteEditor, offline: Boolean = false, editing: Boolean = false) {
         rule.setContent { JarTheme { DropNoteSheet(editor, media, now, offline, editing, {}) } }

@@ -18,7 +18,8 @@ class UploadDraftsWorker(context: Context, params: WorkerParameters) : Coroutine
         val backend = (applicationContext as JarApp).backend
         backend.auth.awaitLoaded()
         val uploader = DraftUploader(FileDraftStore.at(applicationContext), backend.notes)
-        val left = uploader.uploadAll()
+        // Signed out: the drafts wait for their owner, and signing in queues this again.
+        val left = uploader.uploadAll(backend.auth.signedInUserId.value ?: return Result.success())
         // Drafts still waiting (not started yet, a server error) try again with backoff, which WorkManager caps at 5 h.
         return if (shouldRetry(uploader.stoppedOffline, left)) Result.retry() else Result.success()
     }
@@ -28,13 +29,15 @@ class UploadDraftsWorker(context: Context, params: WorkerParameters) : Coroutine
 
         const val NAME = "upload-drafts"
 
-        /** Appends, so a save made during a run is picked up by the next one. */
+        /** Replaces a queued or backed-off run, so a new drop goes as soon as there is a network (a drop is idempotent, so cutting a run short is safe). */
         fun enqueue(context: Context) {
             val request = OneTimeWorkRequestBuilder<UploadDraftsWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, request)
         }
+
+        fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork(NAME) }
     }
 }

@@ -48,8 +48,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val backend = (application as JarApp).backend
         val drafts = FileDraftStore.at(applicationContext)
-        // Anything left from last time goes up as soon as there is a network.
-        UploadDraftsWorker.enqueue(applicationContext)
         val graph = AppGraph(
             auth = backend.auth,
             store = PrefsStore(applicationContext),
@@ -59,6 +57,7 @@ class MainActivity : ComponentActivity() {
             notes = backend.notes,
             drafts = drafts,
             enqueueUpload = { UploadDraftsWorker.enqueue(applicationContext) },
+            cancelUpload = { UploadDraftsWorker.cancel(applicationContext) },
             media = { id -> androidNoteMedia(drafts, id) },
             online = { rememberOnline() },
             share = ::share,
@@ -71,9 +70,12 @@ class MainActivity : ComponentActivity() {
         // Only a fresh launch: a recreated activity would replay the link.
         if (savedInstanceState == null) takeInvite(intent)
         // Re-planned on every open and on sign-in; cancelled on sign-out or account delete.
+        // Signed in (at launch or later): that account's waiting drafts go up as soon as there is a network.
         lifecycleScope.launch {
             backend.auth.awaitLoaded()
-            backend.auth.signedInUserId.collect { if (it == null) ReminderScheduler.cancelAll(applicationContext) else scheduleReminders() }
+            backend.auth.signedInUserId.collect {
+                if (it == null) ReminderScheduler.cancelAll(applicationContext) else { scheduleReminders(); UploadDraftsWorker.enqueue(applicationContext) }
+            }
         }
         setContent {
             // Once per launch; a failed check is simply no banner.

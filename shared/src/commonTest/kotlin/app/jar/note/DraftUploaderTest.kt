@@ -19,6 +19,7 @@ private class FakeStore(drafts: List<NoteDraft>, val files: MutableMap<String, B
         if (name in unreadable) throw IOException("gone")
         return files.getValue(name)
     }
+    override suspend fun clear() { drafts.clear(); files.clear() }
 }
 
 private class FakeNotes(private val onUpload: () -> Unit = {}, private val onDrop: (Int, NoteDraft) -> DropResult) : NoteRepository {
@@ -46,9 +47,9 @@ class DraftUploaderTest {
         val store = FakeStore(listOf(draft("a")))
         val notes = FakeNotes { n, _ -> if (n == 1) throw IOException("timeout") else DropResult.AlreadyDropped }
         val up = DraftUploader(store, notes)
-        assertEquals(1, up.uploadAll())
+        assertEquals(1, up.uploadAll("u1"))
         assertEquals(1, store.drafts.size)
-        assertEquals(0, up.uploadAll())
+        assertEquals(0, up.uploadAll("u1"))
         assertTrue(store.drafts.isEmpty())
         assertEquals(listOf("a", "a"), notes.dropped)
     }
@@ -56,10 +57,10 @@ class DraftUploaderTest {
     @Test
     fun saysWhenItStoppedOffline() = runTest {
         val offline = DraftUploader(FakeStore(listOf(draft("a"))), FakeNotes { _, _ -> throw IOException("offline") })
-        offline.uploadAll()
+        offline.uploadAll("u1")
         assertTrue(offline.stoppedOffline)
         val other = DraftUploader(FakeStore(listOf(draft("a"))), FakeNotes { _, _ -> throw IllegalStateException("bad") })
-        other.uploadAll()
+        other.uploadAll("u1")
         assertTrue(!other.stoppedOffline)
     }
 
@@ -67,7 +68,7 @@ class DraftUploaderTest {
     fun partialFailureKeepsRemainingDrafts() = runTest {
         val store = FakeStore(listOf(draft("a"), draft("b"), draft("c")))
         val notes = FakeNotes { n, _ -> if (n == 2) throw IOException("offline") else DropResult.Dropped }
-        assertEquals(2, DraftUploader(store, notes).uploadAll())
+        assertEquals(2, DraftUploader(store, notes).uploadAll("u1"))
         assertEquals(setOf("b", "c"), store.drafts.keys)
         assertEquals(listOf("a", "b"), notes.dropped)
     }
@@ -76,7 +77,7 @@ class DraftUploaderTest {
     fun filesDeletedOnlyAfterConfirm() = runTest {
         val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
         val notes = FakeNotes { _, _ -> throw IOException("timeout") }
-        DraftUploader(store, notes).uploadAll()
+        DraftUploader(store, notes).uploadAll("u1")
         assertEquals(listOf("photos/u1/a/photo.jpg"), notes.uploads)
         assertTrue("a.jpg" in store.files)
         assertTrue("a" in store.drafts)
@@ -85,7 +86,7 @@ class DraftUploaderTest {
     @Test
     fun confirmedDropRemovesFiles() = runTest {
         val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
-        DraftUploader(store, FakeNotes { _, _ -> DropResult.Dropped }).uploadAll()
+        DraftUploader(store, FakeNotes { _, _ -> DropResult.Dropped }).uploadAll("u1")
         assertTrue(store.files.isEmpty())
     }
 
@@ -94,10 +95,10 @@ class DraftUploaderTest {
         val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
         val notes = FakeNotes { _, _ -> DropResult.Invalid }
         val up = DraftUploader(store, notes)
-        assertEquals(0, up.uploadAll())
+        assertEquals(0, up.uploadAll("u1"))
         assertEquals(DropResult.Invalid, assertNotNull(store.drafts["a"]).failed)
         assertTrue("a.jpg" in store.files)
-        up.uploadAll()
+        up.uploadAll("u1")
         assertEquals(1, notes.dropped.size, "a failed draft is not retried")
     }
 
@@ -105,7 +106,7 @@ class DraftUploaderTest {
     fun mediaRefusedStillDrops() = runTest {
         val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
         val notes = FakeNotes(onUpload = { throw IllegalStateException("403") }) { _, _ -> DropResult.AlreadyDropped }
-        assertEquals(0, DraftUploader(store, notes).uploadAll())
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
         assertEquals(listOf("a"), notes.dropped)
         assertTrue(store.drafts.isEmpty())
     }
@@ -114,7 +115,7 @@ class DraftUploaderTest {
     fun nonNetworkErrorDoesNotBlockQueue() = runTest {
         val store = FakeStore(listOf(draft("a"), draft("b")))
         val notes = FakeNotes { n, _ -> if (n == 1) throw IllegalStateException("odd") else DropResult.Dropped }
-        assertEquals(1, DraftUploader(store, notes).uploadAll())
+        assertEquals(1, DraftUploader(store, notes).uploadAll("u1"))
         assertEquals(setOf("a"), store.drafts.keys)
         assertEquals(listOf("a", "b"), notes.dropped)
     }
@@ -122,14 +123,14 @@ class DraftUploaderTest {
     @Test
     fun notMemberIsKeptAndMarked() = runTest {
         val store = FakeStore(listOf(draft("a")))
-        assertEquals(0, DraftUploader(store, FakeNotes { _, _ -> DropResult.NotMember }).uploadAll())
+        assertEquals(0, DraftUploader(store, FakeNotes { _, _ -> DropResult.NotMember }).uploadAll("u1"))
         assertEquals(DropResult.NotMember, assertNotNull(store.drafts["a"]).failed)
     }
 
     @Test
     fun notStartedIsKeptUnmarkedAndCounted() = runTest {
         val store = FakeStore(listOf(draft("a")))
-        assertEquals(1, DraftUploader(store, FakeNotes { _, _ -> DropResult.NotStarted }).uploadAll())
+        assertEquals(1, DraftUploader(store, FakeNotes { _, _ -> DropResult.NotStarted }).uploadAll("u1"))
         assertEquals(null, assertNotNull(store.drafts["a"]).failed)
     }
 
@@ -137,7 +138,7 @@ class DraftUploaderTest {
     fun refusedMediaOnFirstDropKeepsDraftForRetry() = runTest {
         val store = FakeStore(listOf(draft("a", "a.jpg")), mutableMapOf("a.jpg" to byteArrayOf(1)))
         val notes = FakeNotes(onUpload = { throw IllegalStateException("403") }) { _, _ -> DropResult.Dropped }
-        assertEquals(1, DraftUploader(store, notes).uploadAll())
+        assertEquals(1, DraftUploader(store, notes).uploadAll("u1"))
         assertTrue("a" in store.drafts)
         assertTrue("a.jpg" in store.files)
         assertEquals(null, store.drafts["a"]!!.failed)
@@ -147,9 +148,19 @@ class DraftUploaderTest {
     fun missingLocalFileDropsWithoutIt() = runTest {
         val store = FakeStore(listOf(draft("a", "a.jpg"), draft("b")), mutableMapOf("a.jpg" to byteArrayOf(1)), unreadable = setOf("a.jpg"))
         val notes = FakeNotes { _, _ -> DropResult.Dropped }
-        assertEquals(0, DraftUploader(store, notes).uploadAll())
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
         assertEquals(listOf("a", "b"), notes.dropped)
         assertEquals(listOf<String?>(null, null), notes.photoPaths)
         assertTrue(store.drafts.isEmpty())
+    }
+
+    @Test
+    fun otherUsersDraftNotUploaded() = runTest {
+        val theirs = draft("a").copy(authorId = "u2")
+        val store = FakeStore(listOf(theirs, draft("b").copy(authorId = "u1")))
+        val notes = FakeNotes { _, _ -> DropResult.Dropped }
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(listOf("b"), notes.dropped)
+        assertEquals(theirs, store.drafts["a"], "left waiting for its owner, not failed")
     }
 }

@@ -30,6 +30,10 @@ class FileDraftStore(private val root: File) : DraftStore {
         withContext(Dispatchers.IO) { inside(File(root, id)).deleteRecursively() }
     }
 
+    override suspend fun clear() {
+        withContext(Dispatchers.IO) { root.deleteRecursively() }
+    }
+
     override suspend fun readFile(name: String): ByteArray = withContext(Dispatchers.IO) { inside(File(root, name)).readBytes() }
 
     /** The folder media is written to before the draft is saved. */
