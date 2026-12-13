@@ -28,10 +28,24 @@ class CirclesScreenTest {
         val repo = StubCircles()
         val model = CirclesModel(repo, StubJars(), CoroutineScope(Dispatchers.Unconfined))
         rule.setContent {
-            JarTheme { CirclesScreen(model, emptyMap(), Instant.fromEpochSeconds(1_800_000_000), {}, {}, {}, {}, {}) }
+            JarTheme { CirclesScreen(model, emptyMap(), Instant.fromEpochSeconds(1_800_000_000), null, {}, {}, {}, {}, {}) }
         }
         rule.onNodeWithText("Join circle").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithContentDescription("Circle code").performScrollTo().performTextInput(" ab12cd ")
+        rule.onNodeWithText("Join circle").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("AB12CD"), repo.joined)
+    }
+
+    @Test
+    fun circleLinkDoesNotJoinUntilTapped() {
+        val repo = StubCircles()
+        val model = CirclesModel(repo, StubJars(), CoroutineScope(Dispatchers.Unconfined))
+        rule.setContent {
+            JarTheme { CirclesScreen(model, emptyMap(), Instant.fromEpochSeconds(1_800_000_000), "AB12CD", {}, {}, {}, {}, {}) }
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), repo.joined)
         rule.onNodeWithText("Join circle").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(listOf("AB12CD"), repo.joined)

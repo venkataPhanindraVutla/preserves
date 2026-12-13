@@ -49,6 +49,7 @@ fun CirclesScreen(
     model: CirclesModel,
     partners: Map<String, String>,
     now: Instant,
+    prefillCode: String?,
     onOpenCircle: (Circle) -> Unit,
     onOpenJar: (String) -> Unit,
     onStartDuo: () -> Unit,
@@ -56,7 +57,7 @@ fun CirclesScreen(
     onProfile: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    CirclesContent(state, partners, now, model::create, model::join, onOpenCircle, onOpenJar, onStartDuo, onTryDuoCode, onProfile)
+    CirclesContent(state, partners, now, prefillCode, model::create, model::join, onOpenCircle, onOpenJar, onStartDuo, onTryDuoCode, onProfile)
 }
 
 @Composable
@@ -64,6 +65,7 @@ fun CirclesContent(
     state: CirclesState,
     partners: Map<String, String>,
     now: Instant,
+    prefillCode: String?,
     onCreate: (String) -> Unit,
     onJoin: (String) -> Unit,
     onOpenCircle: (Circle) -> Unit,
@@ -73,7 +75,7 @@ fun CirclesContent(
     onProfile: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
+    var code by remember(prefillCode) { mutableStateOf(prefillCode.orEmpty()) }
     Backdrop({ CalmShapes() }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextAction(stringResource(Res.string.circles_profile), onProfile) }

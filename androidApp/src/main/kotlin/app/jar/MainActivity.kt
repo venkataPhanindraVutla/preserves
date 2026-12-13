@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
             invite = invite,
             backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
         )
-        takeInvite(intent)
+        // Only a fresh launch: a recreated activity would replay the link.
+        if (savedInstanceState == null) takeInvite(intent)
         setContent { App(graph) }
     }
 

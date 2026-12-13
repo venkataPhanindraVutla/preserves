@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import app.jar.nav.Route
+import app.jar.nav.rememberBackStack
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import app.jar.circle.Circle
@@ -79,19 +83,11 @@ fun App(graph: AppGraph) {
     }
 }
 
-private sealed interface Route {
-    data object Circles : Route
-    data object Profile : Route
-    data class CircleR(val circle: Circle) : Route
-    data class NewJar(val circle: Circle?, val jars: List<Jar>, val mates: List<Member>) : Route
-    data class JoinDuo(val invite: Invite.Duo) : Route
-    /** `jar/{jarId}`: the jar screen is Task 9. */
-    data class JarR(val id: String) : Route
-}
-
 @Composable
 private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
-    val stack = remember { mutableStateListOf<Route>(Route.Circles) }
+    val stack = rememberBackStack()
+    // A circle link only fills the join field: nothing joins until the user taps Join.
+    var prefill by rememberSaveable { mutableStateOf<String?>(null) }
     val circles = remember { CirclesModel(graph.circles, graph.jars, scope) }
     val me = graph.auth.signedInUserId.value
     val myName = remember { gate.cachedProfile()?.displayName.orEmpty() }
@@ -103,7 +99,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     val invite by graph.invite.collectAsStateWithLifecycle()
     LaunchedEffect(invite) {
         when (val i = invite) {
-            is Invite.Circle -> { stack.clear(); stack.add(Route.Circles); circles.join(i.code) }
+            is Invite.Circle -> { stack.clear(); stack.add(Route.Circles); prefill = i.code }
             is Invite.Duo -> { stack.clear(); stack.add(Route.Circles); stack.add(Route.JoinDuo(i)) }
             null -> return@LaunchedEffect
         }
@@ -119,7 +115,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                 }.toMap()
             }
             CirclesScreen(
-                circles, partners, now,
+                circles, partners, now, prefill,
                 onOpenCircle = { stack.add(Route.CircleR(it)) },
                 onOpenJar = { stack.add(Route.JarR(it)) },
                 onStartDuo = { stack.add(Route.NewJar(null, emptyList(), emptyList())) },

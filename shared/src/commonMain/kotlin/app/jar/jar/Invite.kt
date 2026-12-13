@@ -6,7 +6,7 @@ import app.jar.note.JarKind
 sealed interface Invite {
     val code: String
     data class Circle(override val code: String) : Invite
-    data class Duo(override val code: String, val from: String? = null, val kind: JarKind? = null) : Invite
+    @kotlinx.serialization.Serializable data class Duo(override val code: String, val from: String? = null, val kind: JarKind? = null) : Invite
 }
 
 private const val SCHEME = "app.jar://"
