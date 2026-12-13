@@ -3,6 +3,9 @@ package app.jar.note
 import app.jar.FakeClock
 import app.jar.FakeDrafts
 import app.jar.jar.Jar
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,5 +44,27 @@ class DropNoteModelTest {
         clock.t = Instant.fromEpochSeconds(5_000)
         m.submit()
         assertEquals(Instant.fromEpochSeconds(5_000), store.drafts.values.single().writtenAt)
+    }
+
+    @Test
+    fun saveFailureShowsNoticeAndDoesNotEnqueue() = runTest {
+        store.failSave = RuntimeException("disk full")
+        val m = model(); m.setBody("hello")
+        assertFalse(m.submit())
+        assertEquals("Something went wrong. Try again.", m.state.value.error?.en)
+        assertFalse(m.state.value.saving)
+        assertFalse("enqueue" in log)
+    }
+
+    @Test
+    fun doubleSubmitSavesOnce() = runTest {
+        val gate = CompletableDeferred<Unit>().also { store.gate = it }
+        val m = model(); m.setBody("hello")
+        launch { m.submit() }; runCurrent()
+        assertTrue(m.state.value.saving)
+        assertFalse(m.submit())
+        gate.complete(Unit); runCurrent()
+        assertEquals(1, store.saves)
+        assertEquals(listOf("save", "enqueue"), log)
     }
 }

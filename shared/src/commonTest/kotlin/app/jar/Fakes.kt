@@ -19,6 +19,7 @@ import app.jar.note.DropResult
 import app.jar.note.NoteDraft
 import app.jar.note.NoteRepository
 import app.jar.note.Visibility
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalTime
 import kotlin.time.Clock
@@ -38,10 +39,11 @@ class FakeClock(var t: Instant) : Clock {
 class FakeAuth : AuthRepository {
     override val signedInUserId = MutableStateFlow<String?>(null)
     var failProfile: Exception? = null
+    var failSend: Exception? = null
     var profile = Profile("u1", "Asha")
     val sentCodes = mutableListOf<String>()
     override suspend fun awaitLoaded() {}
-    override suspend fun sendEmailCode(email: String) { sentCodes += email }
+    override suspend fun sendEmailCode(email: String) { failSend?.let { throw it }; sentCodes += email }
     override suspend fun verifyEmailCode(email: String, code: String) { signedInUserId.value = profile.id }
     override suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String) { signedInUserId.value = profile.id }
     override suspend fun signOut() { signedInUserId.value = null }
@@ -72,6 +74,7 @@ class FakeJars : JarRepository {
     var streaks = listOf<Streak>()
     val joined = mutableListOf<String>()
     val created = mutableListOf<String>()
+    var gate: CompletableDeferred<Unit>? = null
     override suspend fun jars(circleId: String) = emptyList<Jar>()
     override suspend fun duos() = duoJars
     override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility): Jar {
@@ -80,6 +83,7 @@ class FakeJars : JarRepository {
     }
     override suspend fun createDuo(kind: JarKind, friendId: String?): Jar {
         created += "duo/${kind.key}/$friendId"
+        gate?.await()
         return Jar("j2", null, kind, Visibility.Duo, code = "ABC123")
     }
     override suspend fun join(code: String): JarJoinResult { joined += code; return joinResult }
@@ -90,7 +94,10 @@ class FakeJars : JarRepository {
 
 class FakeDrafts(val log: MutableList<String> = mutableListOf()) : DraftStore {
     val drafts = mutableMapOf<String, NoteDraft>()
-    override suspend fun save(d: NoteDraft) { log += "save"; drafts[d.id] = d }
+    var failSave: Exception? = null
+    var gate: CompletableDeferred<Unit>? = null
+    var saves = 0
+    override suspend fun save(d: NoteDraft) { saves++; gate?.await(); failSave?.let { throw it }; log += "save"; drafts[d.id] = d }
     override suspend fun all() = drafts.values.toList()
     override suspend fun remove(id: String) { drafts.remove(id) }
     override suspend fun readFile(name: String) = ByteArray(0)

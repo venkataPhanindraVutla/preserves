@@ -54,4 +54,14 @@ class SignInModelTest {
         val s = assertIs<SignInState.CodeSent>(SignInModel(repo, this, store) { now }.state.value)
         assertEquals("asha@gmail.com", s.email)
     }
+
+    @Test
+    fun unexpectedErrorShowsNoticeAndClearsSending() = runTest {
+        repo.failSend = IllegalStateException("boom")
+        val m = SignInModel(repo, this) { now }
+        m.sendCode("asha@gmail.com"); advanceUntilIdle()
+        val s = assertIs<SignInState.EnterEmail>(m.state.value)
+        assertEquals(Msg.SOMETHING_WRONG, s.error?.msg)
+        assertEquals(false, s.sending)
+    }
 }

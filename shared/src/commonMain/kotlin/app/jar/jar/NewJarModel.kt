@@ -26,6 +26,7 @@ data class NewJarState(
     val friend: Member? = null,
     val cta: Cta = Cta.Create,
     val created: Jar? = null,
+    val creating: Boolean = false,
     val error: Notice? = null,
 )
 
@@ -51,16 +52,18 @@ class NewJarModel(
 
     fun create() {
         val s = _state.value
+        if (s.creating) return
         (s.cta as? Cta.OpenExisting)?.let { _state.value = s.copy(created = it.jar); return }
+        _state.value = s.copy(creating = true, error = null)
         scope.launch {
             try {
                 val jar = if (s.visibility == Visibility.Duo) jars.createDuo(s.kind, s.friend?.userId)
                 else jars.create(circle!!.id, s.kind, s.visibility)
-                _state.value = _state.value.copy(created = jar, error = null)
+                _state.value = _state.value.copy(created = jar, creating = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+                _state.value = _state.value.copy(creating = false, error = Notice(Msg.SOMETHING_WRONG))
             }
         }
     }

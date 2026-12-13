@@ -1,6 +1,9 @@
 package app.jar.note
 
+import app.jar.account.Msg
+import app.jar.account.Notice
 import app.jar.jar.Jar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +17,7 @@ data class DropNoteState(
     val saving: Boolean = false,
     /** Shared jars show the writer's name when opened. */
     val signed: Boolean,
+    val error: Notice? = null,
 )
 
 class DropNoteModel(
@@ -38,14 +42,19 @@ class DropNoteModel(
 
     /** Saves the draft, then asks for an upload; the save must land first so nothing is lost if the app dies. */
     suspend fun submit(): Boolean {
+        if (_state.value.saving) return false
         val d = _state.value.draft.copy(writtenAt = clock.now())
         d.problem()?.let { _state.value = _state.value.copy(problem = it); return false }
-        _state.value = _state.value.copy(draft = d, saving = true, problem = null)
+        _state.value = _state.value.copy(draft = d, saving = true, problem = null, error = null)
         try {
             store.save(d)
-        } finally {
-            _state.value = _state.value.copy(saving = false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(saving = false, error = Notice(Msg.SOMETHING_WRONG))
+            return false
         }
+        _state.value = _state.value.copy(saving = false)
         enqueueUpload()
         return true
     }

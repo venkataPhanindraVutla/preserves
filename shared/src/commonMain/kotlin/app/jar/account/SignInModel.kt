@@ -1,5 +1,6 @@
 package app.jar.account
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +42,9 @@ class SignInModel(private val repo: AuthRepository, private val scope: Coroutine
             current = try {
                 repo.sendEmailCode(email)
                 SignInState.CodeSent(email, clock() + RESEND_LOCK_MS)
-            } catch (e: AuthFailure) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 SignInState.EnterEmail(e.notice())
             }
         }
@@ -52,7 +55,9 @@ class SignInModel(private val repo: AuthRepository, private val scope: Coroutine
         if (clock() < s.resendAvailableAtMillis) return
         current = s.copy(resendAvailableAtMillis = clock() + RESEND_LOCK_MS, error = null) // lock at once: no double sends
         scope.launch {
-            try { repo.sendEmailCode(s.email) } catch (e: AuthFailure) { update { it.copy(error = e.notice()) } }
+            try { repo.sendEmailCode(s.email) } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { update { it.copy(error = e.notice()) } }
         }
     }
 
@@ -64,7 +69,9 @@ class SignInModel(private val repo: AuthRepository, private val scope: Coroutine
             try {
                 repo.verifyEmailCode(s.email, code)
                 current = SignInState.SignedIn
-            } catch (e: AuthFailure) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 update { it.copy(error = e.notice(), verifying = false) }
             }
         }
@@ -78,7 +85,9 @@ class SignInModel(private val repo: AuthRepository, private val scope: Coroutine
             current = try {
                 repo.signInWithGoogleIdToken(idToken, rawNonce)
                 SignInState.SignedIn
-            } catch (e: AuthFailure) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 SignInState.EnterEmail(e.notice())
             }
         }

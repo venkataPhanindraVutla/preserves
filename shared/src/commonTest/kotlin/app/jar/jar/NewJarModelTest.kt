@@ -5,11 +5,15 @@ import app.jar.circle.Circle
 import app.jar.circle.Member
 import app.jar.note.JarKind
 import app.jar.note.Visibility
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class NewJarModelTest {
     private val circle = Circle("c1", "Us", "X", 7, LocalTime(18, 0))
@@ -35,5 +39,18 @@ class NewJarModelTest {
         val m = NewJarModel(circle, listOf(priya), emptyList(), jars, this)
         m.pickVisibility(Visibility.Duo); m.create(); advanceUntilIdle()
         assertEquals("app.jar://duo/ABC123", m.state.value.created?.inviteLink)
+    }
+
+    @Test
+    fun doubleCreateCallsRepositoryOnce() = runTest {
+        val gate = CompletableDeferred<Unit>().also { jars.gate = it }
+        val m = NewJarModel(circle, listOf(priya), emptyList(), jars, this)
+        m.pickVisibility(Visibility.Duo)
+        m.create(); runCurrent()
+        assertTrue(m.state.value.creating)
+        m.create(); runCurrent()
+        gate.complete(Unit); advanceUntilIdle()
+        assertEquals(1, jars.created.size)
+        assertFalse(m.state.value.creating)
     }
 }
