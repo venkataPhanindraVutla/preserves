@@ -1,0 +1,52 @@
+package app.jar.note
+
+import app.jar.jar.Jar
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+data class DropNoteState(
+    val draft: NoteDraft,
+    val problem: DraftProblem? = null,
+    val saving: Boolean = false,
+    /** Shared jars show the writer's name when opened. */
+    val signed: Boolean,
+)
+
+class DropNoteModel(
+    private val jar: Jar,
+    private val store: DraftStore,
+    private val enqueueUpload: () -> Unit,
+    private val clock: Clock,
+) {
+    @OptIn(ExperimentalUuidApi::class)
+    private val _state = MutableStateFlow(
+        DropNoteState(NoteDraft(Uuid.random().toString(), jar.id, jar.kind, clock.now()), signed = jar.visibility.isShared),
+    )
+    val state: StateFlow<DropNoteState> = _state.asStateFlow()
+
+    private fun edit(f: (NoteDraft) -> NoteDraft) { _state.value = _state.value.let { it.copy(draft = f(it.draft), problem = null) } }
+
+    fun setBody(v: String) = edit { it.copy(body = v) }
+    fun setLink(v: String?) = edit { it.copy(linkUrl = v?.takeIf { s -> s.isNotBlank() }) }
+    fun setPlace(name: String?, lat: Double?, lng: Double?) = edit { it.copy(placeName = name, lat = lat, lng = lng) }
+    fun attachPhoto(file: String?) = edit { it.copy(photoFile = file) }
+    fun attachVoice(file: String?) = edit { it.copy(voiceFile = file) }
+
+    /** Saves the draft, then asks for an upload; the save must land first so nothing is lost if the app dies. */
+    suspend fun submit(): Boolean {
+        val d = _state.value.draft.copy(writtenAt = clock.now())
+        d.problem()?.let { _state.value = _state.value.copy(problem = it); return false }
+        _state.value = _state.value.copy(draft = d, saving = true, problem = null)
+        try {
+            store.save(d)
+        } finally {
+            _state.value = _state.value.copy(saving = false)
+        }
+        enqueueUpload()
+        return true
+    }
+}

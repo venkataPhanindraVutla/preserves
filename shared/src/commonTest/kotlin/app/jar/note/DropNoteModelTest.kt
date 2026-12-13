@@ -1,0 +1,45 @@
+package app.jar.note
+
+import app.jar.FakeClock
+import app.jar.FakeDrafts
+import app.jar.jar.Jar
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class DropNoteModelTest {
+    private val jar = Jar("j1", "c1", JarKind.Worries, Visibility.Circle)
+    private val log = mutableListOf<String>()
+    private val store = FakeDrafts(log)
+    private val clock = FakeClock(Instant.fromEpochSeconds(1_000))
+    private fun model(j: Jar = jar) = DropNoteModel(j, store, { log += "enqueue" }, clock)
+
+    @Test
+    fun invalidDoesNotSave() = runTest {
+        val m = model()
+        assertFalse(m.submit())
+        assertEquals(DraftProblem.Empty, m.state.value.problem)
+        assertTrue(log.isEmpty())
+    }
+
+    @Test
+    fun submitSavesThenEnqueues() = runTest {
+        val m = model()
+        m.setBody("hello")
+        assertTrue(m.submit())
+        assertEquals(listOf("save", "enqueue"), log)
+        assertTrue(m.state.value.signed)
+    }
+
+    @Test
+    fun writtenAtIsSubmitTimeNotOpenTime() = runTest {
+        val m = model()
+        m.setBody("hello")
+        clock.t = Instant.fromEpochSeconds(5_000)
+        m.submit()
+        assertEquals(Instant.fromEpochSeconds(5_000), store.drafts.values.single().writtenAt)
+    }
+}

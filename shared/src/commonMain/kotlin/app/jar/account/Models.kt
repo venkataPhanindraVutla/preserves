@@ -21,6 +21,11 @@ enum class Msg(val en: String) {
     RATE_LIMITED("Too many tries. Wait a minute and send a new code."),
     NO_SIGNAL("No signal. Try again when you're back online."),
     SOMETHING_WRONG("Something went wrong. Try again."),
+    NO_CIRCLE_WITH_CODE("No circle with that code"),
+    NO_JAR_WITH_CODE("No jar with that code"),
+    JAR_FULL("This jar already has two people"),
+    TOO_MANY_JOIN_TRIES("Too many tries. Try again in an hour."),
+    ALREADY_MEMBER("You're already in that one."),
 }
 
 data class Notice(val msg: Msg) {

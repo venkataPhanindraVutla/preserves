@@ -1,0 +1,108 @@
+package app.jar
+
+import app.jar.account.AuthRepository
+import app.jar.account.KeyValueStore
+import app.jar.account.Profile
+import app.jar.circle.Circle
+import app.jar.circle.CircleRepository
+import app.jar.circle.JoinResult
+import app.jar.circle.Member
+import app.jar.jar.Jar
+import app.jar.jar.JarJoinResult
+import app.jar.jar.JarRepository
+import app.jar.jar.JarSummary
+import app.jar.jar.Streak
+import app.jar.note.DraftStore
+import app.jar.note.EditableNote
+import app.jar.note.JarKind
+import app.jar.note.DropResult
+import app.jar.note.NoteDraft
+import app.jar.note.NoteRepository
+import app.jar.note.Visibility
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.LocalTime
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+class MapStore : KeyValueStore {
+    val map = mutableMapOf<String, String>()
+    override fun get(key: String) = map[key]
+    override fun put(key: String, value: String) { map[key] = value }
+    override fun remove(key: String) { map.remove(key) }
+}
+
+class FakeClock(var t: Instant) : Clock {
+    override fun now() = t
+}
+
+class FakeAuth : AuthRepository {
+    override val signedInUserId = MutableStateFlow<String?>(null)
+    var failProfile: Exception? = null
+    var profile = Profile("u1", "Asha")
+    val sentCodes = mutableListOf<String>()
+    override suspend fun awaitLoaded() {}
+    override suspend fun sendEmailCode(email: String) { sentCodes += email }
+    override suspend fun verifyEmailCode(email: String, code: String) { signedInUserId.value = profile.id }
+    override suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String) { signedInUserId.value = profile.id }
+    override suspend fun signOut() { signedInUserId.value = null }
+    override suspend fun myProfile(): Profile { failProfile?.let { throw it }; return profile }
+    override suspend fun updateProfile(p: Profile) { profile = p }
+    override suspend fun deleteAccount() { signedInUserId.value = null }
+}
+
+class FakeCircles : CircleRepository {
+    var circles = listOf<Circle>()
+    var joinResult = JoinResult.Joined
+    val joined = mutableListOf<String>()
+    val left = mutableListOf<String>()
+    override suspend fun mine() = circles
+    override suspend fun create(name: String) =
+        Circle("c${circles.size + 1}", name, "CODE", 7, LocalTime(18, 0)).also { circles = circles + it }
+    override suspend fun join(code: String): JoinResult { joined += code; return joinResult }
+    override suspend fun leave(id: String) { left += id; circles = circles.filter { it.id != id } }
+    override suspend fun members(id: String) = emptyList<Member>()
+    override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {}
+}
+
+class FakeJars : JarRepository {
+    var duoJars = listOf<Jar>()
+    var joinResult = JarJoinResult.Joined
+    var members = listOf<Member>()
+    var summary = JarSummary(0, 0, 0, false, Instant.fromEpochSeconds(0))
+    var streaks = listOf<Streak>()
+    val joined = mutableListOf<String>()
+    val created = mutableListOf<String>()
+    override suspend fun jars(circleId: String) = emptyList<Jar>()
+    override suspend fun duos() = duoJars
+    override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility): Jar {
+        created += "$circleId/${kind.key}/${visibility.key}"
+        return Jar("j1", circleId, kind, visibility)
+    }
+    override suspend fun createDuo(kind: JarKind, friendId: String?): Jar {
+        created += "duo/${kind.key}/$friendId"
+        return Jar("j2", null, kind, Visibility.Duo, code = "ABC123")
+    }
+    override suspend fun join(code: String): JarJoinResult { joined += code; return joinResult }
+    override suspend fun members(jarId: String) = members
+    override suspend fun summary(jarId: String) = summary
+    override suspend fun streaks(jarId: String) = streaks
+}
+
+class FakeDrafts(val log: MutableList<String> = mutableListOf()) : DraftStore {
+    val drafts = mutableMapOf<String, NoteDraft>()
+    override suspend fun save(d: NoteDraft) { log += "save"; drafts[d.id] = d }
+    override suspend fun all() = drafts.values.toList()
+    override suspend fun remove(id: String) { drafts.remove(id) }
+    override suspend fun readFile(name: String) = ByteArray(0)
+}
+
+
+class FakeNotes : NoteRepository {
+    var editable = listOf<EditableNote>()
+    override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) {}
+    override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?) = DropResult.Dropped
+    override suspend fun editable(jarId: String) = editable
+    override suspend fun update(n: EditableNote) {}
+    override suspend fun delete(id: String) {}
+    override fun userId() = "u1"
+}
