@@ -29,6 +29,28 @@ class SessionGateTest {
         assertEquals(Destination.HOME, gate.destination.value)
     }
 
+    // supabase-kt reads the stored session a moment after the gate starts: a null before the real id is not a sign-out.
+    @Test
+    fun offlineLaunchKeepsCachedProfile() = runTest {
+        val store = MapStore()
+        SessionGate(FakeAuth().apply { signedInUserId.value = "u1" }, store, backgroundScope); runCurrent() // caches the profile
+
+        val offline = FakeAuth().apply { failProfile = AuthFailure(AuthFailure.Reason.NETWORK) }
+        val gate = SessionGate(offline, store, backgroundScope); runCurrent()
+        offline.signedInUserId.value = "u1"; runCurrent()
+        assertEquals(Destination.HOME, gate.destination.value)
+    }
+
+    @Test
+    fun signOutDropsCachedProfile() = runTest {
+        val store = MapStore()
+        val auth = FakeAuth().apply { signedInUserId.value = "u1" }
+        val gate = SessionGate(auth, store, backgroundScope); runCurrent()
+        auth.signOut(); runCurrent()
+        assertEquals(Destination.SIGN_IN, gate.destination.value)
+        assertEquals(null, gate.cachedProfile())
+    }
+
     @Test
     fun newUserGoesToFirstRun() = runTest {
         val repo = FakeAuth().apply { profile = profile.copy(displayName = ""); signedInUserId.value = "u1" }

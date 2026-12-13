@@ -34,8 +34,15 @@ class SessionGate(private val repo: AuthRepository, private val store: KeyValueS
     /** Call after first run saves a name. */
     fun refresh() { scope.launch { route(repo.signedInUserId.value) } }
 
+    private var hadUser = false
+
     private suspend fun route(uid: String?) {
-        if (uid == null) { store.remove(CACHE); _destination.value = Destination.SIGN_IN; return }
+        if (uid == null) {
+            // Only a real sign-out (an id, then none) drops the cache; a launch still reading its session keeps it.
+            if (hadUser) store.remove(CACHE)
+            _destination.value = Destination.SIGN_IN; return
+        }
+        hadUser = true
         val profile = try {
             repo.myProfile().also { store.put(CACHE, Json.encodeToString(Profile.serializer(), it)) }
         } catch (e: CancellationException) {

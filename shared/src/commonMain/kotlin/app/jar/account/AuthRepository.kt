@@ -14,16 +14,17 @@ import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 interface AuthRepository {
     val signedInUserId: StateFlow<String?>
-    /** Returns once a stored session has been loaded (or found missing). */
+    /** Returns once a stored session has been loaded (or found missing) and [signedInUserId] reflects it. */
     suspend fun awaitLoaded()
     suspend fun sendEmailCode(email: String)
     suspend fun verifyEmailCode(email: String, code: String)
@@ -38,20 +39,30 @@ interface AuthRepository {
 class SupabaseAuthRepository(private val client: SupabaseClient, scope: CoroutineScope) : AuthRepository {
     private val auth = client.auth
 
-    // A stored session whose refresh failed (no signal) still counts as signed in: read it from storage,
-    // since currentSessionOrNull() is null in that state.
-    override val signedInUserId: StateFlow<String?> = auth.sessionStatus.map {
-        when (it) {
-            is SessionStatus.Authenticated -> it.session.user?.id
-            is SessionStatus.RefreshFailure -> auth.sessionManager.loadSessionOrNull()?.user?.id
-            else -> null
+    private val userId = MutableStateFlow<String?>(null)
+    private val loaded = MutableStateFlow(false)
+    override val signedInUserId: StateFlow<String?> = userId.asStateFlow()
+
+    init {
+        scope.launch {
+            auth.sessionStatus.collect {
+                // A stored session whose refresh failed (no signal) still counts as signed in: read it from storage,
+                // since currentSessionOrNull() is null in that state.
+                userId.value = when (it) {
+                    is SessionStatus.Authenticated -> it.session.user?.id
+                    is SessionStatus.RefreshFailure -> auth.sessionManager.loadSessionOrNull()?.user?.id
+                    else -> null
+                }
+                // Only after the id is in place: awaitLoaded must never hand out the starting null.
+                if (it !is SessionStatus.Initializing) loaded.value = true
+            }
         }
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    }
 
     private fun uid() = auth.currentUserOrNull()?.id ?: auth.currentSessionOrNull()?.user?.id
         ?: throw AuthFailure(AuthFailure.Reason.OTHER)
 
-    override suspend fun awaitLoaded() = auth.awaitInitialization()
+    override suspend fun awaitLoaded() { loaded.first { it } }
 
     override suspend fun sendEmailCode(email: String) = mapped {
         auth.signInWith(OTP) {

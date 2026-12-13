@@ -36,6 +36,7 @@ class FakeClock(var t: Instant) : Clock {
     override fun now() = t
 }
 
+/** [awaitLoaded] returns at once; a test can set the id afterwards to model a session read after the gate starts. */
 class FakeAuth : AuthRepository {
     override val signedInUserId = MutableStateFlow<String?>(null)
     var failProfile: Exception? = null
