@@ -57,6 +57,8 @@
     <string name="profile_sign_out">Sign out</string>
     <string name="profile_delete">Delete account</string>
     <string name="profile_back">Back</string>
+    <string name="profile_reminders_title">Weekly reminder</string>
+    <string name="profile_reminder_circle">Remind me about %1$s</string>
     <string name="delete_title">Delete your account?</string>
     <string name="delete_body">This removes your account and every note you wrote. It can't be undone.</string>
     <string name="delete_type_label">Type DELETE to confirm</string>

@@ -16,4 +16,15 @@
     <string name="place_locate">Use my location</string>
     <string name="place_denied">Location is off. Drag the map to the spot instead.</string>
     <string name="place_no_fix">Couldn\'t find you. Drag the map to the spot instead.</string>
+    <string name="reminder_channel">Weekly reminder</string>
+    <string name="reminder_jar">Your %1$s jar is waiting for this week\'s note</string>
+    <string name="reminder_generic">Drop this week\'s notes</string>
+    <string name="reminder_kind_beauty">Beauty</string>
+    <string name="reminder_kind_worries">Worries</string>
+    <string name="reminder_kind_firsts">Firsts</string>
+    <string name="reminder_kind_lessons">Lessons</string>
+    <string name="reminder_kind_letters">Letters</string>
+    <string name="reminder_kind_songs">Songs</string>
+    <string name="reminder_kind_places">Places</string>
+    <string name="reminder_kind_out_of_context">Out of context</string>
 </resources>

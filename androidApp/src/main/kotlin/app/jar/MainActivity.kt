@@ -1,6 +1,15 @@
 package app.jar
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.lifecycleScope
+import app.jar.remind.MutedCircles
+import app.jar.remind.ReminderScheduler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -17,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<Invite?>(null)
+    private val openJar = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -38,10 +48,15 @@ class MainActivity : ComponentActivity() {
             online = { rememberOnline() },
             share = ::share,
             invite = invite,
+            openJar = openJar,
+            onRemindersChanged = ::scheduleReminders,
+            afterDrop = ::askToNotify,
             backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
         )
         // Only a fresh launch: a recreated activity would replay the link.
         if (savedInstanceState == null) takeInvite(intent)
+        // The weekly reminders are re-planned on every open.
+        scheduleReminders()
         setContent { App(graph) }
     }
 
@@ -50,7 +65,29 @@ class MainActivity : ComponentActivity() {
         takeInvite(intent)
     }
 
+    private fun scheduleReminders() {
+        val app = application as JarApp
+        lifecycleScope.launch {
+            try {
+                app.backend.auth.awaitLoaded()
+                val circles = app.backend.circles.mine()
+                ReminderScheduler.apply(applicationContext, ReminderScheduler.slots(circles, MutedCircles(PrefsStore(applicationContext)).ids()), Clock.System.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { /* signed out or offline: the work already queued keeps running */ }
+        }
+    }
+
+    /** Once, after the first successful drop; the system dialog only exists on Android 13+. */
+    private fun askToNotify() {
+        val prefs = PrefsStore(applicationContext)
+        if (Build.VERSION.SDK_INT < 33 || prefs.get("notify_asked") != null) return
+        prefs.put("notify_asked", "1")
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+    }
+
     private fun takeInvite(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_JAR_ID)?.let { openJar.value = it }
         intent?.data?.toString()?.let(::parseInvite)?.let { invite.value = it }
     }
 
@@ -58,4 +95,6 @@ class MainActivity : ComponentActivity() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, null))
     }
+
+    companion object { const val EXTRA_JAR_ID = "jarId" }
 }

@@ -19,6 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.jar.nav.Route
+import app.jar.remind.MutedCircles
 import app.jar.nav.rememberBackStack
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -91,6 +92,12 @@ class AppGraph(
     val online: @Composable () -> Boolean = { true },
     val share: (String) -> Unit,
     val invite: MutableStateFlow<Invite?> = MutableStateFlow(null),
+    /** A jar id from a tapped reminder, cleared once handled. */
+    val openJar: MutableStateFlow<String?> = MutableStateFlow(null),
+    /** A circle's reminder was muted or unmuted: the platform reschedules. */
+    val onRemindersChanged: () -> Unit = {},
+    /** After the first successful drop: the platform may ask to post notifications. */
+    val afterDrop: () -> Unit = {},
     /** The platform back gesture; a no-op where there is none. */
     val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
 )
@@ -136,6 +143,13 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         graph.invite.value = null
     }
 
+    val reminderJar by graph.openJar.collectAsStateWithLifecycle()
+    LaunchedEffect(reminderJar) {
+        val id = reminderJar ?: return@LaunchedEffect
+        stack.clear(); stack.add(Route.Circles); stack.add(Route.JarR(id))
+        graph.openJar.value = null
+    }
+
     when (val route = stack.last()) {
         Route.Circles -> {
             val state by circles.state.collectAsStateWithLifecycle()
@@ -153,7 +167,16 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                 onProfile = { stack.add(Route.Profile) },
             )
         }
-        Route.Profile -> ProfileScreen(remember { ProfileModel(graph.auth, scope, gate.cachedProfile()) }, onBack = ::pop)
+        Route.Profile -> {
+            val muted = remember { MutedCircles(graph.store) }
+            var mutedIds by remember { mutableStateOf(muted.ids()) }
+            val mine by produceState(emptyList<Circle>()) { value = runCatching { graph.circles.mine() }.getOrDefault(emptyList()) }
+            ProfileScreen(
+                remember { ProfileModel(graph.auth, scope, gate.cachedProfile()) }, onBack = ::pop,
+                circles = mine, muted = mutedIds,
+                onMute = { id, m -> muted.set(id, m); mutedIds = muted.ids(); graph.onRemindersChanged() },
+            )
+        }
         is Route.CircleR -> CircleScreen(
             route.circle, remember(route) { CircleModel(route.circle, graph.circles, graph.jars, scope) },
             onShare = graph.share,
@@ -194,7 +217,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                     sheet?.let { scope.launch { it.editor.release(graph.drafts) } }
                     sheet = null
                     model.refresh()
-                    if (sent) dropped++
+                    if (sent) { dropped++; graph.afterDrop() }
                 }
                 // The upload runs in the background: look again for a while so the note drops in once it lands.
                 LaunchedEffect(dropped) { if (dropped > 0) repeat(8) { delay(3.seconds); model.refresh() } }

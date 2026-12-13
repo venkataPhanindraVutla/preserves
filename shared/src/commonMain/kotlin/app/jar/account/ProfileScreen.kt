@@ -9,7 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import app.jar.circle.Circle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,13 +46,15 @@ import org.jetbrains.compose.resources.stringResource
 const val DELETE_WORD = "DELETE"
 
 @Composable
-fun ProfileScreen(model: ProfileModel, onBack: () -> Unit) {
+fun ProfileScreen(model: ProfileModel, onBack: () -> Unit, circles: List<Circle> = emptyList(), muted: Set<String> = emptySet(), onMute: (String, Boolean) -> Unit = { _, _ -> }) {
     val state by model.state.collectAsStateWithLifecycle()
-    ProfileContent(state, onSave = { n, a -> model.save(n, a) }, onSignOut = model::signOut, onDelete = model::deleteAccount, onBack = onBack)
+    ProfileContent(state, onSave = { n, a -> model.save(n, a) }, onSignOut = model::signOut, onDelete = model::deleteAccount, onBack = onBack, circles = circles, muted = muted, onMute = onMute)
 }
 
 @Composable
-fun ProfileContent(state: ProfileState, onSave: (String, String) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: () -> Unit) {
+fun ProfileContent(state: ProfileState, onSave: (String, String) -> Unit, onSignOut: () -> Unit, onDelete: () -> Unit, onBack: () -> Unit,
+    circles: List<Circle> = emptyList(), muted: Set<String> = emptySet(), onMute: (String, Boolean) -> Unit = { _, _ -> },
+) {
     val profile = state.profile
     var name by remember(profile) { mutableStateOf(profile?.displayName.orEmpty()) }
     var avatar by remember(profile) { mutableStateOf(profile?.avatar ?: Avatars.first()) }
@@ -63,6 +71,19 @@ fun ProfileContent(state: ProfileState, onSave: (String, String) -> Unit, onSign
                     Text(stringResource(Res.string.profile_avatar_label).uppercase(), style = Jar.type.label.copy(color = Jar.colors.inkMuted))
                     AvatarPicker(avatar, { avatar = it })
                     if (state.saved && !changed) Text(stringResource(Res.string.profile_saved), style = Jar.type.body.copy(color = Jar.colors.tealText))
+                }
+                if (circles.isNotEmpty()) Column(Modifier.glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
+                    Text(stringResource(Res.string.profile_reminders_title).uppercase(), style = Jar.type.label.copy(color = Jar.colors.inkMuted))
+                    circles.forEach { c ->
+                        val on = c.id !in muted
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = JarDims.touch).toggleable(on, role = Role.Switch) { onMute(c.id, !it) },
+                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(Res.string.profile_reminder_circle, c.name), style = Jar.type.body, modifier = Modifier.weight(1f))
+                            Switch(on, null)
+                        }
+                    }
                 }
                 state.error?.let { Text(it.text(), style = Jar.type.body) }
                 GlassButton(stringResource(Res.string.profile_sign_out), onSignOut)

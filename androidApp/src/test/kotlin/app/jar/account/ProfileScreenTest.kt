@@ -63,4 +63,20 @@ class ProfileScreenTest {
         }
         rule.onNodeWithContentDescription("Back").assertExists()
     }
+
+    @Test
+    fun muteTogglePerCircle() {
+        val muted = mutableListOf<Pair<String, Boolean>>()
+        rule.setContent {
+            JarTheme {
+                ProfileContent(
+                    ProfileState(Profile("u1", "Asha")), { _, _ -> }, {}, {}, onBack = {},
+                    circles = listOf(app.jar.circle.Circle("c1", "Home", "AAA", 7, kotlinx.datetime.LocalTime(18, 0))),
+                    onMute = { id, m -> muted += id to m },
+                )
+            }
+        }
+        rule.onNodeWithText("Remind me about Home").performScrollTo().performClick()
+        assertEquals(listOf("c1" to true), muted)
+    }
 }
