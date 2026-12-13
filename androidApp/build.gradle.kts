@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.time.Instant as JavaInstant
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,6 +11,9 @@ val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 fun secret(key: String) = "\"" + (localProps.getProperty(key) ?: "") + "\""
+// Check builds only: an ISO-8601 instant that moves the notes start (see docs/R1-CHECK.md). Blank or absent = 1 Jan 2027.
+val jarStart = localProps.getProperty("JAR_START")?.trim().orEmpty()
+if (jarStart.isNotEmpty()) JavaInstant.parse(jarStart) // a typo fails the build, not the app at launch
 
 kotlin {
     compilerOptions {
@@ -63,6 +67,7 @@ android {
         buildConfigField("String", "SUPABASE_URL", secret("SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_ANON_KEY", secret("SUPABASE_ANON_KEY"))
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", secret("GOOGLE_WEB_CLIENT_ID"))
+        buildConfigField("String", "JAR_START", "\"$jarStart\"")
         manifestPlaceholders["mapsApiKey"] = localProps.getProperty("MAPS_API_KEY") ?: ""
     }
     packaging {

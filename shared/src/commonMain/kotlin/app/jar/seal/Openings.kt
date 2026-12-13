@@ -15,7 +15,18 @@ import kotlin.time.Instant
 /** Mirrors the SQL jar_next_opening: 30 Jun and 31 Dec, 20:00 Asia/Kolkata. */
 object Openings {
     val zone = TimeZone.of("Asia/Kolkata")
-    val start: Instant = LocalDate(2027, 1, 1).atStartOfDayIn(zone)
+    /** Notes are accepted from here: 1 Jan 2027, 00:00 Kolkata, the same moment as the SQL jar_start(). */
+    val release: Instant = LocalDate(2027, 1, 1).atStartOfDayIn(zone)
+
+    /** When notes open in this build. Everything that gates on the start (drop button, reminders) reads this one value. */
+    var start: Instant = release
+        private set
+
+    /** True on a check build (a moved start); such a build must never reach friends. */
+    val checkBuild: Boolean get() = start != release
+
+    /** The platform calls this once at app start with its check-build start, or null to keep [release]. */
+    fun useStart(override: Instant?) { start = override ?: release }
 
     fun next(after: Instant): Instant {
         val year = after.toLocalDateTime(zone).year

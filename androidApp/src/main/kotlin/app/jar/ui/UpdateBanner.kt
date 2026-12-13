@@ -23,6 +23,7 @@ import app.jar.ui.components.TextAction
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
 import app.jar.ui.theme.PaneShape
+import app.jar.ui.theme.PillShape
 import app.jar.ui.theme.glass
 
 /** A glass strip when the server has a newer APK with a link; tap opens the link, "Not now" hides it until the app restarts. */
@@ -42,4 +43,13 @@ fun UpdateBanner(latest: AppVersion?, current: Int, onOpen: (String) -> Unit, mo
         )
         TextAction(stringResource(R.string.update_dismiss), { dismissed = true }, muted = true)
     }
+}
+
+/** Marks a check build (JAR_START set) on every screen, so it is never mistaken for the one friends get. Lets touches through. */
+@Composable
+fun CheckBuildRibbon(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.check_build), style = Jar.type.small,
+        modifier = modifier.glass(PillShape, lift = false).padding(horizontal = JarDims.gap, vertical = JarDims.tight),
+    )
 }

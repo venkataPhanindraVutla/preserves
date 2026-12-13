@@ -42,6 +42,16 @@ class JarModelTest {
     }
 
     @Test
+    fun checkBuildStartOpensTheDrop() = runTest {
+        val now = kotlin.time.Instant.parse("2026-12-15T10:00:00Z")
+        try {
+            Openings.useStart(now - 1.hours)
+            val m = TestScopeModel(FakeClock(now), backgroundScope); runCurrent()
+            assertFalse(m.state.value.notStarted)
+        } finally { Openings.useStart(null) }
+    }
+
+    @Test
     fun exposesThisJarsPendingDrafts() = runTest {
         val drafts = FakeDrafts()
         val mine = app.jar.note.NoteDraft("d1", "j1", JarKind.Beauty, Openings.start, body = "x")

@@ -60,6 +60,13 @@ class ReminderWorkerTest {
     @Test fun signedOutPostsNothing() = assertEquals(emptyList<String>() to 0, run(signedIn = false))
     @Test fun mutedCircleWorkerPostsNothing() = assertEquals(emptyList<String>() to 0, run(muted = setOf("c1")))
     @Test fun nothingBeforeTheStart() = assertEquals(emptyList<String>() to 0, run(now = Instant.parse("2026-12-20T19:00:00+05:30")))
+    @Test fun checkBuildStartRemindsEarly() {
+        val early = Instant.parse("2026-12-20T19:00:00+05:30")
+        try {
+            app.jar.seal.Openings.useStart(early - 1.hours)
+            assertEquals(listOf("a", "b") to 0, run(now = early))
+        } finally { app.jar.seal.Openings.useStart(null) }
+    }
     @Test fun offlineGivesOneGenericNotice() {
         val down = object : JarRepository by Jars(emptySet()) { override suspend fun jars(circleId: String): List<Jar> = error("offline") }
         assertEquals(emptyList<String>() to 1, run(repo = down))

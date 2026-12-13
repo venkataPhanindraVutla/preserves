@@ -2,6 +2,7 @@
     <string name="app_name">jar</string>
     <string name="update_available">A newer jar is ready. Tap to get it.</string>
     <string name="update_dismiss">Not now</string>
+    <string name="check_build">Check build</string>
     <string name="photo_add">Add a photo</string>
     <string name="photo_change">Change photo</string>
     <string name="photo_failed">Couldn\'t use that photo. Try another.</string>

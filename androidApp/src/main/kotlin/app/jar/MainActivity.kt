@@ -22,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.jar.app.AppVersion
+import app.jar.ui.CheckBuildRibbon
 import app.jar.ui.UpdateBanner
+import app.jar.seal.Openings
 import app.jar.ui.theme.JarTheme
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -80,6 +82,7 @@ class MainActivity : ComponentActivity() {
                 App(graph)
                 JarTheme {
                     UpdateBanner(latest, BuildConfig.VERSION_CODE, ::openLink, Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(16.dp))
+                    if (Openings.checkBuild) CheckBuildRibbon(Modifier.align(Alignment.TopCenter).systemBarsPadding())
                 }
             }
         }

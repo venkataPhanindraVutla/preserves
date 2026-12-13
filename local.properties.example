@@ -2,3 +2,5 @@ SUPABASE_URL=
 SUPABASE_ANON_KEY=
 GOOGLE_WEB_CLIENT_ID=
 MAPS_API_KEY=
+# Check builds only, never for friends: notes open from this instant, e.g. 2026-12-14T00:00:00Z. See docs/R1-CHECK.md.
+JAR_START=
