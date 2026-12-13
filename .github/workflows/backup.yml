@@ -1,0 +1,42 @@
+name: Nightly backup
+
+on:
+  schedule:
+    - cron: "0 21 * * *" # 21:00 UTC daily; the traffic also keeps the free project awake
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Date
+        id: date
+        run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Back up database and storage
+        run: |
+          set -euo pipefail
+          scripts/backup.sh out
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-backup-${{ steps.date.outputs.utc }}
+          path: out/jar-backup-*.tar.gz
+          retention-days: 30
+          if-no-files-found: error
+      # After the upload, so a cleanup bug can never destroy the only copy.
+      - name: Remove media of deleted accounts
+        run: |
+          set -euo pipefail
+          scripts/cleanup-orphans.sh

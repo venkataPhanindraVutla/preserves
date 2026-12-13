@@ -58,4 +58,17 @@ Without all four `RELEASE_*` keys, the release build still works but the APK is 
 
 ## Nightly backup
 
-Task 13 fills this section in.
+A GitHub Actions job dumps the database and the `photos` and `voice` buckets every day at 21:00 UTC and keeps the result for 30 days. Running it also keeps the free Supabase project awake. After uploading, it removes storage folders that belong to deleted accounts (it refuses if that would delete more than 3 folders or 20% of them, or if there are no profiles).
+
+Do this **before 1 January**:
+
+1. Create a private GitHub repository and push this project to it.
+2. In the repository, open Settings, Secrets and variables, Actions, and add three secrets:
+   - `SUPABASE_DB_URL`: Supabase dashboard, Connect, Session pooler connection string (with your database password filled in).
+   - `SUPABASE_ACCESS_TOKEN`: supabase.com, Account, Access Tokens, generate a new token.
+   - `SUPABASE_PROJECT_REF`: the project's reference ID, Project Settings, General (also the part of the project URL before `.supabase.co`).
+3. Open the Actions tab, choose "Nightly backup", and press Run workflow. Wait for a green run.
+4. Download the `jar-backup-<date>` artifact from that run and unzip it to get the `.tar.gz`.
+5. Start the local stack (`supabase start`) and run `scripts/restore-check.sh path/to/jar-backup-<date>.tar.gz`. It wipes the local stack's data, restores the backup into it and prints row counts (notes, circles, jars, jar_members, profiles) and the object count per bucket. Compare them with the dashboard.
+
+To try the scripts without the hosted project: `supabase start`, load `supabase/seed-check.sql`, run `scripts/backup.sh --local`, then `scripts/restore-check.sh` on the result.

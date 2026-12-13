@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Backs up database (roles, schema, data) and the photos/voice buckets into one tarball.
+# Usage: scripts/backup.sh [--local] [out-dir]
+#   default: the hosted project; needs SUPABASE_DB_URL, SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN in the environment.
+#   --local: the local `supabase start` stack (for testing).
+set -euo pipefail
+
+mode=remote
+if [ "${1:-}" = "--local" ]; then mode=local; shift; fi
+out_dir=${1:-.}
+cd "$(dirname "$0")/.."  # the supabase CLI reads supabase/ from the repo root
+
+if [ "$mode" = remote ]; then
+  : "${SUPABASE_DB_URL:?SUPABASE_DB_URL is not set}"
+  : "${SUPABASE_PROJECT_REF:?SUPABASE_PROJECT_REF is not set}"
+  : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is not set}"
+  db_target="--remote=$SUPABASE_DB_URL"
+  storage_target="--remote=$SUPABASE_PROJECT_REF"
+else
+  db_target=""
+  storage_target=""
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+name="jar-backup-$(date -u +%F)"
+mkdir -p "$work/$name/storage" "$out_dir"
+out="$(cd "$out_dir" && pwd)/$name.tar.gz"
+
+supabase db dump ${db_target:+"$db_target"} --role-only -f "$work/$name/roles.sql"
+supabase db dump ${db_target:+"$db_target"} -f "$work/$name/schema.sql"
+# Data covers public and auth only; storage is the files below (their rows are re-created on upload, buckets come from the migrations).
+supabase db dump ${db_target:+"$db_target"} --data-only --use-copy -s public,auth -f "$work/$name/data.sql"
+
+for bucket in photos voice; do
+  supabase storage cp --experimental ${storage_target:+"$storage_target"} -r "ss:///$bucket" "$work/$name/storage/$bucket"
+  mkdir -p "$work/$name/storage/$bucket"  # an empty bucket downloads nothing
+done
+
+tar -czf "$out" -C "$work" "$name"
+echo "backup written: $out ($(du -h "$out" | cut -f1))"
