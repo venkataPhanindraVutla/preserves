@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Backs up database (roles, schema, data) and the photos/voice buckets into one tarball.
+# Backs up the database (roles, schema, data) every run, and the photos/voice buckets on Sundays (UTC), into one tarball.
 # Usage: scripts/backup.sh [--local] [out-dir]
 #   default: the hosted project; needs SUPABASE_DB_URL, SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN in the environment.
 #   --local: the local `supabase start` stack (for testing).
+#   BACKUP_STORAGE=yes copies the buckets whatever the day, =no never; unset or empty means Sundays only (free-plan egress).
 set -euo pipefail
 
 mode=remote
@@ -33,9 +34,22 @@ out="$(cd "$out_dir" && pwd)/$name.tar.gz"
 supabase db dump ${db_target:+"$db_target"} --role-only -f "$work/$name/roles.sql"
 supabase db dump ${db_target:+"$db_target"} -f "$work/$name/schema.sql"
 # Data covers public and auth only; storage is the files below (their rows are re-created on upload, buckets come from the migrations).
-supabase db dump ${db_target:+"$db_target"} --data-only --use-copy -s public,auth -f "$work/$name/data.sql"
+# Live sign-in tokens are left out: a restore makes everyone sign in again, and a leaked artifact holds no usable session.
+supabase db dump ${db_target:+"$db_target"} --data-only --use-copy -s public,auth \
+  -x auth.refresh_tokens -x auth.sessions -x auth.one_time_tokens -f "$work/$name/data.sql"
 
-for bucket in photos voice; do
+case ${BACKUP_STORAGE:-} in
+  yes) copy_storage=1 ;;
+  no) copy_storage=0 ;;
+  "") if [ "$(date -u +%u)" = 7 ]; then copy_storage=1; else copy_storage=0; fi ;;
+  *) echo "BACKUP_STORAGE must be yes, no or empty" >&2; exit 2 ;;
+esac
+if [ "$copy_storage" -eq 0 ]; then
+  echo "storage: skipped (copied on Sundays UTC, or with BACKUP_STORAGE=yes)"
+  rmdir "$work/$name/storage"
+fi
+
+[ "$copy_storage" -eq 0 ] || for bucket in photos voice; do
   # dst must not exist yet, or cp nests the bucket name inside it.
   supabase storage cp --experimental ${storage_target:+"$storage_target"} -r "ss:///$bucket" "$work/$name/storage/$bucket"
   # A partial or empty download must fail the job (before upload and before cleanup).

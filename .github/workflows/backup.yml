@@ -2,8 +2,13 @@ name: Nightly backup
 
 on:
   schedule:
-    - cron: "0 21 * * *" # 21:00 UTC daily; the traffic also keeps the free project awake
+    - cron: "0 21 * * *" # 21:00 UTC daily (database; buckets on Sundays); the traffic also keeps the free project awake
   workflow_dispatch:
+    inputs:
+      storage:
+        description: "Also copy the photo and voice buckets (otherwise only on Sundays, UTC)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,7 +34,9 @@ jobs:
       - name: Date
         id: date
         run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - name: Back up database and storage
+      - name: Back up database (and storage on Sundays)
+        env:
+          BACKUP_STORAGE: ${{ inputs.storage && 'yes' || '' }}
         run: |
           set -euo pipefail
           scripts/backup.sh out
@@ -38,7 +45,7 @@ jobs:
         with:
           name: jar-backup-${{ steps.date.outputs.utc }}
           path: out/jar-backup-*.tar.gz
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: error
       # After the upload, so a cleanup bug can never destroy the only copy.
       - name: Remove media of deleted accounts

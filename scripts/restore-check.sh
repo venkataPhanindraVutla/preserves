@@ -37,9 +37,14 @@ run_psql "$db_url" -q < supabase/restore-wipe.sql
 
 # Load with triggers off (the on_auth_user_created trigger would otherwise insert profiles that data.sql also has).
 { echo "set session_replication_role = replica;"; cat "$dir/data.sql"; echo "reset session_replication_role;"; } | run_psql "$db_url" -q >/dev/null
-for bucket in photos voice; do
-  [ -z "$(ls -A "$dir/storage/$bucket")" ] || supabase storage cp --experimental -r "$dir/storage/$bucket/." "ss:///$bucket" >/dev/null
-done
+# Weekday backups hold no storage/ (buckets are copied on Sundays): restore the files from the latest Sunday backup.
+if [ -d "$dir/storage" ]; then
+  for bucket in photos voice; do
+    [ -z "$(ls -A "$dir/storage/$bucket")" ] || supabase storage cp --experimental -r "$dir/storage/$bucket/." "ss:///$bucket" >/dev/null
+  done
+else
+  echo "no storage/ in this backup (database only); media counts below will be 0"
+fi
 
 echo "restored from $(basename "$tarball"); counts:"
 run_psql "$db_url" -At -F ' = ' <<'SQL'

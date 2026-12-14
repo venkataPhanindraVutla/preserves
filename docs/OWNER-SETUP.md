@@ -58,7 +58,22 @@ Without all four `RELEASE_*` keys, the release build still works but the APK is 
 
 ## Nightly backup
 
-A GitHub Actions job dumps the database and the `photos` and `voice` buckets every day at 21:00 UTC and keeps the result for 30 days. Running it also keeps the free Supabase project awake. After uploading, it removes storage folders that belong to deleted accounts (it refuses if that would delete more than 3 folders or 20% of them, or if there are no profiles).
+A GitHub Actions job runs every day at 21:00 UTC. It dumps the database every night, and copies the `photos` and `voice` buckets only on Sundays (UTC). Each artifact is kept for 7 days. Running it also keeps the free Supabase project awake. Live sign-in tokens (`auth.refresh_tokens`, `auth.sessions`, `auth.one_time_tokens`) are left out of the dump, so after a restore everyone signs in again.
+
+After uploading, it removes storage folders that belong to deleted accounts: at most 3 folders a run (the rest wait for the next night, and the log lists them). It refuses to delete anything, and the run fails, if `profiles` is empty or if orphans are over half of all owner folders. Either of those means the database read went wrong, not that half your friends deleted their accounts.
+
+To copy the buckets on another day, run the workflow by hand and tick "Also copy the photo and voice buckets".
+
+### Why weekly media: the free-plan arithmetic
+
+Check the current plan limits on github.com and supabase.com; the numbers below are the ones at the time of writing.
+
+- GitHub Free, private repository: about 500 MB of Actions artifact storage. With 7-day retention, at most 7 artifacts exist at once: 6 database-only ones (small, well under 1 MB each at first) and 1 with the buckets. So the bucket copy must stay under roughly 450 MB.
+- Supabase Free: about 5 GB of egress a month. A bucket copy downloads every file. Weekly means about 4 to 5 copies a month, so the buckets must stay under roughly 1 GB to leave room for the app itself. Daily copies would allow only about 150 MB.
+- Rough size: a photo is at most 5 MB (usually much less after the app scales it), a voice note at most 3 MB. Ten friends dropping one photo a week at 1 MB each add about 40 MB a month.
+- When the bucket copy nears either limit (the run log prints the backup size), move to a paid plan or copy media less often.
+
+Restoring needs two artifacts: the newest one for the database, and the newest Sunday one for the files.
 
 The backup artifact is **not encrypted**: it holds every friend's notes and media, readable by anyone with access to the repository. Keep the repository private; the workflow refuses to run on a public one.
 
@@ -69,11 +84,11 @@ Do this **before 1 January**:
    - `SUPABASE_DB_URL`: Supabase dashboard, Connect, Session pooler connection string (with your database password filled in).
    - `SUPABASE_ACCESS_TOKEN`: supabase.com, Account, Access Tokens, generate a new token.
    - `SUPABASE_PROJECT_REF`: the project's reference ID, Project Settings, General (also the part of the project URL before `.supabase.co`).
-3. Open the Actions tab, choose "Nightly backup", and press Run workflow. Wait for a green run.
+3. Open the Actions tab, choose "Nightly backup", press Run workflow, tick "Also copy the photo and voice buckets", and run it. Wait for a green run.
 4. Download the `jar-backup-<date>` artifact from that run and unzip it to get the `.tar.gz`.
 5. Start the local stack (`supabase start`) and run `scripts/restore-check.sh path/to/jar-backup-<date>.tar.gz`. It wipes the local stack's data, restores the backup into it and prints row counts (notes, circles, jars, jar_members, profiles) and the object count per bucket. Compare them with the dashboard.
 
-To try the scripts without the hosted project: `supabase start`, load `supabase/seed-check.sql`, run `scripts/backup.sh --local`, then `scripts/restore-check.sh` on the result.
+To try the scripts without the hosted project: `supabase start`, load `supabase/seed-check.sql`, run `BACKUP_STORAGE=yes scripts/backup.sh --local`, then `scripts/restore-check.sh` on the result. Without `BACKUP_STORAGE=yes` a weekday run holds the database only, and restore-check reports the media as missing.
 
 ### Restoring into a new hosted project
 
@@ -85,6 +100,6 @@ The tarball holds `data.sql` (public and auth data), the `storage/` files, and `
    **Only on the brand-new project you created in step 1, never the live one; this deletes every row.**
 4. Load the data with triggers off (the signup trigger would otherwise insert profiles that `data.sql` already contains):
    `{ echo "set session_replication_role = replica;"; cat data.sql; echo "reset session_replication_role;"; } | psql "<db url>"`
-5. Upload the files with `supabase storage cp --experimental --remote=<ref> -r storage/photos/. ss:///photos`, and the same for `voice`.
+5. Upload the files from the newest Sunday backup with `supabase storage cp --experimental --remote=<ref> -r storage/photos/. ss:///photos`, and the same for `voice`. Notes written after that Sunday keep their text but lose their media.
 
 `scripts/restore-check.sh` does exactly this against the local stack.

@@ -3,7 +3,9 @@
 # Usage: scripts/cleanup-orphans.sh [--local] [--dry-run]
 #   default: the hosted project; needs SUPABASE_DB_URL, SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN.
 #   --local: the local `supabase start` stack (for testing).
-# Guard: aborts (exit 1, deletes nothing) if profiles is empty, or orphans exceed 3 folders or 20% of owner folders.
+# Guard: refuses (exit 1, deletes nothing) if profiles is empty or orphans are over 50% of owner folders (a broken
+# profiles read, not real deletions). Otherwise deletes at most 3 owner folders per run, lists the rest, and exits 0;
+# the next nightly run takes the next 3.
 # Deletes through the storage API only, never by deleting storage.objects rows (that would leave the blobs behind).
 set -euo pipefail
 
@@ -40,13 +42,16 @@ n=$(printf '%s' "$orphans" | grep -c . || true)
 echo "profiles: $profiles, owner folders: $total, orphan folders: $n"
 [ -z "$orphans" ] || printf '%s\n' "$orphans" | sed 's/^/  orphan: /'
 
+max=3
 if [ "$profiles" -eq 0 ]; then echo "GUARD: profiles is empty, refusing to delete anything" >&2; exit 1; fi
-if [ "$n" -gt 3 ]; then echo "GUARD: more than 3 orphan folders ($n), refusing to delete anything" >&2; exit 1; fi
-if [ $((n * 100)) -gt $((total * 20)) ]; then echo "GUARD: orphans are over 20% of $total owner folders, refusing to delete anything" >&2; exit 1; fi
+if [ $((n * 100)) -gt $((total * 50)) ]; then echo "GUARD: orphans are over 50% of $total owner folders, refusing to delete anything" >&2; exit 1; fi
 if [ "$n" -eq 0 ]; then echo "nothing to clean"; exit 0; fi
-if [ "$dry" -eq 1 ]; then echo "dry run: nothing deleted"; exit 0; fi
+batch=$(printf '%s\n' "$orphans" | head -n "$max")
+rest=$(printf '%s\n' "$orphans" | tail -n +$((max + 1)))
+[ -z "$rest" ] || printf '%s\n' "$rest" | sed 's/^/  left for the next run: /'
+if [ "$dry" -eq 1 ]; then echo "dry run: nothing deleted (a real run removes $(printf '%s\n' "$batch" | grep -c .))"; exit 0; fi
 
-printf '%s\n' "$orphans" | while read -r bucket owner; do
+printf '%s\n' "$batch" | while read -r bucket owner; do
   supabase storage rm --experimental --yes ${storage_target:+"$storage_target"} -r "ss:///$bucket/$owner"
 done
-echo "removed $n orphan folder(s)"
+echo "removed $(printf '%s\n' "$batch" | grep -c .) orphan folder(s), $(printf '%s' "$rest" | grep -c . || true) left for the next run"
