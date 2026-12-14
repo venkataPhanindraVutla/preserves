@@ -95,7 +95,7 @@ Each kind is a row of config (prompt, allowed content, opening extra), not separ
 
 ### Release 1, by 1 January 2027 (writing side)
 
-1. **Sign in:** Google, plus an email 6-digit code. No passwords.
+1. **Sign in:** Google, plus an email 8-digit code. No passwords.
 2. **First run:** pick a display name and an avatar (emoji or photo).
 3. **Circles:** create a circle, share an invite link or 6-character code, join by code or link, see members, leave.
 4. **Jars:** create a jar in a circle by picking a kind; list the circle's jars.

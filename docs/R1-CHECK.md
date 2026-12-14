@@ -4,9 +4,9 @@ Do every row on the **release APK** (R8 build), not a debug build. Fill the Resu
 
 ## Prerequisites
 
-- OWNER-SETUP.md is done: hosted Supabase project, SMTP (6-digit code email), Google clients, Maps key, `local.properties`.
+- OWNER-SETUP.md is done: hosted Supabase project, SMTP (8-digit code email), Google clients, Maps key, `local.properties`.
 - Build: `./gradlew :androidApp:assembleRelease`. The APK must be signed (see RELEASE.md). Owner installs the APK. For the **(drop)** rows before 1 January, this is the check build described below.
-- Two accounts. **A** = the owner's Google account. **B** = a second email account that can receive the 6-digit code. Use one or two phones. Below, "phone A" and "phone B" mean the phone signed in as that account.
+- Two accounts. **A** = the owner's Google account. **B** = a second email account that can receive the 8-digit code. Use one or two phones. Below, "phone A" and "phone B" mean the phone signed in as that account.
 
 ## Dropping notes before 1 January: the check build
 
@@ -38,7 +38,7 @@ Before 1 January 2027 the drop button is disabled, reminders stay quiet, and the
 |---|-------|-------|----------|--------|
 | 1 | Release build | Install the signed release APK. Open it. | App opens to the sign-in screen: "One small note a week..." | |
 | 2 | Sign in with Google | Phone A: tap "Continue with Google". Pick account A. | First-run screen "What should we call you?". Enter a name, tap "Start my jar". Lands on "Your circles". | |
-| 3 | Sign in with email code | Phone B: tap "Email me a 6-digit code", enter B's email, tap "Send the code". Type the 6 digits, tap "Sign in". Enter a name, "Start my jar". | The email arrives with a 6-digit code. Signed in, lands on "Your circles". | |
+| 3 | Sign in with email code | Phone B: tap "Email me an 8-digit code", enter B's email, tap "Send the code". Type the 8 digits, tap "Sign in". Enter a name, "Start my jar". | The email arrives with an 8-digit code. Signed in, lands on "Your circles". | |
 | 4 | Wrong code | Phone B (sign out first, or use a fresh email): enter a wrong code. | "That code didn't work. Check it or send a new one." | |
 | 5 | Create a circle | Phone A: under "Start a circle", type a name, tap "Start circle". Open the circle. Tap "Copy code". | The circle shows "1 in this circle" and "Code ABC123" (six characters). The code is on the clipboard. | |
 | 6 | Join by code from an invite | Phone A: in the circle tap "Invite", send the message to B. On B, type the code from the message under "Join a circle" and tap "Join circle". (The message also has an `app.jar://join/...` link, but most messengers do not make custom-scheme links tappable; if B's messenger does, tapping it opens "Your circles" with the code filled in, and nothing is joined until "Join circle".) | B is in the circle. | |

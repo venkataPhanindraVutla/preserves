@@ -137,7 +137,7 @@ private fun CodeStep(state: SignInState.CodeSent, nowMillis: Long, onVerify: (St
             AccentHeading(stringResource(Res.string.code_title_prefix), stringResource(Res.string.code_title_accent), Modifier.padding(top = JarDims.screenTop))
             Text(stringResource(Res.string.code_sent_to, state.email), style = Jar.type.body)
             Column(Modifier.glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
-                CodeBoxes(code, { code = it; if (it.length == 6) onVerify(it) }, stringResource(Res.string.code_boxes_description), error = state.error != null, onDone = { onVerify(code) })
+                CodeBoxes(code, { code = it; if (it.length == CODE_LENGTH) onVerify(it) }, stringResource(Res.string.code_boxes_description), error = state.error != null, onDone = { onVerify(code) })
                 state.error?.let { Text(it.text(), style = Jar.type.body) }
             }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -148,6 +148,6 @@ private fun CodeStep(state: SignInState.CodeSent, nowMillis: Long, onVerify: (St
                 TextAction(stringResource(Res.string.code_change_email), onChangeEmail, muted = true)
             }
         }
-        PrimaryButton(stringResource(Res.string.code_verify), { onVerify(code) }, enabled = code.length == 6 && !state.verifying)
+        PrimaryButton(stringResource(Res.string.code_verify), { onVerify(code) }, enabled = code.length == CODE_LENGTH && !state.verifying)
     }
 }

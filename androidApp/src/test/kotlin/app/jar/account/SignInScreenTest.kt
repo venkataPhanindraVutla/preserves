@@ -36,7 +36,7 @@ class SignInScreenTest {
     fun wrongCodeKeepsEmail() {
         val model = SignInModel(WrongCodeAuth(), CoroutineScope(Dispatchers.Unconfined), clock = { 0L })
         model.sendCode("Asha@Example.com")
-        model.verify("123456")
+        model.verify("12345678")
         val state = model.state.value
         assertIs<SignInState.CodeSent>(state)
         assertEquals("asha@example.com", state.email)
@@ -54,7 +54,7 @@ class SignInScreenTest {
             JarTheme { SignInContent(SignInState.EnterEmail(), 0L, onGoogle = {}, onSendCode = {}, onVerify = {}, onResend = {}, onChangeEmail = {}) }
         }
         rule.onNodeWithText("Continue with Google").assertExists()
-        rule.onNodeWithText("Email me a 6-digit code").assertExists()
+        rule.onNodeWithText("Email me an 8-digit code").assertExists()
         rule.onNodeWithText("No passwords to remember.").assertExists()
     }
 }

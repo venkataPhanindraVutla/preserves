@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 private val EMAIL_RE = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
-private val CODE_RE = Regex("^[0-9]{6}$")
+// Must match Supabase Auth → Email OTP length on the hosted project.
+const val CODE_LENGTH = 8
+private val CODE_RE = Regex("^[0-9]{$CODE_LENGTH}\$")
 
 fun isValidEmail(email: String) = EMAIL_RE.matches(email)
 fun isValidCode(code: String) = CODE_RE.matches(code)

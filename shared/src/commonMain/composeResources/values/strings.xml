@@ -30,14 +30,14 @@
     <!-- Sign in -->
     <string name="signin_tagline">One small note a week. Opened twice a year, with the people you love.</string>
     <string name="signin_google">Continue with Google</string>
-    <string name="signin_email_cta">Email me a 6-digit code</string>
+    <string name="signin_email_cta">Email me an 8-digit code</string>
     <string name="signin_email_send">Send the code</string>
     <string name="signin_email_label">Your email</string>
     <string name="signin_no_passwords">No passwords to remember.</string>
     <string name="code_title_prefix">Check your </string>
     <string name="code_title_accent">email</string>
-    <string name="code_sent_to">We sent a 6-digit code to %1$s.</string>
-    <string name="code_boxes_description">Sign-in code, 6 digits</string>
+    <string name="code_sent_to">We sent an 8-digit code to %1$s.</string>
+    <string name="code_boxes_description">Sign-in code, 8 digits</string>
     <string name="code_verify">Sign in</string>
     <string name="code_resend">Send a new code</string>
     <string name="code_resend_in">Send a new code in %1$s</string>

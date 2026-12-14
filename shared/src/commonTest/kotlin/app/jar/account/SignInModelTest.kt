@@ -43,7 +43,7 @@ class SignInModelTest {
     fun rightCodeSignsIn() = runTest {
         val m = SignInModel(repo, this) { now }
         m.sendCode("asha@gmail.com"); advanceUntilIdle()
-        m.verify("482915"); advanceUntilIdle()
+        m.verify("48291503"); advanceUntilIdle()
         assertEquals(SignInState.SignedIn, m.state.value)
     }
 

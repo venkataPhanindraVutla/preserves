@@ -29,10 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.jar.ui.theme.Jar
+import app.jar.account.CODE_LENGTH
 import app.jar.ui.theme.JarDims
 
 private val FieldShape = RoundedCornerShape(16.dp)
-private const val CODE_LENGTH = 6
 
 /** A paper field with a caps label above it. [label] is also its accessibility name. */
 @Composable
@@ -70,7 +70,7 @@ fun JarField(
     }
 }
 
-/** Six boxes driven by one hidden field, so paste and autofill fill them all. */
+/** One box per code digit, driven by one hidden field, so paste and autofill fill them all. */
 @Composable
 fun CodeBoxes(value: String, onValueChange: (String) -> Unit, description: String, error: Boolean, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
     val c = Jar.colors
@@ -82,7 +82,7 @@ fun CodeBoxes(value: String, onValueChange: (String) -> Unit, description: Strin
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
         decorationBox = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(CODE_LENGTH) { i ->
                     val active = i == value.length.coerceAtMost(CODE_LENGTH - 1)
                     Box(
