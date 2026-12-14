@@ -5,7 +5,9 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -19,8 +21,11 @@ interface NoteRepository {
     suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?): DropResult
     /** The caller's notes still inside their 24-hour edit window. */
     suspend fun editable(jarId: String): List<EditableNote>
-    suspend fun update(n: EditableNote)
-    suspend fun delete(id: String)
+    /** False when no row changed: the note has sealed (its 24 hours are up). */
+    suspend fun update(n: EditableNote): Boolean
+    /** Removes the note's photo and voice files, then the note. */
+    suspend fun delete(n: EditableNote)
+    suspend fun removeMedia(bucket: String, path: String)
     /** The signed-in user's id, for storage paths. */
     fun userId(): String
 }
@@ -65,8 +70,8 @@ class SupabaseNoteRepository(private val client: SupabaseClient, private val clo
         }
     }.decodeList<EditableNote>()
 
-    // Only the columns the database lets an author change.
-    override suspend fun update(n: EditableNote) {
+    // Only the columns the database lets an author change. RLS skips a sealed note silently, so count the rows back.
+    override suspend fun update(n: EditableNote): Boolean =
         client.from("notes").update(buildJsonObject {
             putOrNull("body", n.body)
             putOrNull("link_url", n.linkUrl)
@@ -75,11 +80,20 @@ class SupabaseNoteRepository(private val client: SupabaseClient, private val clo
             putOrNull("lng", n.lng)
             putOrNull("photo_path", n.photoPath)
             putOrNull("voice_path", n.voicePath)
-        }) { filter { eq("id", n.id) } }
+        }) {
+            select(Columns.list("id"))
+            filter { eq("id", n.id) }
+        }.decodeList<JsonObject>().isNotEmpty()
+
+    // Files first: storage allows it only while the note is inside its 24 hours, as the row delete does.
+    override suspend fun delete(n: EditableNote) {
+        n.photoPath?.let { removeMedia("photos", it) }
+        n.voicePath?.let { removeMedia("voice", it) }
+        client.from("notes").delete { filter { eq("id", n.id) } }
     }
 
-    override suspend fun delete(id: String) {
-        client.from("notes").delete { filter { eq("id", id) } }
+    override suspend fun removeMedia(bucket: String, path: String) {
+        client.storage.from(bucket).delete(path)
     }
 
     override fun userId() = client.auth.currentUserOrNull()?.id ?: error("not signed in")

@@ -15,6 +15,7 @@
     <string name="msg_jar_full">This jar already has two people</string>
     <string name="msg_too_many_join_tries">Too many tries. Try again in an hour.</string>
     <string name="msg_already_member">You're already in that one.</string>
+    <string name="msg_note_sealed">This note has sealed.</string>
 
     <!-- Jar kinds -->
     <string name="kind_beauty">Beauty</string>

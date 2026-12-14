@@ -58,8 +58,12 @@ class EditNoteModel(
             }
             val photo = media(d.photoFile, note.photoPath, "photos", "photo.jpg")
             val voice = media(d.voiceFile, note.voicePath, "voice", "voice.m4a")
-            notes.update(note.copy(body = d.body.ifBlank { null }, linkUrl = d.linkUrl, placeName = d.placeName, lat = d.lat, lng = d.lng, photoPath = photo, voicePath = voice))
-            return true
+            // A removed attachment's file goes before its path is cleared, while the row still points at it.
+            if (photo == null) note.photoPath?.let { notes.removeMedia("photos", it) }
+            if (voice == null) note.voicePath?.let { notes.removeMedia("voice", it) }
+            val saved = notes.update(note.copy(body = d.body.ifBlank { null }, linkUrl = d.linkUrl, placeName = d.placeName, lat = d.lat, lng = d.lng, photoPath = photo, voicePath = voice))
+            if (!saved) _state.value = _state.value.copy(error = Notice(Msg.NOTE_SEALED))
+            return saved
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

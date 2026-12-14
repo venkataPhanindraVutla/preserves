@@ -125,7 +125,8 @@ class FakeNotes : NoteRepository {
     override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) {}
     override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?) = DropResult.Dropped
     override suspend fun editable(jarId: String) = editable
-    override suspend fun update(n: EditableNote) {}
-    override suspend fun delete(id: String) { deleted += id }
+    override suspend fun update(n: EditableNote) = true
+    override suspend fun delete(n: EditableNote) { deleted += n.id }
+    override suspend fun removeMedia(bucket: String, path: String) {}
     override fun userId() = "u1"
 }

@@ -20,6 +20,7 @@ private fun Msg.res(): StringResource = when (this) {
     Msg.JAR_FULL -> Res.string.msg_jar_full
     Msg.TOO_MANY_JOIN_TRIES -> Res.string.msg_too_many_join_tries
     Msg.ALREADY_MEMBER -> Res.string.msg_already_member
+    Msg.NOTE_SEALED -> Res.string.msg_note_sealed
 }
 
 @Composable fun Notice.text(): String = stringResource(msg.res())

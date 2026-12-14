@@ -5,6 +5,7 @@ import app.jar.json
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -21,6 +22,22 @@ class NoteRepositoryTest {
         assertTrue("\"p_photo_path\":\"u/n1/photo.jpg\"" in body, body)
         assertTrue("\"p_voice_path\":null" in body, body)
         assertTrue("photoFile" !in body && "\"failed\"" !in body, "draft json must not leak")
+    }
+
+    @Test
+    fun updateOfASealedNoteSaysSo() = runTest {
+        val note = EditableNote("n1", "j1", Instant.parse("2027-01-02T03:04:05Z"), body = "x")
+        assertFalse(SupabaseNoteRepository(MockSupabase { _, _ -> json("[]") }.client).update(note))
+        assertTrue(SupabaseNoteRepository(MockSupabase { _, _ -> json("""[{"id":"n1"}]""") }.client).update(note))
+    }
+
+    @Test
+    fun deleteRemovesMediaBeforeTheRow() = runTest {
+        val mock = MockSupabase { _, _ -> json("[]") }
+        val note = EditableNote("n1", "j1", Instant.parse("2027-01-02T03:04:05Z"), photoPath = "u1/n1/photo.jpg", voicePath = "u1/n1/voice.m4a")
+        SupabaseNoteRepository(mock.client).delete(note)
+        assertEquals(listOf("/storage/v1/object/photos", "/storage/v1/object/voice", "/rest/v1/notes"), mock.calls.map { it.first })
+        assertTrue("u1/n1/photo.jpg" in mock.calls[0].second, mock.calls[0].second)
     }
 
     @Test

@@ -7,9 +7,10 @@ import io.github.jan.supabase.auth.MemorySessionManager
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.resumable.MemoryResumableCache
 import io.ktor.client.engine.HttpClientEngine
 
-/** [engine] and [persistSession] = false are for tests: no network, nothing written to disk. */
+/** [engine] and [persistSession] = false are for tests: no network, nothing written to disk (session or upload cache). */
 fun createSupabase(url: String, anonKey: String, engine: HttpClientEngine? = null, persistSession: Boolean = true): SupabaseClient =
     createSupabaseClient(supabaseUrl = url, supabaseKey = anonKey) {
         if (engine != null) httpEngine = engine
@@ -22,7 +23,9 @@ fun createSupabase(url: String, anonKey: String, engine: HttpClientEngine? = nul
             }
         }
         install(Postgrest)
-        install(Storage)
+        install(Storage) {
+            if (!persistSession) resumable { cache = MemoryResumableCache() }
+        }
     }
 
 /** The production wiring for the platform shells, so they need no Supabase types of their own. One client backs all four. */

@@ -101,7 +101,7 @@ class JarModel(
         val n = _state.value.deleted ?: return
         pendingDelete?.cancel(); pendingDelete = null
         _state.value = _state.value.copy(deleted = null)
-        keep.launch { send(n.id) }
+        keep.launch { send(n) }
     }
 
     fun undo() {
@@ -110,8 +110,8 @@ class JarModel(
         _state.value = _state.value.copy(editable = (_state.value.editable + n).sortedBy { it.createdAt }, deleted = null)
     }
 
-    private suspend fun send(id: String) {
-        try { notes.delete(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+    private suspend fun send(n: EditableNote) {
+        try { notes.delete(n) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
             refresh()
         }
@@ -121,7 +121,7 @@ class JarModel(
         val n = _state.value.deleted ?: return
         pendingDelete?.cancel(); pendingDelete = null
         _state.value = _state.value.copy(deleted = null)
-        scope.launch { send(n.id) }
+        scope.launch { send(n) }
     }
 
     private fun JarState.withTime(): JarState {

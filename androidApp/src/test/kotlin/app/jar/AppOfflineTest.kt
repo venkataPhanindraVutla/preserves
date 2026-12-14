@@ -82,8 +82,9 @@ private object NoNotes : NoteRepository {
     override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) = offline()
     override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?): DropResult = offline()
     override suspend fun editable(jarId: String): List<EditableNote> = offline()
-    override suspend fun update(n: EditableNote) = offline()
-    override suspend fun delete(id: String) = offline()
+    override suspend fun update(n: EditableNote): Boolean = offline()
+    override suspend fun delete(n: EditableNote) = offline()
+    override suspend fun removeMedia(bucket: String, path: String) = offline()
     override fun userId() = "u1"
 }
 

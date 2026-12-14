@@ -26,6 +26,7 @@ enum class Msg(val en: String) {
     JAR_FULL("This jar already has two people"),
     TOO_MANY_JOIN_TRIES("Too many tries. Try again in an hour."),
     ALREADY_MEMBER("You're already in that one."),
+    NOTE_SEALED("This note has sealed."),
 }
 
 data class Notice(val msg: Msg) {

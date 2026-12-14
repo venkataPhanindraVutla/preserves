@@ -11,14 +11,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-private class RecordingNotes(var failWith: Exception? = null) : NoteRepository {
+private class RecordingNotes(var failWith: Exception? = null, val sealed: Boolean = false) : NoteRepository {
     val uploads = mutableListOf<String>()
+    val log = mutableListOf<String>()
     var updated: EditableNote? = null
     override suspend fun uploadMedia(path: String, bucket: String, bytes: ByteArray) { failWith?.let { throw it }; uploads += "$bucket/$path" }
     override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?) = DropResult.Dropped
     override suspend fun editable(jarId: String) = emptyList<EditableNote>()
-    override suspend fun update(n: EditableNote) { failWith?.let { throw it }; updated = n }
-    override suspend fun delete(id: String) {}
+    override suspend fun update(n: EditableNote): Boolean { failWith?.let { throw it }; if (sealed) return false; updated = n; log += "update"; return true }
+    override suspend fun delete(n: EditableNote) {}
+    override suspend fun removeMedia(bucket: String, path: String) { log += "remove $bucket/$path" }
     override fun userId() = "u1"
 }
 
@@ -45,6 +47,24 @@ class EditNoteModelTest {
         assertTrue(m.submit())
         assertEquals(listOf("photos/u1/n1/photo.jpg"), notes.uploads)
         assertEquals("u1/n1/photo.jpg", notes.updated?.photoPath)
+    }
+
+    @Test
+    fun sealedNoteSaysSo() = runTest {
+        val m = EditNoteModel(jar, note, FakeDrafts(), RecordingNotes(sealed = true))
+        m.setBody("new")
+        assertFalse(m.submit())
+        assertEquals(Msg.NOTE_SEALED, m.state.value.error?.msg)
+    }
+
+    @Test
+    fun removedPhotoIsDeletedBeforeThePathIsCleared() = runTest {
+        val notes = RecordingNotes()
+        val m = EditNoteModel(jar, note, FakeDrafts(), notes)
+        m.attachPhoto(null)
+        assertTrue(m.submit())
+        assertEquals(listOf("remove photos/u1/n1/photo.jpg", "update"), notes.log)
+        assertEquals(null, notes.updated?.photoPath)
     }
 
     @Test

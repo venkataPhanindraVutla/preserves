@@ -33,8 +33,9 @@ private class FakeNotes(private val onUpload: () -> Unit = {}, private val onDro
         return onDrop(dropped.size, d)
     }
     override suspend fun editable(jarId: String) = emptyList<EditableNote>()
-    override suspend fun update(n: EditableNote) {}
-    override suspend fun delete(id: String) {}
+    override suspend fun update(n: EditableNote) = true
+    override suspend fun delete(n: EditableNote) {}
+    override suspend fun removeMedia(bucket: String, path: String) {}
     override fun userId() = "u1"
 }
 
