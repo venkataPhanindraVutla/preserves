@@ -22,7 +22,7 @@ Pushing changes the hosted project, so it is done by the owner, not by agents or
 ```sh
 supabase login
 supabase link --project-ref <project-ref>
-supabase db push      # applies new migrations to the hosted database
+supabase db push --remote   # applies new migrations to the hosted database
 ```
 
 ## Rules worth knowing

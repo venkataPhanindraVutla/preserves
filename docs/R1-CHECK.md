@@ -13,7 +13,7 @@ Do every row on the **release APK** (R8 build), not a debug build. Fill the Resu
 Before 1 January 2027 the drop button is disabled, reminders stay quiet, and the server refuses notes (`not_started`). To run the rows marked **(drop)** before then, use a **check build** against a **staging** Supabase project. Never point a check build at the real project, and never give one to friends.
 
 1. Create a second free project at supabase.com (for example `jar-staging`). Note its ref, URL and anon key.
-2. In the repo root: `supabase link --project-ref <staging-ref>`, then `supabase db push`.
+2. In the repo root: `supabase link --project-ref <staging-ref>`, then `supabase db push --remote`.
 3. In the staging project's SQL editor, open notes from the same moment as the check build (here 14 December 2026, 00:00 India time; use your own `JAR_START` value):
 
    ```sql

@@ -6,7 +6,7 @@ Things only you can do, in dashboards and a terminal. Do them once, in this orde
 
 1. Create a free project at supabase.com. Note the project ref (in the URL) and, under Project Settings, API: the URL and the anon key.
 2. In the repo root: `supabase login`, then `supabase link --project-ref <ref>`.
-3. `supabase db push` applies every migration.
+3. `supabase db push --remote` applies every migration to the linked project (without `--remote` this CLI targets the local stack).
 
 ## 2. Email codes (custom SMTP)
 
@@ -95,7 +95,7 @@ To try the scripts without the hosted project: `supabase start`, load `supabase/
 The tarball holds `data.sql` (public and auth data), the `storage/` files, and `roles.sql` and `schema.sql` for reference only (they will not load into a project that already has Supabase's managed schemas). The restore path is:
 
 1. Create a new Supabase project and note its database URL and project ref.
-2. `supabase link --project-ref <ref>` then `supabase db push` to apply the migrations.
+2. `supabase link --project-ref <ref>` then `supabase db push --remote` to apply the migrations.
 3. Empty the seeded rows: `psql "<db url>" -f supabase/restore-wipe.sql`.
    **Only on the brand-new project you created in step 1, never the live one; this deletes every row.**
 4. Load the data with triggers off (the signup trigger would otherwise insert profiles that `data.sql` already contains):
