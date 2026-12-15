@@ -135,6 +135,6 @@ class DropNoteSheetTest {
     @Test
     fun sealLineNamesTheOpening() {
         show(model(JarKind.Beauty))
-        rule.onNodeWithText("You can change it for 24 hours. Then it's sealed until 30 June, 8 pm, even from you.").assertExists()
+        rule.onNodeWithText("You can change it for 24 hours. Then it's sealed until 31 December, 8 pm, even from you.").assertExists()
     }
 }

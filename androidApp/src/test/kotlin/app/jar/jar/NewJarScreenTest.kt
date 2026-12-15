@@ -63,7 +63,7 @@ class NewJarScreenTest {
         rule.setContent {
             JarTheme { NewJarScreen(NewJarModel(circle, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), "Sunday Gang", Openings.start - 1.days, {}, {}) }
         }
-        rule.onNodeWithText("Sealed until 30 June, 8 pm. Only you can open yours.").assertExists()
+        rule.onNodeWithText("Sealed until 31 December, 8 pm. Only you can open yours.").assertExists()
     }
 
     @Test

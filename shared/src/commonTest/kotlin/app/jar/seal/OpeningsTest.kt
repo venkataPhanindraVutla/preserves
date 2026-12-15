@@ -17,9 +17,9 @@ class OpeningsTest {
         assertEquals(i("2028-06-30T20:00:00+05:30"), Openings.next(i("2027-12-31T20:00:00+05:30")))
     }
 
-    @Test fun startIsNewYear() {
+    @Test fun startIsTheTestRun() {
         Openings.useStart(null)
-        assertEquals(i("2027-01-01T00:00:00+05:30"), Openings.start)
+        assertEquals(i("2026-12-15T00:00:00+05:30"), Openings.start)
         assertFalse(Openings.checkBuild)
     }
 
@@ -29,7 +29,7 @@ class OpeningsTest {
             assertEquals(i("2026-12-14T00:00:00Z"), Openings.start)
             assertTrue(Openings.checkBuild)
         } finally { Openings.useStart(null) }
-        assertEquals(i("2027-01-01T00:00:00+05:30"), Openings.start)
+        assertEquals(i("2026-12-15T00:00:00+05:30"), Openings.start)
     }
 
     @Test fun weekKeyUsesKolkataMonday() {

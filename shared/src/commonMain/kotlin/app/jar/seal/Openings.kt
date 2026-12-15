@@ -15,8 +15,8 @@ import kotlin.time.Instant
 /** Mirrors the SQL jar_next_opening: 30 Jun and 31 Dec, 20:00 Asia/Kolkata. */
 object Openings {
     val zone = TimeZone.of("Asia/Kolkata")
-    /** Notes are accepted from here: 1 Jan 2027, 00:00 Kolkata, the same moment as the SQL jar_start(). */
-    val release: Instant = LocalDate(2027, 1, 1).atStartOfDayIn(zone)
+    /** Notes are accepted from here: 15 Dec 2026 (the test run, opening 31 Dec), 00:00 Kolkata, the same moment as the SQL jar_start(). */
+    val release: Instant = LocalDate(2026, 12, 15).atStartOfDayIn(zone)
 
     /** When notes open in this build. Everything that gates on the start (drop button, reminders) reads this one value. */
     var start: Instant = release

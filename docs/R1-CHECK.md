@@ -5,12 +5,12 @@ Do every row on the **release APK** (R8 build), not a debug build. Fill the Resu
 ## Prerequisites
 
 - OWNER-SETUP.md is done: hosted Supabase project, SMTP (8-digit code email), Google clients, Maps key, `local.properties`.
-- Build: `./gradlew :androidApp:assembleRelease`. The APK must be signed (see RELEASE.md). Owner installs the APK. For the **(drop)** rows before 1 January, this is the check build described below.
+- Build: `./gradlew :androidApp:assembleRelease`. The APK must be signed (see RELEASE.md). Owner installs the APK. Notes open from 15 December 2026 (the test run), so the friends build can run the **(drop)** rows directly.
 - Two accounts. **A** = the owner's Google account. **B** = a second email account that can receive the 8-digit code. Use one or two phones. Below, "phone A" and "phone B" mean the phone signed in as that account.
 
-## Dropping notes before 1 January: the check build
+## The check build (a moved start)
 
-Before 1 January 2027 the drop button is disabled, reminders stay quiet, and the server refuses notes (`not_started`). To run the rows marked **(drop)** before then, use a **check build** against a **staging** Supabase project. Never point a check build at the real project, and never give one to friends.
+Notes open from 15 December 2026, the test run that opens on 31 December 2026; 2027 then opens on 30 June and 31 December. To try a different start, use a **check build** against a **staging** Supabase project. Never point a check build at the real project, and never give one to friends.
 
 1. Create a second free project at supabase.com (for example `jar-staging`). Note its ref, URL and anon key.
 2. In the repo root: `supabase link --project-ref <staging-ref>`, then `supabase db push --remote`.
@@ -61,7 +61,7 @@ Before 1 January 2027 the drop button is disabled, reminders stay quiet, and the
 | 23 | Streak only, shared jar **(drop)** | Phone B, circle's shared jar, after A dropped. | B sees "<A> has dropped this week" and "1 of 2 this week" only. No note text, photo or place. | |
 | 24 | Streak only, private jar **(drop)** | Phone B: look for A's private jar anywhere. | B cannot see it or any note in it. | |
 | 25 | Duo is private to the two **(drop)** | Phone A drops in the duo. Phone B looks at the duo jar. | B sees only the streak tick, no text. | |
-| 26 | Countdown before opening | On the friends build (no `JAR_START`, no "Check build" label), open any jar before 1 January 2027. | Shows "Preserves opens for notes in N days". The drop button is disabled. On the check build, and after 1 January, it shows "opens in ..." for 30 June or 31 December. | |
+| 26 | Countdown before opening | On the friends build (no `JAR_START`, no "Check build" label), open any jar. | Shows "opens in ..." for the next opening: 31 December 2026 during the test run, then 30 June or 31 December. The drop button works. | |
 | 27 | Rotation keeps the screen | On a jar screen, the new-jar screen and the drop sheet (type some text): rotate the phone. | Same screen, same typed text. No jump back to "Your circles". | |
 | 28 | Swipe-delete then Undo **(drop)** | Swipe a note under "Still yours to change" to delete it. Tap "Undo" on "Note deleted". | The note comes back. | |
 | 29 | Delete stays deleted **(drop)** | Swipe-delete a note. Do not Undo. Immediately leave the jar (back out). Reopen the jar. | The note is still gone. | |

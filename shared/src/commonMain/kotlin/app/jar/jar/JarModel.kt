@@ -30,7 +30,7 @@ data class JarState(
     val pendingDrafts: Int = 0,
     /** This jar's unsent notes, editable in place. */
     val drafts: List<app.jar.note.NoteDraft> = emptyList(),
-    /** To the start of notes before 2027-01-01, then to the next opening. */
+    /** To the start of notes before Openings.start, then to the next opening. */
     val countdown: Duration = Duration.ZERO,
     val notStarted: Boolean = false,
     val editable: List<EditableNote> = emptyList(),
