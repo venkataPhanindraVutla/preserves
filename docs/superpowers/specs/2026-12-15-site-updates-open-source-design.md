@@ -9,7 +9,7 @@ The owner wants to hand friends one link: a website that says what Preserves is,
 ## Goals
 
 - A website on GitHub Pages at `https://venkataphanindravutla.github.io/preserves/`, every page a real web page in one style (not GitHub docs or a wiki):
-  - **Home** (landing): the idea and why it exists, then Download. Real and plain-spoken; no app screens, no illustrations, no people. Photos of handwriting and notes only, where they add depth (owner, 2026-12-15).
+  - **Home** (landing): the idea and why it exists, then Download, drawn in the app's own visual language (see Website). No photos, no app screens (owner, 2026-12-15).
   - **Install & update**: Android steps, including "allow installs from your browser" and, for updates, "allow installs from Preserves". iPhone isn't supported yet.
   - **How it works**: jars, circles, duos, the two opening days (30 June and 31 December, 8 pm IST), notes, invites, leaving.
   - **Privacy**: what's stored, who can read what and when, deleting your account, that the code is open.
@@ -44,7 +44,7 @@ Play Store, iPhone app, silent background installs (Android forbids them for sid
 - The site lives at `…github.io/preserves/`.
 - Make the repo public.
 - Real web pages, no GitHub docs.
-- The landing page is the idea and why in words; photos only of writing and notes (no people), no app screens, no illustrations (owner, 2026-12-15).
+- The site looks like the app: same palette, shapes, frosted glass panes, type and buttons as the app screens; no photos, no app screens (owner, 2026-12-15).
 - MIT license.
 - The project is presented as open source.
 
@@ -95,9 +95,10 @@ Play Store, iPhone app, silent background installs (Android forbids them for sid
 
 - Files live in `site/`:
   - `index.html`, `install.html`, `how-it-works.html`, `privacy.html`, `p/index.html` (invite), `404.html`; the old `web/` folder is removed (it was never published).
-  - `assets/` for the stylesheet and the two photos.
+  - `assets/` for the stylesheet and the jar art.
 - There is one shared stylesheet built on the app's palette and type: the cream theme and jar colours from `JarTheme`, adapted for the web, with no web fonts loaded from third parties.
-- **Landing structure:** type-led, in the app's cream and ink with its teal accent, with two Unsplash-licence photos (handwritten pages with a pen, by Ire Photocreative; a letter with flowers, by Debby Hudson), credited on the Privacy page, each under 200 KB with alt text.
+- **Look:** exactly the app's "Mid-Century Glass" language from `docs/design/canvas/Foundations.dc.html`: cream #F1E8D6 ground; sun, boomerang and arch shapes (mustard #E3A83B, teal #2F7F7A, terracotta #D9643A) behind frosted glass panes (the app's glass recipe); Jost with one Instrument Serif italic word per heading; 12 px caps labels; ink #2B2420 pill buttons 58 px tall; the app's jar art (RealJar) drawn in SVG/CSS. Mockups: W-Landing, W-LandingPhone, W-Invite on the design canvas.
+- **Landing structure:** label + headline + the idea + Download beside a jar with a "Sealed till" glass pane; a Why glass pane; four How-it-works glass cards; an ink "Next opening" panel with Download; footer "open source · MIT · View the code".
   1. The idea, in one line and a short paragraph.
   2. Why it exists, in a few short paragraphs.
   3. How it works in plain sentences: jars, circles, duos, the two opening days.
