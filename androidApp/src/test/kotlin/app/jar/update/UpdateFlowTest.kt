@@ -29,7 +29,10 @@ class UpdateFlowTest {
             onProgress(50)
             return File("preserves.apk")
         }
-        override fun install(file: File) { installed += file }
+        var confirmPending = false
+        var confirmShown = 0
+        override suspend fun install(file: File) { installed += file }
+        override fun showPendingConfirm() = confirmPending.also { if (it) confirmShown++ }
     }
 
     private fun TestScope.flow(release: Release?, fake: Fake = Fake(), current: Int = 10100) =
@@ -101,5 +104,23 @@ class UpdateFlowTest {
     fun refreshDoesNotDisturbAnInstall() = runTest {
         val f = flow(newer); f.refresh(); f.update()
         f.refresh(); assertEquals(UpdateState.Installing(newer), f.state.value)
+    }
+
+    @Test
+    fun resumeWhileInstallingWithNoResultFails() = runTest {
+        val f = flow(newer); f.refresh(); f.update()
+        f.resumed(); assertEquals(UpdateState.Failed(newer), f.state.value)
+    }
+
+    @Test
+    fun resumeWhileInstallingReshowsWaitingConfirm() = runTest {
+        val fake = Fake().apply { confirmPending = true }
+        val f = flow(newer, fake); f.refresh(); f.update()
+        f.resumed(); assertEquals(UpdateState.Installing(newer), f.state.value); assertEquals(1, fake.confirmShown)
+    }
+
+    @Test
+    fun resumeOutsideInstallingChangesNothing() = runTest {
+        val f = flow(newer); f.refresh(); f.resumed(); assertEquals(UpdateState.Ready(newer), f.state.value)
     }
 }

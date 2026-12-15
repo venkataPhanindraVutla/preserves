@@ -51,11 +51,11 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onContinue: () -> Uni
                 .then(if (failed) Modifier.clickable(role = Role.Button, onClick = onOpenSite) else Modifier),
         )
         when (state) {
-            is UpdateState.Ready -> TextAction(stringResource(R.string.update_action), onUpdate)
+            is UpdateState.Ready, is UpdateState.Failed -> TextAction(stringResource(R.string.update_action), onUpdate)
             is UpdateState.NeedsPermission -> TextAction(stringResource(R.string.update_continue), onContinue)
             else -> {}
         }
-        if (state !is UpdateState.Downloading && state !is UpdateState.Installing) TextAction(stringResource(R.string.update_dismiss), { dismissed = true }, muted = true)
+        if (state !is UpdateState.Downloading) TextAction(stringResource(R.string.update_dismiss), { dismissed = true }, muted = true)
     }
 }
 

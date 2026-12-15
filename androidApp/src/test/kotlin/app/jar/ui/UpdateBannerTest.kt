@@ -48,6 +48,15 @@ class UpdateBannerTest {
         assertEquals(listOf("site"), calls)
     }
 
+    @Test
+    fun failedOffersRetry() {
+        show(UpdateState.Failed(r))
+        rule.onNodeWithText("Update").performClick()
+        assertEquals(listOf("update"), calls)
+    }
+
+    @Test fun installingCanBeDismissed() { show(UpdateState.Installing(r)); rule.onNodeWithText("Not now").performClick(); rule.onNodeWithText("Installing…").assertDoesNotExist() }
+
     @Test fun idleShowsNothing() { show(UpdateState.Idle); rule.onNodeWithText("Not now").assertDoesNotExist() }
 
     @Test

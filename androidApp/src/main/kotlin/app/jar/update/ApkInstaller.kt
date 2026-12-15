@@ -51,21 +51,34 @@ class ApkInstaller(private val context: Context) : Installer {
         file
     }
 
-    override fun install(file: File) {
+    override suspend fun install(file: File) = withContext(Dispatchers.IO) {
         val installer = context.packageManager.packageInstaller
         val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
-        installer.openSession(id).use { session ->
-            file.inputStream().use { input -> session.openWrite("preserves.apk", 0, file.length()).use { out -> input.copyTo(out); session.fsync(out) } }
-            val result = Intent(context, InstallResultReceiver::class.java).setPackage(context.packageName)
-            // Mutable: the system adds the status extras to this intent.
-            val pending = PendingIntent.getBroadcast(context, id, result, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-            session.commit(pending.intentSender)
+        try {
+            installer.openSession(id).use { session ->
+                file.inputStream().use { input -> session.openWrite("preserves.apk", 0, file.length()).use { out -> input.copyTo(out); session.fsync(out) } }
+                val result = Intent(context, InstallResultReceiver::class.java).setPackage(context.packageName)
+                // Mutable: the system adds the status extras to this intent.
+                val pending = PendingIntent.getBroadcast(context, id, result, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                session.commit(pending.intentSender)
+            }
+        } catch (e: Throwable) {
+            runCatching { installer.abandonSession(id) }
+            throw e
         }
+    }
+
+    override fun showPendingConfirm(): Boolean {
+        val confirm = pendingConfirm ?: return false
+        return runCatching { context.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
     companion object {
         /** Set by the activity while it is alive; the receiver hands the outcome to the flow. */
         @Volatile var onResult: ((Boolean) -> Unit)? = null
+
+        /** The system confirm the receiver could not be sure to show (background start limits); kept until a result arrives. */
+        @Volatile var pendingConfirm: Intent? = null
 
         fun permissionIntent(context: Context): Intent =
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
@@ -79,10 +92,13 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") // the typed overload needs API 33; minSdk is 26
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                if (confirm == null) ApkInstaller.onResult?.invoke(false) else context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (confirm == null) ApkInstaller.onResult?.invoke(false) else {
+                    ApkInstaller.pendingConfirm = confirm
+                    runCatching { context.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
             }
-            PackageInstaller.STATUS_SUCCESS -> ApkInstaller.onResult?.invoke(true)
-            else -> ApkInstaller.onResult?.invoke(false)
+            PackageInstaller.STATUS_SUCCESS -> { ApkInstaller.pendingConfirm = null; ApkInstaller.onResult?.invoke(true) }
+            else -> { ApkInstaller.pendingConfirm = null; ApkInstaller.onResult?.invoke(false) }
         }
     }
 }

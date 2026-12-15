@@ -24,7 +24,9 @@ sealed interface UpdateState {
 interface Installer {
     fun canInstall(): Boolean
     suspend fun download(url: String, onProgress: (Int) -> Unit): File
-    fun install(file: File)
+    suspend fun install(file: File)
+    /** Shows the system confirm again if one is waiting (a background start was blocked); false when none is. */
+    fun showPendingConfirm(): Boolean
 }
 
 /** Only GitHub itself may name the APK (its redirects to the CDN are followed by the download). */
@@ -66,6 +68,12 @@ class UpdateFlow(
     fun installResult(ok: Boolean) {
         val s = _state.value as? UpdateState.Installing ?: return
         if (!ok) _state.value = UpdateState.Failed(s.release)
+    }
+
+    /** Back in the app while still Installing: re-show a waiting confirm, else no result is coming. */
+    fun resumed() {
+        val s = _state.value as? UpdateState.Installing ?: return
+        if (!installer.showPendingConfirm()) _state.value = UpdateState.Failed(s.release)
     }
 
     private fun download(release: Release) {

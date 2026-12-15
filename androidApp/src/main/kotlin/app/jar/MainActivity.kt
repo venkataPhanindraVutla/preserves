@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
             updateFlow.permissionResult(installer.canInstall())
+            updateFlow.resumed()
             lifecycleScope.launch { backend.auth.awaitLoaded(); updateFlow.refresh() }
         })
         setContent {
