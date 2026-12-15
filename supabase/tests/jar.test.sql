@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(159);
+select plan(209);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -344,6 +344,97 @@ select tt.login('a0000000-0000-0000-0000-000000000006');
 select is(public.join_circle((select code from circ)), 'joined', 'join attempts are throttled: a different user is unaffected');
 select throws_ok($$ select * from public.join_attempts $$, '42501', null, 'join attempts: no client can read the table');
 select tt.login('a0000000-0000-0000-0000-000000000002');
+
+-- manage: leave, rename, codes, my_jars -----------------------------------------------------------
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table cm as select * from public.create_circle('Manage');
+create temp table mj as select * from public.create_jar((select id from cm), 'lessons', 'circle');
+create temp table mpa as select * from public.create_jar((select id from cm), 'songs', 'private');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select public.join_circle((select code from cm));
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select public.join_circle((select code from cm));
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.d('c1000000-0000-0000-0000-000000000001', (select id from mj), 'hello'), 'dropped', 'manage: alice drops in the circle jar');
+
+-- my_jars
+select is((select count(*) from public.my_jars() where id = (select id from mj)), 1::bigint, 'my_jars: lists a circle jar');
+select is((select member_count from public.my_jars() where id = (select id from mj)), 3, 'my_jars: member_count');
+select is((select dropped_count from public.my_jars() where id = (select id from mj)), 1, 'my_jars: dropped_count counts this week');
+select ok((select my_dropped from public.my_jars() where id = (select id from mj)), 'my_jars: my_dropped for the author');
+select is((select circle_name from public.my_jars() where id = (select id from mj)), 'Manage', 'my_jars: circle_name');
+select is((select next_opening from public.my_jars() where id = (select id from mj)), public.jar_next_opening(greatest(now(), public.jar_start())), 'my_jars: next_opening');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select ok(not (select my_dropped from public.my_jars() where id = (select id from mj)), 'my_jars: my_dropped false for a non-author');
+create temp table mpb as select * from public.create_jar((select id from cm), 'songs', 'circle');
+create temp table mpb2 as select * from public.create_jar((select id from cm), 'beauty', 'private');
+select is((select count(*) from public.my_jars() where id = (select id from mpa)), 0::bigint, 'my_jars: another member''s private jar is hidden');
+select is((select count(*) from public.my_jars() where id = (select id from mpb2)), 1::bigint, 'my_jars: my own private jar is listed');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is(tt.d('c1000000-0000-0000-0000-000000000002', (select id from mpa), 'mine here'), 'dropped', 'manage: cara drops in alice''s private jar');
+select is((select count(*) from public.my_jars() where id = (select id from mpa)), 1::bigint, 'my_jars: a private jar with my note is listed');
+
+-- leave and return
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select lives_ok(format('select public.leave_jar(%L)', (select id from mj)), 'leave_jar: member leaves a circle jar');
+select ok(not public.is_jar_member((select id from mj), 'a0000000-0000-0000-0000-000000000002'), 'leave_jar: no longer a member');
+select is((select count(*) from public.jars where id = (select id from mj)), 0::bigint, 'leave_jar: the jar disappears for the leaver');
+select is((select count(*) from public.my_jars() where id = (select id from mj)), 0::bigint, 'leave_jar: my_jars omits it');
+select is((select count(*) from public.notes where jar_id = (select id from mj)), 0::bigint, 'leave_jar: its notes are unreadable');
+select throws_ok(format('select public.leave_jar(%L)', (select id from mj)), 'P0001', 'not_member', 'leave_jar: leaving twice is not_member');
+select throws_ok($$ select * from public.jar_leaves $$, '42501', null, 'jar_leaves: no client access');
+select is((select id from public.create_jar((select id from cm), 'lessons', 'circle')), (select id from mj), 'create_jar: same kind brings the jar back');
+select ok(public.is_jar_member((select id from mj), 'a0000000-0000-0000-0000-000000000002'), 'create_jar: member again');
+
+-- duo leave
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table md as select * from public.create_duo('lessons', 'a0000000-0000-0000-0000-000000000002');
+select is((select partner_name from public.my_jars() where id = (select id from md)), 'Bob', 'my_jars: duo partner_name');
+select is((select circle_name from public.my_jars() where id = (select id from md)), null, 'my_jars: duo has no circle_name');
+select public.leave_jar((select id from md));
+select is((select count(*) from public.jars where id = (select id from md)), 0::bigint, 'leave_jar: the duo is gone for the leaver');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select count(*) from public.my_jars() where id = (select id from md)), 1::bigint, 'leave_jar: the duo stays for the other');
+select is((select partner_name from public.my_jars() where id = (select id from md)), null, 'my_jars: no partner after they left');
+select public.leave_jar((select id from md));
+select is((select count(*) from public.jars where id = (select id from md)), 0::bigint, 'leave_jar: the last one out deletes the duo');
+
+-- maker-only
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select throws_ok(format('select public.rename_circle(%L, %L)', (select id from cm), 'Nope'), 'P0001', 'not_maker', 'rename_circle: non-maker refused');
+select throws_ok(format('select public.remove_circle_member(%L, %L)', (select id from cm), 'a0000000-0000-0000-0000-000000000002'), 'P0001', 'not_maker', 'remove_circle_member: non-maker refused');
+select throws_ok(format('select public.new_circle_code(%L)', (select id from cm)), 'P0001', 'not_maker', 'new_circle_code: non-maker refused');
+select throws_ok(format('select public.delete_circle(%L)', (select id from cm)), 'P0001', 'not_maker', 'delete_circle: non-maker refused');
+select throws_ok(format('select public.rename_jar(%L, %L)', (select id from mj), 'Nope'), 'P0001', 'not_maker', 'rename_jar: non-maker refused');
+select tt.login('a0000000-0000-0000-0000-000000000004');
+select throws_ok(format('select public.rename_jar(%L, %L)', (select id from mj), 'Nope'), 'P0001', 'not_member', 'rename_jar: outsider is not_member');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select lives_ok(format('select public.rename_circle(%L, %L)', (select id from cm), 'Renamed'), 'rename_circle: maker renames');
+select is((select name from public.circles where id = (select id from cm)), 'Renamed', 'rename_circle: name changed');
+select throws_ok(format('select public.rename_circle(%L, %L)', (select id from cm), 'x'), 'P0001', 'invalid_name', 'rename_circle: 1 character refused');
+select lives_ok(format('select public.rename_jar(%L, %L)', (select id from mj), '  Hearts '), 'rename_jar: maker renames');
+select is((select name from public.jars where id = (select id from mj)), 'Hearts', 'rename_jar: trimmed name stored');
+select throws_ok(format('select public.rename_jar(%L, %L)', (select id from mj), repeat('x', 41)), 'P0001', 'invalid_name', 'rename_jar: 41 characters refused');
+select public.rename_jar((select id from mj), '');
+select is((select name from public.jars where id = (select id from mj)), null, 'rename_jar: empty clears the name');
+create temp table oldcode as select code from public.circles where id = (select id from cm);
+select ok((select public.new_circle_code((select id from cm)) ~ '^[A-HJ-KMNP-Z2-9]{6}$'), 'new_circle_code: returns a fresh code');
+select isnt((select code from public.circles where id = (select id from cm)), (select code from oldcode), 'new_circle_code: the stored code changed');
+select throws_ok(format('select public.remove_circle_member(%L, %L)', (select id from cm), 'a0000000-0000-0000-0000-000000000001'), 'P0001', 'use_leave', 'remove_circle_member: yourself is use_leave');
+select throws_ok(format('select public.delete_circle(%L)', (select id from cm)), 'P0001', 'has_notes', 'delete_circle: refused while a note exists');
+select lives_ok(format('select public.remove_circle_member(%L, %L)', (select id from cm), 'a0000000-0000-0000-0000-000000000003'), 'remove_circle_member: maker removes cara');
+select ok(not public.is_circle_member((select id from cm), 'a0000000-0000-0000-0000-000000000003'), 'remove_circle_member: cara is out');
+create temp table cempty as select * from public.create_circle('Empty one');
+select public.create_jar((select id from cempty), 'beauty', 'circle');
+select lives_ok(format('select public.delete_circle(%L)', (select id from cempty)), 'delete_circle: an empty circle is deleted');
+select is((select count(*) from public.circles where id = (select id from cempty)), 0::bigint, 'delete_circle: gone');
+
+-- no anon access
+select set_config('role', 'postgres', true);
+select is((select count(*) from unnest(array['public.my_jars()', 'public.leave_jar(uuid)', 'public.rename_jar(uuid,text)', 'public.rename_circle(uuid,text)',
+  'public.remove_circle_member(uuid,uuid)', 'public.new_circle_code(uuid)', 'public.delete_circle(uuid)']) f where has_function_privilege('anon', f, 'execute')), 0::bigint, 'manage: anon cannot execute any new function');
+select is((select count(*) from unnest(array['public.my_jars()', 'public.leave_jar(uuid)', 'public.rename_jar(uuid,text)', 'public.rename_circle(uuid,text)',
+  'public.remove_circle_member(uuid,uuid)', 'public.new_circle_code(uuid)', 'public.delete_circle(uuid)']) f where has_function_privilege('authenticated', f, 'execute')), 7::bigint, 'manage: authenticated can execute them all');
 
 -- misc -----------------------------------------------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000002');
