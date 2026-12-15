@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preserves — home, this week's jar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&family=Instrument+Serif:ital@1&display=swap">
+<style>
+body{margin:0;background:#F1E8D6}
+a{color:#2F7F7A}a:hover{color:#1F5C58}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#F1E8D6;color:#2B2420;font-family:Jost,system-ui,sans-serif;padding:20px 24px 22px;display:flex;flex-direction:column;gap:16px">
+<div aria-hidden="true" style="position:absolute;right:-80px;top:250px;width:270px;height:270px;border-radius:50%;background:#2F7F7A"></div>
+<div aria-hidden="true" style="position:absolute;left:-70px;top:420px;width:280px;height:160px;border-radius:60% 40% 55% 45% / 70% 60% 40% 30%;background:#E3A83B;transform:rotate(-12deg)"></div>
+<div aria-hidden="true" style="position:absolute;right:-30px;top:600px;width:180px;height:90px;border-radius:180px 180px 0 0;background:#D9643A"></div>
+
+<div style="position:relative;display:flex;align-items:center;justify-content:space-between;height:44px">
+<a href="F-CirclesSheet.dc.html" style="text-decoration:none;box-sizing:border-box;height:44px;padding:0 16px;border-radius:999px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 20px rgba(43,36,32,.12);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);color:#2B2420;font-weight:500;font-size:14px;display:flex;align-items:center;gap:8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M11 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/></svg>Circles</a>
+<button aria-label="Your profile" style="width:44px;height:44px;border-radius:50%;border:3px solid #FFF8EC;background:#E3A83B;color:#2B2420;font-family:inherit;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;cursor:pointer">V</button>
+</div>
+
+<div style="position:relative;font-size:12px;font-weight:600;letter-spacing:.22em;color:#5E5249">THIS WEEK · 2 JARS WAITING</div>
+
+<div style="position:relative;display:flex;flex-direction:column;gap:6px;margin-top:-6px">
+<div style="font-size:12px;font-weight:600;letter-spacing:.22em;color:#B5492A">WORRIES · SUNDAY GANG</div>
+<h1 style="margin:0;font-weight:500;font-size:34px;line-height:1.08;letter-spacing:-.01em;text-wrap:balance">What's <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;font-size:40px">weighing</span> on you?</h1>
+<div style="font-size:13px;color:#5E5249">Shared with the circle · opens 30 June, 8 pm</div>
+</div>
+
+<a href="F-Jar.dc.html" aria-label="Open the Worries jar" style="position:relative;height:262px;display:flex;justify-content:center;align-items:flex-end;text-decoration:none">
+<dc-import name="RealJar" width="{{184}}" level="{{0.3}}" tag="Worries · 2027" hint-size="184px,242px"></dc-import>
+</a>
+
+<div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 16px;border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)">
+<div style="display:flex;align-items:center;gap:10px">
+<div style="display:flex">
+<sc-for list="{{people}}" as="p" hint-placeholder-count="5">
+<div style="{{p.style}}">{{p.initial}}</div>
+</sc-for>
+</div>
+<div style="font-size:13px;color:#5E5249"><span style="color:#2B2420;font-weight:600">3 of 5</span> dropped</div>
+</div>
+<a href="F-JarMenu.dc.html" style="box-sizing:border-box;height:44px;padding:0 14px;border-radius:999px;color:#2B2420;font-weight:500;font-size:14px;display:flex;align-items:center;gap:6px;text-decoration:none"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Invite</a>
+</div>
+
+<a href="F-DropBeauty.dc.html" style="text-decoration:none;box-sizing:border-box;position:relative;margin-top:auto;height:58px;border-radius:999px;background:#2B2420;color:#FFF8EC;font-weight:500;font-size:16px;display:flex;align-items:center;justify-content:center">Drop this week's note</a>
+
+<div style="position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:20px" role="img" aria-label="Jar 1 of 4, then New jar">
+<span style="width:20px;height:8px;border-radius:4px;background:#2B2420"></span>
+<span style="width:8px;height:8px;border-radius:50%;background:rgba(43,36,32,.3)"></span>
+<span style="width:8px;height:8px;border-radius:50%;background:rgba(43,36,32,.3)"></span>
+<span style="width:8px;height:8px;border-radius:50%;background:rgba(43,36,32,.3)"></span>
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(43,36,32,.45)" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = 'width:30px;height:30px;margin-right:-6px;border-radius:50%;border:2px solid #F7F0E2;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:11px;box-sizing:border-box;';
+    const ppl = [['V','#E3A83B',true],['P','#2F7F7A',true],['S','#D9643A',true],['M','',false],['Y','',false]];
+    return { people: ppl.map(([i,c,d]) => ({ initial: i, style: base + (d ? 'background:' + c + ';color:' + (c === '#E3A83B' ? '#2B2420' : '#FFF8EC') + ';' : 'background:#F7F0E2;border:1.5px dashed #5E5249;color:#5E5249;') })) };
+  }
+}
+</script>
+</body>
+</html>
