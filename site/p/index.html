@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>You're invited · Preserves</title>
+<meta name="description" content="A friend invited you to fill a Preserves jar together. It's sealed till the next opening night.">
+<meta property="og:title" content="You're invited to a Preserves jar">
+<meta property="og:description" content="Write notes now, read them together on opening night. Tap to join.">
+<meta property="og:url" content="https://venkataphanindravutla.github.io/preserves/p/">
+<meta property="og:type" content="website">
+<link rel="icon" href="../assets/jar.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<div class="page">
+<main id="main" class="invite">
+<div class="shape sun olive" aria-hidden="true" style="left:-70px;top:150px;width:240px;height:240px"></div>
+<div class="shape sun teal" aria-hidden="true" style="right:-60px;top:220px;width:220px;height:220px"></div>
+
+<header class="brand"><a class="wordmark" href="../">Preserves</a></header>
+
+<div class="who">
+<div class="avatar" id="initial" aria-hidden="true">P</div>
+<h1 id="title">You're invited to a <span class="serif">jar</span></h1>
+<p class="lead" id="broken" hidden>Ask your friend to send it again.</p>
+</div>
+
+<div class="jar-row"><div class="jar" style="--w:120px"><img src="../assets/jar.svg#low" width="220" height="290" alt=""><span class="tag" id="tag" aria-hidden="true"></span></div></div>
+
+<div class="card glass" id="steps">
+<div class="step"><b>1</b><span>Have Preserves? Tap <b>Open in Preserves</b>.</span></div>
+<div class="step"><b>2</b><span>No app yet? Download it, then type this code:</span></div>
+<div class="code"><span id="code"></span><button type="button" id="copy">Copy</button></div>
+</div>
+
+<div class="foot">
+<a class="pill ink" id="open" href="#">Open in Preserves</a>
+<a class="pill line" id="get" href="https://github.com/venkataPhanindraVutla/preserves/releases/latest/download/preserves.apk">Don't have it? Download Preserves</a>
+<p class="small" id="sealed">Sealed till 30 June, 8 pm. iPhone isn't supported yet.</p>
+</div>
+</main>
+
+<footer class="site-foot invite-foot">
+<span>Preserves is open source under the MIT license · <a href="https://github.com/venkataPhanindraVutla/preserves">View the code</a></span>
+<span><a href="../privacy.html">Privacy</a> · <a href="../install.html">Install</a> · <a href="../how-it-works.html">How it works</a></span>
+</footer>
+</div>
+<script>
+// ?j=CODE&from=…&kind=… (duo jar) or ?c=CODE&from=…&name=… (circle), as the app shares them.
+// Every value from the link is untrusted: it reaches the page only through textContent.
+(function () {
+  var KINDS = { beauty: "Beauty", worries: "Worries", firsts: "Firsts", lessons: "Lessons", letters: "Letters", songs: "Songs", places: "Places", out_of_context: "Out of context" };
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  // Like the app: drop control characters, trim, keep 40 characters.
+  function hint(k) { return Array.from((q.get(k) || "").replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim()).slice(0, 40).join(""); }
+  function say(lead, accent, tail) {
+    var t = $("title"), s = document.createElement("span");
+    t.textContent = lead;
+    s.className = "serif";
+    s.textContent = accent;
+    t.appendChild(s);
+    if (tail) t.appendChild(document.createTextNode(tail));
+  }
+
+  // Exactly one of j and c; the code cleaned like the app's cleanCode (no whitespace, upper case).
+  var circle = q.has("c");
+  var code = q.has("j") !== circle ? (q.get(circle ? "c" : "j") || "").replace(/\s/g, "").toUpperCase() : "";
+
+  if (!/^[A-Z0-9]{4,12}$/.test(code)) {
+    say("This invite link looks ", "broken", ".");
+    $("broken").hidden = false;
+    $("initial").hidden = true;
+    $("steps").hidden = true;
+    $("open").hidden = true;
+  } else {
+    var from = hint("from"), who = from || "A friend";
+    $("initial").textContent = Array.from(who)[0].toUpperCase();
+    if (circle) {
+      var name = hint("name");
+      say(who + " invited you to ", name || "a circle");
+      $("tag").textContent = name || "Circle";
+    } else {
+      var kind = KINDS[q.get("kind")];
+      say(who + " wants to fill a " + (kind ? kind + " " : "") + "jar ", "with you");
+      $("tag").textContent = "You & " + (from || "a friend");
+    }
+    $("code").textContent = code;
+    $("open").href = "app.jar://" + (circle ? "join/" : "duo/") + code;
+    $("copy").addEventListener("click", function () {
+      var b = $("copy"), done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () {});
+    });
+  }
+
+  // The next opening, as the app counts it: 30 June or 31 December at 20:00 IST (UTC+5:30), never before notes start on 1 Jan 2027.
+  var after = Math.max(Date.now(), Date.UTC(2026, 11, 31, 18, 30)), y = new Date(after + 19800000).getUTCFullYear(), day = "";
+  [y, y + 1].forEach(function (yr) {
+    [[5, 30, "30 June"], [11, 31, "31 December"]].forEach(function (o) { if (!day && Date.UTC(yr, o[0], o[1], 14, 30) > after) day = o[2]; });
+  });
+  $("sealed").textContent = "Sealed till " + day + ", 8 pm. iPhone isn't supported yet.";
+})();
+</script>
+</body>
+</html>
