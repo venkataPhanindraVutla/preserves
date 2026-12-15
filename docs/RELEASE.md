@@ -27,4 +27,15 @@ If the script reports a different certificate, stop: do not publish.
 
 ## Before making the repository public
 
-Run `scripts/scan-secrets.sh`. It scans the tree and the full git history and must say "clean".
+Run `scripts/scan-secrets.sh`. It scans the tree and the full git history and must say "clean" (exit 0).
+
+Then:
+
+1. Delete old backups from the public repo. Backups used to run here, and their artifacts hold friends' notes unencrypted:
+   ```sh
+   gh run list -R venkataPhanindraVutla/preserves --workflow backup.yml --limit 200 --json databaseId --jq '.[].databaseId' | xargs -I{} gh run delete {} -R venkataPhanindraVutla/preserves
+   gh api repos/venkataPhanindraVutla/preserves/actions/artifacts --paginate --jq '.artifacts[].id' | xargs -I{} gh api -X DELETE repos/venkataPhanindraVutla/preserves/actions/artifacts/{}
+   gh api repos/venkataPhanindraVutla/preserves/actions/artifacts --jq .total_count   # must print 0
+   gh secret list -R venkataPhanindraVutla/preserves   # SUPABASE_DB_URL, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF must NOT be listed; delete any with gh secret delete
+   ```
+

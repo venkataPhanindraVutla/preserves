@@ -16,7 +16,19 @@ die() { echo "STOP: $*" >&2; exit 1; }
 # In a dry run, "where you are" problems are warnings so the rest can still be exercised; a real run stops.
 soft() { if [ $DRY -eq 1 ]; then echo "WARN (a real release would stop here): $*"; else die "$*"; fi; }
 step() { echo; echo "== $*"; }
-prop() { grep -E "^$1=" local.properties 2>/dev/null | head -1 | cut -d= -f2- || true; }
+# Reads a key like Java Properties.load does: leading spaces, "=" or ":" or space as separator, last duplicate wins.
+prop() { sed -nE "s/^[[:space:]]*$1([[:space:]]*[=:][[:space:]]*|[[:space:]]+)//p" local.properties 2>/dev/null | tail -1; }
+
+step "Preflight (before any side effect)"
+command -v gh >/dev/null || soft "gh CLI is not installed"
+gh auth status >/dev/null 2>&1 || soft "gh is not logged in (run 'gh auth login')"
+if git fetch origin main --tags --quiet 2>/dev/null; then
+  # Rule: origin/main must be an ancestor of HEAD (HEAD equals it or is a fast-forward of it), so the push cannot be rejected or lose commits.
+  git merge-base --is-ancestor origin/main HEAD || soft "HEAD is not origin/main or a fast-forward of it; pull or rebase first"
+  [ -z "$(git ls-remote --tags origin "refs/tags/v$VERSION" 2>/dev/null)" ] || soft "tag v$VERSION already exists on origin"
+else
+  soft "could not fetch origin (network or auth)"
+fi
 
 step "Version"
 [[ $VERSION =~ ^([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{1,2})$ ]] || die "VERSION must be MAJOR.MINOR.PATCH, each 0-99 (got '$VERSION')"
@@ -56,6 +68,10 @@ restore() { [ $DRY -eq 1 ] && sed -i.bak "s/^appVersion=.*/appVersion=$OLD/" gra
 trap restore EXIT
 sed -i.bak "s/^appVersion=.*/appVersion=$VERSION/" gradle.properties && rm -f gradle.properties.bak
 ./gradlew :androidApp:testDebugUnitTest :shared:allTests -x :shared:iosSimulatorArm64Test :shared:compileKotlinIosSimulatorArm64 :androidApp:lintDebug :androidApp:assembleRelease
+BC=$(find androidApp/build/generated/source/buildConfig/release -name BuildConfig.java 2>/dev/null | head -1)
+[ -n "$BC" ] || die "generated release BuildConfig not found"
+grep -qE 'JAR_START = ""' "$BC" || die "the release build has a JAR_START baked in (check build): refusing"
+echo "release BuildConfig has JAR_START empty"
 APK=androidApp/build/outputs/apk/release/androidApp-release.apk
 [ -f "$APK" ] || die "no signed APK at $APK (unsigned build? check RELEASE_* keys)"
 
@@ -84,8 +100,12 @@ NOTES=$(mktemp -t preserves-notes); : > "$NOTES"
 ${EDITOR:-vi} "$NOTES"
 [ -s "$NOTES" ] || die "release notes are empty"
 git add gradle.properties
-git commit -m "release: $VERSION"
+# The version may already be $VERSION in gradle.properties (e.g. the first release): commit only if something changed.
+git diff --cached --quiet || git commit -m "release: $VERSION"
 git tag "v$VERSION"
 git push origin main "v$VERSION"
-gh release create "v$VERSION" build/release/preserves.apk --repo "$REPO" --title "Preserves $VERSION" --notes-file "$NOTES"
+gh release create "v$VERSION" build/release/preserves.apk --repo "$REPO" --title "Preserves $VERSION" --notes-file "$NOTES" || {
+  echo "The tag is pushed but the release was not created. Re-run:" >&2
+  echo "  gh release create v$VERSION build/release/preserves.apk --repo $REPO --title 'Preserves $VERSION' --notes-file $NOTES" >&2
+  exit 1; }
 echo "Released v$VERSION: https://github.com/$REPO/releases/tag/v$VERSION"
