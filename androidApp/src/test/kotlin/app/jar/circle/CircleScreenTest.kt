@@ -29,7 +29,7 @@ class CircleScreenTest {
             JarTheme { CircleContent(Circle("c1", "Sunday Gang", "K7M2QX", 7, LocalTime(18, 0)), CircleState(), { shared = it }, {}, {}, {}, {}, myName = "Asha", now = Openings.start + 1.hours) }
         }
         rule.onNodeWithText("Invite").performClick()
-        assertEquals("Join Sunday Gang on Preserves. Our jars open on 30 June, 8 pm. https://venkataphanindravutla.github.io/p/c/K7M2QX?from=Asha&name=Sunday%20Gang", shared)
+        assertEquals("Join Sunday Gang on Preserves. Our jars open on 30 June, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?c=K7M2QX&from=Asha&name=Sunday%20Gang", shared)
     }
 
     @Test

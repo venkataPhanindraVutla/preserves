@@ -19,7 +19,7 @@ data class Jar(
     @SerialName("member_count") val memberCount: Int = 0,
     @SerialName("leave_deletes") val leaveDeletes: Boolean = false,
 ) {
-    val inviteLink get() = code?.let { "${INVITE_BASE}j/$it" }
+    val inviteLink get() = code?.let { "${INVITE_BASE}?j=$it" }
 }
 
 @Serializable

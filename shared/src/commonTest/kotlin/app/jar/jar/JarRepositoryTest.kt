@@ -44,7 +44,7 @@ class JarRepositoryTest {
         assertTrue("\"p_friend\":\"friend-1\"" in withFriend)
         assertTrue("\"p_kind\":\"out_of_context\"" in withFriend)
         assertFalse("p_friend" in without)
-        assertEquals("https://venkataphanindravutla.github.io/p/j/ABC234", jar.inviteLink)
+        assertEquals("https://venkataphanindravutla.github.io/preserves/p/?j=ABC234", jar.inviteLink)
     }
 
     @Test

@@ -38,7 +38,7 @@ class NewJarModelTest {
     fun duoWithoutFriendGivesInviteLink() = runTest {
         val m = NewJarModel(circle, listOf(priya), emptyList(), jars, this)
         m.pickVisibility(Visibility.Duo); m.create(); advanceUntilIdle()
-        assertEquals("https://venkataphanindravutla.github.io/p/j/ABC123", m.state.value.created?.inviteLink)
+        assertEquals("https://venkataphanindravutla.github.io/preserves/p/?j=ABC123", m.state.value.created?.inviteLink)
     }
 
     @Test

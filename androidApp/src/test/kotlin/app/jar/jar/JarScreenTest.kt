@@ -106,7 +106,7 @@ class JarScreenTest {
         rule.onNodeWithText("Waiting for your friend").assertExists()
         rule.onNodeWithText("Code ABC123").assertExists()
         rule.onNodeWithText("Invite again").performScrollTo().performClick()
-        assertEquals("Fill a Beauty jar with me. It's sealed till 30 June, 8 pm, then we read each other's notes. https://venkataphanindravutla.github.io/p/j/ABC123?from=Asha&kind=beauty", shared)
+        assertEquals("Fill a Beauty jar with me. It's sealed till 30 June, 8 pm, then we read each other's notes. https://venkataphanindravutla.github.io/preserves/p/?j=ABC123&from=Asha&kind=beauty", shared)
     }
 
     private val circleJar = Jar("j3", "c1", JarKind.Beauty, Visibility.Circle, createdBy = "u2")
@@ -217,6 +217,6 @@ class JarScreenTest {
         rule.setContent { JarTheme { JarContent(JarState(circleJar, summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, { shared = it }, circle = circle) } }
         rule.onNodeWithContentDescription("Jar menu").performClick()
         rule.onNodeWithText("Invite again").performClick()
-        assertEquals("Join The Gang on Preserves. Our jars open on 30 June, 8 pm. https://venkataphanindravutla.github.io/p/c/Q4M8T2?from=Asha&name=The%20Gang", shared)
+        assertEquals("Join The Gang on Preserves. Our jars open on 30 June, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?c=Q4M8T2&from=Asha&name=The%20Gang", shared)
     }
 }
