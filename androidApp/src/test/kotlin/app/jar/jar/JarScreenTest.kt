@@ -157,6 +157,42 @@ class JarScreenTest {
         rule.onNodeWithText("Leave this jar").assertExists()
     }
 
+    private val me = Member("u1", "Asha", "🦊")
+    private val friend = Member("u2", "Bo", "🐻")
+    private fun duoLeave(readers: List<Member>, memberCount: Int = 0) {
+        // Opened outside Home: leaveDeletes is the default false.
+        val duo = Jar("j9", null, JarKind.Beauty, Visibility.Duo, code = "ABC123", createdBy = "u1", memberCount = memberCount, leaveDeletes = false)
+        rule.setContent { JarTheme { JarContent(JarState(duo, readers = readers, summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}) } }
+        rule.onNodeWithContentDescription("Jar menu").performClick()
+        rule.onNodeWithText("Leave this jar").performClick()
+    }
+
+    @Test
+    fun duoLeaveSaysJarGoesWhenReadersAreJustMe() {
+        duoLeave(listOf(me))
+        rule.onNodeWithText("You're the only one in it. The jar and its notes go for good.").assertExists()
+    }
+
+    @Test
+    fun duoLeaveSaysNotesStayWhenFriendIsIn() {
+        duoLeave(listOf(me, friend))
+        rule.onNodeWithText("Your sealed notes stay for the others to read on 30 June.").assertExists()
+    }
+
+    @Test
+    fun duoLeaveIsCautiousWhileReadersLoad() {
+        duoLeave(emptyList())
+        rule.onNodeWithText("You're the only one in it. The jar and its notes go for good.").assertExists()
+    }
+
+    @Test
+    fun fullDuoWithOneReaderOffersNoInvitePanel() {
+        val duo = Jar("j9", null, JarKind.Beauty, Visibility.Duo, code = "ABC123", createdBy = "u1", memberCount = 2)
+        rule.setContent { JarTheme { JarContent(JarState(duo, readers = listOf(me), summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}) } }
+        rule.onNodeWithText("Waiting for your friend").assertDoesNotExist()
+        rule.onNodeWithText("Code ABC123").assertDoesNotExist()
+    }
+
     @Test
     fun leaveConfirmationCopyDependsOnVisibility() {
         menu(circleJar)

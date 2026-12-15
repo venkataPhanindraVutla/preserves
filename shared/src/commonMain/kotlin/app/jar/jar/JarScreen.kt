@@ -84,6 +84,10 @@ fun JarContent(
     val jar = state.jar
     val summary = state.summary
     val share = duoShareText(jar, myName, state.now)
+    // jar.leaveDeletes only holds for a Jar that came from Home; readers (current members) is the fresh truth, and empty (loading or offline) gets the cautious copy.
+    val menuJar = if (jar.visibility == Visibility.Duo) jar.copy(leaveDeletes = state.readers.all { it.userId == me }) else jar
+    // A duo whose seats are taken has nobody to invite, even after a member's account is gone.
+    val duoHasRoom = if (jar.memberCount > 0) jar.memberCount < 2 else state.readers.size < 2
     val circleShare = circle?.let { circleShareText(it, myName, state.now) }
     Backdrop({ CalmShapes() }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
@@ -126,7 +130,7 @@ fun JarContent(
                         if (state.streaks.isNotEmpty()) StreakRow(state.streaks)
                     }
                     // A duo's code stays here, so a cancelled share sheet never loses it.
-                    if (jar.visibility == Visibility.Duo && jar.code != null && state.readers.size < 2) {
+                    if (jar.visibility == Visibility.Duo && jar.code != null && duoHasRoom) {
                         Column(Modifier.fillMaxWidth().glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
                             Text(stringResource(Res.string.duo_wait_title), style = Theme.type.title)
                             Text(stringResource(Res.string.duo_wait_code, jar.code), style = Theme.type.number)
@@ -154,7 +158,7 @@ fun JarContent(
             PrimaryButton(stringResource(Res.string.drop_button), onDrop, enabled = !state.notStarted)
         }
         if (menu) JarMenu(
-            jar, jar.createdBy != null && jar.createdBy == me, openingDay(state.now),
+            menuJar, jar.createdBy != null && jar.createdBy == me, openingDay(state.now),
             // A circle jar shares its circle's link; with the circle not loaded yet there is nothing to send.
             onInvite = { if (jar.visibility == Visibility.Duo) onShare(share) else circleShare?.let(onShare) },
             onRename = onRename, onLeave = onLeave, onClose = { menu = false },
