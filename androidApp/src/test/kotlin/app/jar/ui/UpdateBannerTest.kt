@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.jar.app.Release
 import app.jar.ui.theme.JarTheme
+import app.jar.update.UpdateState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,26 +17,43 @@ import kotlin.test.assertEquals
 @Config(sdk = [34])
 class UpdateBannerTest {
     @get:Rule val rule = createComposeRule()
-    private val text = "A newer jar is ready. Tap to get it."
+    private val r = Release("1.2.0", 10200, "https://github.com/x/preserves.apk")
+    private val calls = mutableListOf<String>()
 
-    private fun show(latest: Release?, opened: MutableList<String> = mutableListOf()) =
-        rule.setContent { JarTheme { UpdateBanner(latest, current = 1, onOpen = { opened += it }) } }
+    private fun show(state: UpdateState) =
+        rule.setContent { JarTheme { UpdateBanner(state, { calls += "update" }, { calls += "continue" }, { calls += "site" }) } }
 
     @Test
-    fun shownWhenServerVersionHigher() {
-        val opened = mutableListOf<String>()
-        show(Release("1.0.1", 2, "https://x.test/jar.apk"), opened)
-        rule.onNodeWithText(text).performClick()
-        assertEquals(listOf("https://x.test/jar.apk"), opened)
+    fun readyShowsUpdate() {
+        show(UpdateState.Ready(r))
+        rule.onNodeWithText("Preserves 1.2.0 is ready").assertExists()
+        rule.onNodeWithText("Update").performClick()
+        assertEquals(listOf("update"), calls)
     }
 
-    @Test fun hiddenWhenSameVersion() { show(Release("1.0.0", 1, "https://x.test/jar.apk")); rule.onNodeWithText(text).assertDoesNotExist() }
-    @Test fun hiddenWhenCheckFailed() { show(null); rule.onNodeWithText(text).assertDoesNotExist() }
+    @Test
+    fun permissionExplainsAndContinues() {
+        show(UpdateState.NeedsPermission(r))
+        rule.onNodeWithText("To update itself, Preserves needs your OK to install apps. Android will ask once.").assertExists()
+        rule.onNodeWithText("Continue").performClick()
+        assertEquals(listOf("continue"), calls)
+    }
+
+    @Test fun downloadingShowsPercent() { show(UpdateState.Downloading(r, 42)); rule.onNodeWithText("Downloading 42%").assertExists() }
+
+    @Test
+    fun failedShowsLineAndLink() {
+        show(UpdateState.Failed(r))
+        rule.onNodeWithText("Couldn't update. Download it from the website instead.").performClick()
+        assertEquals(listOf("site"), calls)
+    }
+
+    @Test fun idleShowsNothing() { show(UpdateState.Idle); rule.onNodeWithText("Not now").assertDoesNotExist() }
 
     @Test
     fun dismissHidesIt() {
-        show(Release("1.0.1", 2, "https://x.test/jar.apk"))
+        show(UpdateState.Ready(r))
         rule.onNodeWithText("Not now").performClick()
-        rule.onNodeWithText(text).assertDoesNotExist()
+        rule.onNodeWithText("Preserves 1.2.0 is ready").assertDoesNotExist()
     }
 }

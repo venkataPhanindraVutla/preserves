@@ -38,29 +38,31 @@ private data class GhRelease(@SerialName("tag_name") val tag: String, val draft:
 class UpdateCheck(private val http: HttpClient, private val store: KeyValueStore, private val clock: Clock) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The newest published release, or null when none is usable or it can't be read (an update check is never worth an error). */
+    /** The newest published release, or null when none is usable or it can't be read and nothing is cached (an update check is never worth an error). */
     suspend fun latest(force: Boolean = false): Release? {
         val now = clock.now()
         val checkedAt = store.get(CHECKED_AT)?.let { runCatching { Instant.parse(it) }.getOrNull() }
         if (!force && checkedAt != null && now - checkedAt < 6.hours && now >= checkedAt) {
-            return store.get(CACHED)?.let { runCatching { json.decodeFromString<Release>(it) }.getOrNull() }
+            return cached()
         }
         val release = try {
             val res = http.get(RELEASES) {
                 header(HttpHeaders.Accept, "application/vnd.github+json")
                 header(HttpHeaders.UserAgent, "Preserves/update-check")
             }
-            if (!res.status.isSuccess()) return null
+            if (!res.status.isSuccess()) return cached()
             parse(json.decodeFromString<GhRelease>(res.bodyAsText()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return null
+            return cached() // checkedAt stays, so the next call retries
         }
         store.put(CHECKED_AT, now.toString())
         if (release == null) store.remove(CACHED) else store.put(CACHED, json.encodeToString(Release.serializer(), release))
         return release
     }
+
+    private fun cached() = store.get(CACHED)?.let { runCatching { json.decodeFromString<Release>(it) }.getOrNull() }
 
     private fun parse(r: GhRelease): Release? {
         if (r.draft || r.prerelease) return null

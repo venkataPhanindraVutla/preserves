@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Lets Preserves hand its own downloaded update to the system installer; Android still asks the person to confirm. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
@@ -55,6 +57,7 @@
                 <data android:scheme="https" android:host="venkataphanindravutla.github.io" android:pathPrefix="/p/" />
             </intent-filter>
         </activity>
+        <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
     </application>
 
 </manifest>

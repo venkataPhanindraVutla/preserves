@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.jar.app.Release
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import app.jar.update.ApkInstaller
+import app.jar.update.UpdateFlow
 import app.jar.ui.CheckBuildRibbon
 import app.jar.ui.UpdateBanner
 import app.jar.seal.Openings
@@ -44,11 +47,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<Invite?>(null)
     private val openJar = MutableStateFlow<String?>(null)
+    private lateinit var updateFlow: UpdateFlow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val backend = (application as JarApp).backend
+        val installer = ApkInstaller(applicationContext)
+        updateFlow = UpdateFlow({ backend.updates.latest() }, installer, BuildConfig.VERSION_CODE, lifecycleScope)
         val drafts = FileDraftStore.at(applicationContext)
         val graph = AppGraph(
             auth = backend.auth,
@@ -80,13 +86,19 @@ class MainActivity : ComponentActivity() {
                 if (it == null) ReminderScheduler.cancelAll(applicationContext) else { scheduleReminders(); UploadDraftsWorker.enqueue(applicationContext) }
             }
         }
+        ApkInstaller.onResult = updateFlow::installResult
+        // Launch and every return to the app (also back from "Install unknown apps"); UpdateCheck itself limits GitHub calls to one per 6 hours.
+        lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+            updateFlow.permissionResult(installer.canInstall())
+            lifecycleScope.launch { backend.auth.awaitLoaded(); updateFlow.refresh() }
+        })
         setContent {
-            // Once per launch; a failed check is simply no banner.
-            val latest by produceState<Release?>(null) { backend.auth.awaitLoaded(); value = backend.updates.latest() }
+            val update by updateFlow.state.collectAsState()
             Box {
                 App(graph)
                 JarTheme {
-                    UpdateBanner(latest, BuildConfig.VERSION_CODE, ::openLink, Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(16.dp))
+                    UpdateBanner(update, updateFlow::update, { openSettings() }, { openLink(INSTALL_PAGE) }, Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(16.dp))
                     if (Openings.checkBuild) CheckBuildRibbon(Modifier.align(Alignment.TopCenter).systemBarsPadding())
                 }
             }
@@ -124,6 +136,15 @@ class MainActivity : ComponentActivity() {
         intent?.data?.toString()?.let(::parseInvite)?.let { invite.value = it }
     }
 
+    override fun onDestroy() {
+        ApkInstaller.onResult = null
+        super.onDestroy()
+    }
+
+    private fun openSettings() {
+        try { startActivity(ApkInstaller.permissionIntent(this)) } catch (_: ActivityNotFoundException) { updateFlow.permissionResult(false) }
+    }
+
     private fun openLink(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: ActivityNotFoundException) { /* no browser: nothing to open */ }
     }
@@ -137,5 +158,5 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 
-    companion object { const val EXTRA_JAR_ID = "jarId" }
+    companion object { const val EXTRA_JAR_ID = "jarId"; const val INSTALL_PAGE = "https://venkataphanindravutla.github.io/preserves/install.html" }
 }

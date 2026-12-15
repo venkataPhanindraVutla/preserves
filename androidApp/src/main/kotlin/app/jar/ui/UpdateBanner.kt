@@ -18,7 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.jar.R
-import app.jar.app.Release
+import app.jar.update.UpdateState
 import app.jar.ui.components.TextAction
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
@@ -26,22 +26,36 @@ import app.jar.ui.theme.PaneShape
 import app.jar.ui.theme.PillShape
 import app.jar.ui.theme.glass
 
-/** A glass strip when GitHub has a newer APK; tap opens the link, "Not now" hides it until the app restarts. */
+/** A glass strip for the update's steps; "Not now" hides it until the app restarts. */
 @Composable
-fun UpdateBanner(latest: Release?, current: Int, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onContinue: () -> Unit, onOpenSite: () -> Unit, modifier: Modifier = Modifier) {
     var dismissed by remember { mutableStateOf(false) }
-    if (dismissed || latest == null || latest.versionCode <= current) return
+    if (dismissed || state is UpdateState.Idle) return
     Row(
-        modifier.fillMaxWidth().glass(PaneShape),
+        modifier.fillMaxWidth().glass(PaneShape).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        val line = when (state) {
+            is UpdateState.Ready -> stringResource(R.string.update_ready, state.release.versionName)
+            is UpdateState.NeedsPermission -> stringResource(R.string.update_permission)
+            is UpdateState.Downloading -> stringResource(R.string.update_downloading, state.percent)
+            is UpdateState.Installing -> stringResource(R.string.update_installing)
+            is UpdateState.Failed -> stringResource(R.string.update_failed)
+            UpdateState.Idle -> ""
+        }
+        val failed = state is UpdateState.Failed
         Text(
-            stringResource(R.string.update_available), style = Jar.type.body,
-            modifier = Modifier.weight(1f).defaultMinSize(minHeight = JarDims.touch).clickable(role = Role.Button) { onOpen(latest.apkUrl) }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            line, style = Jar.type.body,
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = JarDims.touch).padding(vertical = 12.dp)
+                .then(if (failed) Modifier.clickable(role = Role.Button, onClick = onOpenSite) else Modifier),
         )
-        TextAction(stringResource(R.string.update_dismiss), { dismissed = true }, muted = true)
+        when (state) {
+            is UpdateState.Ready -> TextAction(stringResource(R.string.update_action), onUpdate)
+            is UpdateState.NeedsPermission -> TextAction(stringResource(R.string.update_continue), onContinue)
+            else -> {}
+        }
+        if (state !is UpdateState.Downloading && state !is UpdateState.Installing) TextAction(stringResource(R.string.update_dismiss), { dismissed = true }, muted = true)
     }
 }
 

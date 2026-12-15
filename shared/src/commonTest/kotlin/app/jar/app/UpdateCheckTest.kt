@@ -90,4 +90,17 @@ class UpdateCheckTest {
         r.check.latest(force = true)
         assertEquals(3, r.calls.size)
     }
+
+    @Test
+    fun failedRefreshKeepsTheCachedRelease() = runTest {
+        var fail = false
+        val r = rig { if (fail) respondError(HttpStatusCode.Forbidden) else respond(body(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+        assertEquals(10200, r.check.latest()?.versionCode)
+        fail = true
+        r.clock.t += 7.hours
+        assertEquals(10200, r.check.latest()?.versionCode)
+        assertEquals(2, r.calls.size)
+        r.check.latest() // checkedAt was not rewritten, so it tries again
+        assertEquals(3, r.calls.size)
+    }
 }
