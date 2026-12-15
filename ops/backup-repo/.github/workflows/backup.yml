@@ -1,3 +1,4 @@
+# Lives in the PRIVATE repo venkataPhanindraVutla/preserves-backup, not in the public app repo (see ops/backup-repo/README.md).
 name: Nightly backup
 
 on:
@@ -27,7 +28,12 @@ jobs:
         run: |
           echo "This repository is not private; the backup artifact is unencrypted. Refusing." >&2
           exit 1
-      - uses: actions/checkout@v4
+      - name: Check out the scripts from the public repo
+        uses: actions/checkout@v4
+        with:
+          repository: venkataPhanindraVutla/preserves
+          ref: main
+          path: preserves
       - uses: supabase/setup-cli@v1
         with:
           version: 3.6.0
@@ -39,16 +45,18 @@ jobs:
           BACKUP_STORAGE: ${{ inputs.storage && 'yes' || '' }}
         run: |
           set -euo pipefail
+          cd preserves
           scripts/backup.sh out
       - name: Upload backup artifact
         uses: actions/upload-artifact@v4
         with:
           name: jar-backup-${{ steps.date.outputs.utc }}
-          path: out/jar-backup-*.tar.gz
+          path: preserves/out/jar-backup-*.tar.gz
           retention-days: 7
           if-no-files-found: error
       # After the upload, so a cleanup bug can never destroy the only copy.
       - name: Remove media of deleted accounts
         run: |
           set -euo pipefail
+          cd preserves
           scripts/cleanup-orphans.sh

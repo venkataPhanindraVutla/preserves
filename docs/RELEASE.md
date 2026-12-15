@@ -1,14 +1,30 @@
 # Releasing an update
 
-**Never ship a build with `JAR_START` set.** That is a check build (see R1-CHECK.md): it opens notes early and is meant for the staging project only. Before building for friends, make sure `local.properties` has no `JAR_START` (or an empty one) and the real project's `SUPABASE_URL` and `SUPABASE_ANON_KEY`. After installing, open the app: if any screen shows a "Check build" label at the top, do not share that APK.
+Friends get updates from GitHub Releases: the app checks the latest release, and the website's Download button points at `https://github.com/venkataPhanindraVutla/preserves/releases/latest/download/preserves.apk`. A release is a tag `vX.Y.Z` with one asset named exactly `preserves.apk`.
 
-1. Bump `versionCode` (and `versionName` if you like) in `androidApp/build.gradle.kts`. It must be higher than the last release.
-2. Build: `./gradlew :androidApp:assembleRelease`. The signed APK is `androidApp/build/outputs/apk/release/androidApp-release.apk` (an `androidApp-release-unsigned.apk` there means the keys were missing) (it needs the `RELEASE_*` keys in `local.properties`; see OWNER-SETUP.md).
-3. Upload the APK somewhere friends can open by link (a GitHub release asset, Drive, anywhere with a direct download). Copy the link.
-4. Tell the app a new version exists, in the Supabase SQL editor:
+The version lives in `gradle.properties` as `appVersion=MAJOR.MINOR.PATCH` (each 0 to 99). The version code is `MAJOR*10000 + MINOR*100 + PATCH`, so 1.1.0 is 10100. Releases must be signed with the same key every time, or phones can't update in place.
 
-```sql
-update app_version set version_code = 2, url = 'https://example.com/jar-2.apk' where id = 1;
+## Release
+
+On your Mac, with the keys in `local.properties` (`RELEASE_*`, see [OWNER-SETUP.md](OWNER-SETUP.md)), the Supabase CLI logged in and linked, and `gh` logged in:
+
+```sh
+scripts/release.sh 1.2.0 --dry-run   # try it first: builds and verifies, publishes nothing
+scripts/release.sh 1.2.0
 ```
 
-Use your new `versionCode` and the real link. Before uploading, install the APK once and check there is no "Check build" label. Friends see "A newer jar is ready" on their next launch and tap to download.
+It checks that you are on `main` with a clean tree, that the version is above the latest tag, that `local.properties` has no `JAR_START` (a check build must never ship) and has all `RELEASE_*` keys, and that `supabase migration list --remote` shows nothing pending (push migrations first). Then it sets `appVersion`, runs the tests, lint and release build, checks with `apksigner` that the APK's certificate SHA-256 is the release key, and copies the APK to `build/release/preserves.apk`.
+
+A real run then opens your editor for the release notes, commits `release: X.Y.Z`, tags `vX.Y.Z`, pushes `main` and the tag, and runs `gh release create`. Afterwards, install the APK once and check no screen shows a "Check build" label.
+
+## The release key
+
+Release certificate SHA-256 (public by nature):
+
+`1F:9E:B0:6D:7F:D6:66:53:9D:E4:34:1E:2B:F3:DF:5C:C2:6B:28:37:AD:38:A5:47:CC:B4:72:19:D2:3E:BF:A9`
+
+If the script reports a different certificate, stop: do not publish.
+
+## Before making the repository public
+
+Run `scripts/scan-secrets.sh`. It scans the tree and the full git history and must say "clean".
