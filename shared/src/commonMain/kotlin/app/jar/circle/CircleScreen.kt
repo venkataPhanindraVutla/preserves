@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.jar.Jar
-import app.jar.jar.circleLink
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
@@ -65,9 +64,11 @@ fun CircleScreen(
     onBack: () -> Unit,
     onCopy: (String) -> Unit = {},
     me: String = "",
+    myName: String = "",
+    now: kotlin.time.Instant = kotlin.time.Clock.System.now(),
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack, model::setReminder, onCopy, me) { model.remove(it.userId) }
+    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack, model::setReminder, onCopy, me, { model.remove(it.userId) }, myName, now)
 }
 
 @Composable
@@ -84,11 +85,13 @@ fun CircleContent(
     /** The signed-in user: the maker (circle.createdBy) sees a Remove button on everyone else. */
     me: String = "",
     onRemove: (Member) -> Unit = {},
+    myName: String = "",
+    now: kotlin.time.Instant = kotlin.time.Clock.System.now(),
 ) {
     var removing by remember { mutableStateOf<Member?>(null) }
     var leaving by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    val shareText = stringResource(Res.string.circle_share, circle.name, circle.code, circleLink(circle.code))
+    val shareText = app.jar.jar.circleShareText(circle, myName, now)
     Backdrop({ CalmShapes() }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

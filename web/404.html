@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Preserves invite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#F1E8D6;color:#2B2420;font-family:Jost,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;overflow-x:hidden}
+.blob{position:fixed;border-radius:50%;z-index:0}
+main{position:relative;z-index:1;width:100%;max-width:420px;min-height:100vh;padding:24px 24px 28px;display:flex;flex-direction:column;gap:16px}
+.brand{text-align:center;font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:26px;height:28px}
+.who{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:4px}
+.avatar{width:60px;height:60px;border-radius:50%;background:#2F7F7A;color:#FFF8EC;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;border:3px solid #F1E8D6}
+h1{margin:0;text-align:center;font-weight:500;font-size:28px;line-height:1.12;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;font-size:33px}
+.card{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.2));border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 34px rgba(43,36,32,.13);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)}
+.step{display:flex;gap:12px;font-size:15px;line-height:1.35}
+.step b{font-weight:600;width:18px;flex:none}
+.code{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 6px 6px 16px;border-radius:16px;background:#FFFBF3;border:1px solid rgba(43,36,32,.12)}
+.code span{font-weight:600;font-size:24px;letter-spacing:.18em;overflow-wrap:anywhere}
+button{height:48px;padding:0 16px;border-radius:999px;border:1px solid rgba(43,36,32,.25);background:transparent;color:#2B2420;font:inherit;font-weight:500;font-size:14px;cursor:pointer}
+.foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.get{text-decoration:none;height:58px;border-radius:999px;background:#2B2420;color:#FFF8EC;font-weight:500;font-size:16px;display:flex;align-items:center;justify-content:center}
+.note{margin:0;text-align:center;font-size:13px;color:#5E5249}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="blob" aria-hidden="true" style="left:-70px;top:150px;width:240px;height:240px;background:#8A8F4A"></div>
+<div class="blob" aria-hidden="true" style="right:-60px;top:220px;width:220px;height:220px;background:#2F7F7A"></div>
+<main>
+  <div class="brand">Preserves</div>
+  <div class="who">
+    <div class="avatar" id="initial" aria-hidden="true">P</div>
+    <h1 id="title"></h1>
+  </div>
+  <div class="card">
+    <div class="step"><b>1</b><span>Get Preserves for your Android phone.</span></div>
+    <div class="step"><b>2</b><span>Tap this invite again, or type the code:</span></div>
+    <div class="code" id="codebox">
+      <span id="code"></span>
+      <button type="button" id="copy">Copy</button>
+    </div>
+  </div>
+  <div class="foot">
+    <a class="get" id="get" href="#" hidden>Get Preserves for Android</a>
+    <p class="note" id="noapp" hidden>Ask your friend for the app file.</p>
+    <p class="note" id="sealed"></p>
+  </div>
+</main>
+<script>
+// One static page for /p/j/CODE (duo jar) and /p/c/CODE (circle). GitHub Pages serves it as 404.html for those paths.
+// Every value from the link is untrusted: it only ever goes in through textContent.
+(function () {
+  var SUPABASE = "https://hxtsfjreabcgqboovejd.supabase.co";
+  var ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh4dHNmanJlYWJjZ3Fib292ZWpkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMzQ3NzcsImV4cCI6MjExMjgxMDc3N30.2--3o2qB_1RYD_SYkiVBoOA8CDxASH8yqTu5njG8VA0"; // public by design: the anon role can read app_version only
+  var KINDS = {beauty:"Beauty",worries:"Worries",firsts:"Firsts",lessons:"Lessons",letters:"Letters",songs:"Songs",places:"Places",out_of_context:"Out of context"};
+  var $ = function (id) { return document.getElementById(id); };
+  var m = /^\/p\/([jc])\/([^\/]+)/.exec(location.pathname);
+  var q = new URLSearchParams(location.search);
+  function hint(k) { var v = (q.get(k) || "").replace(/[\u0000-\u001f\u007f]/g, "").trim(); return v.slice(0, 40); }
+  var from = hint("from"), name = hint("name"), kind = KINDS[hint("kind")] || "";
+  var code = m ? decodeURIComponent(m[2]).replace(/\s/g, "").toUpperCase().slice(0, 12) : "";
+  var circle = m && m[1] === "c";
+
+  var title = $("title");
+  var who = from || "A friend";
+  $("initial").textContent = who.charAt(0).toUpperCase();
+  var lead = circle
+    ? who + " invited you to "
+    : who + " wants to fill a " + (kind ? kind + " " : "") + "jar ";
+  title.appendChild(document.createTextNode(lead));
+  var em = document.createElement("em");
+  em.textContent = circle ? (name || "a circle") : "with you";
+  title.appendChild(em);
+  document.title = "Preserves invite";
+
+  if (code) $("code").textContent = code; else $("codebox").hidden = true;
+  $("copy").addEventListener("click", function () {
+    var done = function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy"; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () {});
+    else { var r = document.createRange(); r.selectNodeContents($("code")); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand("copy"); done(); } catch (e) {} }
+  });
+
+  // The next opening after notes start (1 Jan 2027, 00:00 IST): 30 June or 31 December at 20:00 IST (UTC+5:30, no DST).
+  var after = Math.max(Date.now(), Date.UTC(2026, 11, 31, 18, 30));
+  var year = new Date(after + 19800000).getUTCFullYear(), when = "";
+  [year, year + 1].forEach(function (y) {
+    [[5, 30, "30 June"], [11, 31, "31 December"]].forEach(function (o) {
+      if (!when && Date.UTC(y, o[0], o[1], 14, 30) > after) when = o[2];
+    });
+  });
+  $("sealed").textContent = "Sealed till " + when + ", 8 pm. iPhone isn't supported yet.";
+
+  fetch(SUPABASE + "/rest/v1/app_version?select=url&id=eq.1", { headers: { apikey: ANON_KEY, Authorization: "Bearer " + ANON_KEY } })
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .catch(function () { return []; })
+    .then(function (rows) {
+      var url = rows && rows[0] && rows[0].url;
+      if (typeof url === "string" && /^https:\/\//.test(url)) { $("get").href = url; $("get").hidden = false; }
+      else $("noapp").hidden = false;
+    });
+})();
+</script>
+</body>
+</html>

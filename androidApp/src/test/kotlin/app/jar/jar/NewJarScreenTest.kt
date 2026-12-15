@@ -35,7 +35,7 @@ class NewJarScreenTest {
     private val now = Instant.fromEpochSeconds(1_800_000_000)
 
     private fun show(model: NewJarModel, circleName: String?, onShare: (String) -> Unit = {}, onOpen: (String) -> Unit = {}) =
-        rule.setContent { JarTheme { NewJarScreen(model, circleName, "Asha", now, onShare, onOpen, {}) } }
+        rule.setContent { JarTheme { NewJarScreen(model, circleName, now, onOpen, {}) } }
 
     @Test
     fun ctaNamesFriend() {
@@ -48,21 +48,20 @@ class NewJarScreenTest {
     }
 
     @Test
-    fun inviteShareSendsDuoLink() {
+    fun createDuoDoesNotForceTheShareSheet() {
         var shared = ""
         var opened = ""
         show(NewJarModel(null, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), null, { shared = it }, { opened = it })
-        rule.onNodeWithText("Create jar and send invite").performClick()
+        rule.onNodeWithText("Create jar").performClick()
         rule.waitForIdle()
-        assertTrue("app.jar://duo/ABC123" in shared, shared)
-        assertTrue("from=Asha" in shared, shared)
+        assertEquals("", shared)
         assertEquals("j2", opened)
     }
 
     @Test
     fun footerNamesTheFirstOpeningAfterStart() {
         rule.setContent {
-            JarTheme { NewJarScreen(NewJarModel(circle, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), "Sunday Gang", "Asha", Openings.start - 1.days, {}, {}, {}) }
+            JarTheme { NewJarScreen(NewJarModel(circle, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), "Sunday Gang", Openings.start - 1.days, {}, {}) }
         }
         rule.onNodeWithText("Sealed until 30 June, 8 pm. Only you can open yours.").assertExists()
     }
@@ -73,7 +72,7 @@ class NewJarScreenTest {
         rule.setContent {
             JarTheme {
                 NewJarScreen(
-                    NewJarModel(null, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), null, "Asha", now, {}, {}, {},
+                    NewJarModel(null, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), null, now, {}, {},
                     circles = listOf(circle), onPickCircle = { picked = it },
                 )
             }

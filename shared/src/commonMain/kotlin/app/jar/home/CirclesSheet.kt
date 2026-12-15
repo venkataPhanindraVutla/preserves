@@ -36,7 +36,7 @@ import app.jar.account.Msg
 import app.jar.circle.Circle
 import app.jar.circle.CirclesModel
 import app.jar.circle.CirclesState
-import app.jar.jar.circleLink
+import app.jar.jar.circleShareText
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.GlassButton
 import app.jar.ui.components.JarField
@@ -50,6 +50,8 @@ import app.jar.ui.theme.LocalHazeState
 import app.jar.ui.theme.PillShape
 import app.jar.ui.theme.glass
 import jar.shared.generated.resources.*
+import kotlin.time.Clock
+import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -66,11 +68,13 @@ fun CirclesSheet(
     onPeople: (Circle) -> Unit,
     onTryDuoCode: (String) -> Unit,
     onClose: () -> Unit,
+    myName: String = "",
+    now: Instant = Clock.System.now(),
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     CirclesSheetContent(
         state, me, jarCounts, prefillCode, model::create, model::join, model::rename, model::newCode, model::delete, model::leave,
-        onShare, onPeople, onTryDuoCode, onClose,
+        onShare, onPeople, onTryDuoCode, onClose, myName, now,
     )
 }
 
@@ -93,6 +97,8 @@ fun CirclesSheetContent(
     onPeople: (Circle) -> Unit,
     onTryDuoCode: (String) -> Unit,
     onClose: () -> Unit,
+    myName: String = "",
+    now: Instant = Clock.System.now(),
 ) {
     var mode by remember(prefillCode) { mutableStateOf(if (prefillCode != null) Mode.Join else Mode.None) }
     var code by remember(prefillCode) { mutableStateOf(prefillCode.orEmpty()) }
@@ -130,7 +136,7 @@ fun CirclesSheetContent(
                             onNewCode = { onNewCode(circle.id) },
                             onDelete = { onDelete(circle.id); asking = null },
                             onLeave = { onLeave(circle.id); asking = null },
-                            onShare = onShare, onPeople = { onPeople(circle) },
+                            onShare = onShare, onPeople = { onPeople(circle) }, myName = myName, now = now,
                         )
                     }
                     when (mode) {
@@ -160,10 +166,10 @@ fun CirclesSheetContent(
 private fun CircleCard(
     circle: Circle, maker: Boolean, jars: Int, enabled: Boolean, hasNotes: Boolean, asking: Ask?, newName: String,
     onAsk: (Ask) -> Unit, onNewName: (String) -> Unit, onCancel: () -> Unit, onRename: () -> Unit, onNewCode: () -> Unit,
-    onDelete: () -> Unit, onLeave: () -> Unit, onShare: (String) -> Unit, onPeople: () -> Unit,
+    onDelete: () -> Unit, onLeave: () -> Unit, onShare: (String) -> Unit, onPeople: () -> Unit, myName: String, now: Instant,
 ) {
     val c = Theme.colors
-    val share = stringResource(Res.string.circle_share, circle.name, circle.code, circleLink(circle.code))
+    val share = circleShareText(circle, myName, now)
     var more by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().glass(CardShape, lift = false).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

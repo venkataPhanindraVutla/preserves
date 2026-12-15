@@ -38,7 +38,8 @@ import app.jar.circle.Circle
 import app.jar.jar.HomeJar
 import app.jar.jar.JarArt
 import app.jar.jar.PromptHeading
-import app.jar.jar.duoShareLink
+import app.jar.jar.circleShareText
+import app.jar.jar.duoShareText
 import app.jar.jar.short
 import app.jar.note.Visibility
 import app.jar.seal.Openings
@@ -152,8 +153,8 @@ private fun JarPage(jar: HomeJar, now: Instant, myName: String, circles: List<Ci
         Visibility.Private -> stringResource(Res.string.who_private)
     }
     val invite: String? = when (jar.visibility) {
-        Visibility.Duo -> stringResource(Res.string.share_duo, jar.kind.label(), jar.code.orEmpty(), duoShareLink(jar.toJar(), myName).orEmpty())
-        Visibility.Circle -> circles.firstOrNull { it.id == jar.circleId }?.let { stringResource(Res.string.circle_share, it.name, it.code, app.jar.jar.circleLink(it.code)) }
+        Visibility.Duo -> duoShareText(jar.toJar(), myName, now)
+        Visibility.Circle -> circles.firstOrNull { it.id == jar.circleId }?.let { circleShareText(it, myName, now) }
         Visibility.Private -> null
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
@@ -174,7 +175,9 @@ private fun JarPage(jar: HomeJar, now: Instant, myName: String, circles: List<Ci
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(Res.string.home_dropped, jar.droppedCount, jar.memberCount), Modifier.weight(1f), style = Theme.type.body)
-            if (invite != null) TextAction(stringResource(Res.string.circle_invite), { onShare(invite) })
+            if (invite != null) TextAction(
+                stringResource(if (jar.visibility == Visibility.Duo && jar.memberCount < 2) Res.string.duo_share else Res.string.circle_invite), { onShare(invite) },
+            )
         }
         val started = now >= Openings.start
         PrimaryButton(

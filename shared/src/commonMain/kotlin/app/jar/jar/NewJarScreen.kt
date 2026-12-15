@@ -48,26 +48,18 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
 /**
- * Pick a kind, then who reads it. [myName] signs the duo invite link. A duo made without a friend opens the share sheet
- * with its invite link, then the jar; every other path goes straight to the jar.
+ * Pick a kind, then who reads it. Every path goes straight to the jar; a duo with no friend yet offers Invite there.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewJarScreen(
-    model: NewJarModel, circleName: String?, myName: String, now: Instant, onShare: (String) -> Unit, onOpenJar: (String) -> Unit, onClose: () -> Unit,
+    model: NewJarModel, circleName: String?, now: Instant, onOpenJar: (String) -> Unit, onClose: () -> Unit,
     /** Opened from Home: pick one of these circles, or null for a duo. Empty when opened from a circle. */
     circles: List<Circle> = emptyList(), onPickCircle: (Circle?) -> Unit = {},
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val created = state.created
-    val duoShare = created?.takeIf { it.visibility == Visibility.Duo && state.friend == null }?.let { duoShareLink(it, myName) }
-    val shareText = created?.let { stringResource(Res.string.share_duo, it.kind.label(), it.code.orEmpty(), duoShare.orEmpty()) }
-    LaunchedEffect(created?.id) {
-        if (created != null) {
-            if (duoShare != null && shareText != null) onShare(shareText)
-            onOpenJar(created.id)
-        }
-    }
+    LaunchedEffect(created?.id) { if (created != null) onOpenJar(created.id) }
     val c = Theme.colors
     Backdrop({ CalmShapes() }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {

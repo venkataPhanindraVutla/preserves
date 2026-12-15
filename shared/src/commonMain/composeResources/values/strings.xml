@@ -84,7 +84,7 @@
     <string name="home_line_none">NOTHING WAITING</string>
     <string name="home_label">%1$s · %2$s</string>
     <string name="home_with">with %1$s</string>
-    <string name="home_waiting_friend">waiting for a friend</string>
+    <string name="home_waiting_friend">waiting for your friend</string>
     <string name="home_just_you">just you</string>
     <string name="home_who_circle">Shared with the circle</string>
     <string name="home_who_duo">Just you two</string>
@@ -150,7 +150,7 @@
     <string name="circle_leave_confirm">Leave</string>
     <string name="circle_leave_keep">Stay</string>
     <string name="circle_copy_code">Copy code</string>
-    <string name="circle_share">Join %1$s on Preserves. Code: %2$s\n%3$s</string>
+    <string name="circle_share">Join %1$s on Preserves. Our jars open on %2$s. %3$s</string>
     <string name="who_private">Only you read yours</string>
     <string name="who_circle">Everyone reads all</string>
     <string name="who_duo">Just you two</string>
@@ -181,12 +181,12 @@
     <string name="cta_create_private">Create my %1$s jar</string>
     <string name="cta_create_circle">Create jar for the circle</string>
     <string name="cta_with_friend">Create jar with %1$s</string>
-    <string name="cta_invite">Create jar and send invite</string>
+    <string name="cta_invite">Create jar</string>
     <string name="cta_open_private">Open your %1$s jar</string>
     <string name="cta_open_circle">Open the circle’s %1$s jar</string>
     <string name="seal_private">Sealed until %1$s. Only you can open yours.</string>
     <string name="seal_shared">Signed with your name. Sealed for everyone until %1$s.</string>
-    <string name="share_duo">Fill a %1$s jar with me on Preserves. Code: %2$s\n%3$s</string>
+    <string name="share_duo">Fill a %1$s jar with me. It's sealed till %2$s, then we read each other's notes. %3$s</string>
 
     <!-- Duo invite -->
     <string name="join_header">An invite</string>
@@ -258,7 +258,7 @@
     <string name="note_undo">Undo</string>
     <string name="duo_wait_title">Waiting for your friend</string>
     <string name="duo_wait_code">Code %1$s</string>
-    <string name="duo_share">Share invite</string>
+    <string name="duo_share">Invite again</string>
     <!-- Note sheet -->
     <string name="sheet_close">Close</string>
     <string name="sheet_your_note">Your note</string>
@@ -283,4 +283,28 @@
     <string name="problem_bad_link">That link needs to start with http:// or https://.</string>
     <string name="problem_needs_place">Pin a spot on the map and give it a name.</string>
     <string name="problem_not_allowed">This jar doesn't take that kind of attachment.</string>
+    <string name="jar_menu">Jar menu</string>
+    <string name="jar_menu_invite">Invite again</string>
+    <string name="jar_menu_invite_duo">Sends the same link.</string>
+    <string name="jar_menu_invite_circle">Sends the same link. Anyone in the circle can.</string>
+    <string name="jar_menu_rename">Rename</string>
+    <string name="jar_menu_rename_sub">Give it its own name, like "Goa trip". Only the maker.</string>
+    <string name="jar_menu_leave">Leave this jar</string>
+    <string name="jar_menu_cancel">Cancel</string>
+    <string name="jar_rename_label">Jar name</string>
+    <string name="jar_rename_save">Save</string>
+    <string name="jar_leave_title">Leave this jar?</string>
+    <string name="jar_leave_shared">Your sealed notes stay for the others to read on %1$s.</string>
+    <string name="jar_leave_private">Your notes in it become unreachable, even on opening day.</string>
+    <string name="jar_leave_confirm">Leave</string>
+    <string name="jar_leave_stay">Stay</string>
+    <string name="join_circle_from_prefix">%1$s invited you to </string>
+    <string name="join_circle_generic_prefix">You've been invited to </string>
+    <string name="join_circle_unnamed">a circle</string>
+    <string name="join_circle_jar_description">An empty jar for a circle</string>
+    <string name="join_circle_kind">Circle</string>
+    <string name="join_circle_step1">Everyone in the circle gets the same jars.</string>
+    <string name="join_circle_step2">It's sealed. Nobody can read anything yet.</string>
+    <string name="join_circle_step3">On %1$s the jars open and you read each other's notes.</string>
+    <string name="join_circle_cta">Join the circle</string>
 </resources>

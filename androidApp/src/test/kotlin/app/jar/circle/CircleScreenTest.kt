@@ -5,8 +5,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import app.jar.seal.Openings
 import app.jar.ui.theme.JarTheme
 import kotlinx.datetime.LocalTime
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.hours
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,11 +26,10 @@ class CircleScreenTest {
     fun shareSendsCodeAndLink() {
         var shared = ""
         rule.setContent {
-            JarTheme { CircleContent(Circle("c1", "Sunday Gang", "K7M2QX", 7, LocalTime(18, 0)), CircleState(), { shared = it }, {}, {}, {}, {}) }
+            JarTheme { CircleContent(Circle("c1", "Sunday Gang", "K7M2QX", 7, LocalTime(18, 0)), CircleState(), { shared = it }, {}, {}, {}, {}, myName = "Asha", now = Openings.start + 1.hours) }
         }
         rule.onNodeWithText("Invite").performClick()
-        assertTrue("K7M2QX" in shared, shared)
-        assertTrue("app.jar://join/K7M2QX" in shared, shared)
+        assertEquals("Join Sunday Gang on Preserves. Our jars open on 30 June, 8 pm. https://venkataphanindravutla.github.io/p/c/K7M2QX?from=Asha&name=Sunday%20Gang", shared)
     }
 
     @Test

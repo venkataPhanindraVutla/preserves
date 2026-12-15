@@ -16,7 +16,7 @@ data class Jar(
     val name: String? = null,
     @SerialName("created_by") val createdBy: String? = null,
 ) {
-    val inviteLink get() = code?.let { "app.jar://duo/$it" }
+    val inviteLink get() = code?.let { "${INVITE_BASE}j/$it" }
 }
 
 @Serializable

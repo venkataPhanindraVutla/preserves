@@ -2,7 +2,10 @@ package app.jar.jar
 
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.jar.circle.Member
@@ -100,8 +103,67 @@ class JarScreenTest {
         val duo = Jar("j2", null, JarKind.Beauty, Visibility.Duo, code = "ABC123")
         var shared = ""
         rule.setContent { JarTheme { JarContent(JarState(duo, readers = listOf(Member("u1", "Asha", "🦊")), summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, { shared = it }) } }
+        rule.onNodeWithText("Waiting for your friend").assertExists()
         rule.onNodeWithText("Code ABC123").assertExists()
-        rule.onNodeWithText("Share invite").performScrollTo().performClick()
-        assertTrue("ABC123" in shared && "app.jar://duo/ABC123?from=Asha&kind=beauty" in shared, shared)
+        rule.onNodeWithText("Invite again").performScrollTo().performClick()
+        assertEquals("Fill a Beauty jar with me. It's sealed till 30 June, 8 pm, then we read each other's notes. https://venkataphanindravutla.github.io/p/j/ABC123?from=Asha&kind=beauty", shared)
+    }
+
+    private val circleJar = Jar("j3", "c1", JarKind.Beauty, Visibility.Circle, createdBy = "u2")
+    private fun menu(jar: Jar, me: String = "u1", onShare: (String) -> Unit = {}, onRename: (String?) -> Unit = {}, onLeave: () -> Unit = {}) {
+        rule.setContent { JarTheme { JarContent(JarState(jar, summary = summary, now = now), me, "Asha", {}, {}, {}, {}, {}, onShare, onRename = onRename, onLeave = onLeave) } }
+        rule.onNodeWithContentDescription("Jar menu").performClick()
+    }
+
+    @Test
+    fun menuHidesRenameForNonMaker() {
+        menu(circleJar)
+        rule.onNodeWithText("Invite again").assertExists()
+        rule.onNodeWithText("Rename").assertDoesNotExist()
+        rule.onNodeWithText("Leave this jar").assertExists()
+    }
+
+    @Test
+    fun makerCanRenameAndEmptyClears() {
+        var renamed: String? = "unset"
+        menu(circleJar.copy(createdBy = "u1"), onRename = { renamed = it })
+        rule.onNodeWithText("Rename").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("Goa trip")
+        rule.onNodeWithText("Save").performClick()
+        assertEquals("Goa trip", renamed)
+    }
+
+    @Test
+    fun menuInviteSharesTheCircleJarsNothingForPrivate() {
+        menu(private.copy(createdBy = "u1"))
+        rule.onNodeWithText("Invite again").assertDoesNotExist()
+        rule.onNodeWithText("Rename").assertExists()
+    }
+
+    @Test
+    fun leaveConfirmationCopyDependsOnVisibility() {
+        menu(circleJar)
+        rule.onNodeWithText("Leave this jar").performClick()
+        rule.onNodeWithText("Your sealed notes stay for the others to read on 30 June.").assertExists()
+    }
+
+    @Test
+    fun leavePrivateJarWarnsAndConfirms() {
+        var left = false
+        menu(private, onLeave = { left = true })
+        rule.onNodeWithText("Leave this jar").performClick()
+        rule.onNodeWithText("Your notes in it become unreachable, even on opening day.").assertExists()
+        rule.onNodeWithText("Leave").performClick()
+        assertTrue(left)
+    }
+
+    @Test
+    fun circleJarInviteSharesTheCircleLink() {
+        var shared = ""
+        val circle = app.jar.circle.Circle("c1", "The Gang", "Q4M8T2", 7, kotlinx.datetime.LocalTime(18, 0))
+        rule.setContent { JarTheme { JarContent(JarState(circleJar, summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, { shared = it }, circle = circle) } }
+        rule.onNodeWithContentDescription("Jar menu").performClick()
+        rule.onNodeWithText("Invite again").performClick()
+        assertEquals("Join The Gang on Preserves. Our jars open on 30 June, 8 pm. https://venkataphanindravutla.github.io/p/c/Q4M8T2?from=Asha&name=The%20Gang", shared)
     }
 }

@@ -19,6 +19,7 @@ sealed interface Route {
     @Serializable data object Profile : Route
     @Serializable data class CircleR(val circle: Circle) : Route
     @Serializable data class NewJar(val circle: Circle?, val jars: List<Jar>, val mates: List<Member>) : Route
+    @Serializable data class JoinCircle(val invite: Invite.Circle) : Route
     @Serializable data class JoinDuo(val invite: Invite.Duo) : Route
     /** `jar/{jarId}`: the jar screen is Task 9. */
     @Serializable data class JarR(val id: String) : Route

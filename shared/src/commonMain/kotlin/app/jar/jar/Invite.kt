@@ -1,45 +1,77 @@
 package app.jar.jar
 
+import androidx.compose.runtime.Composable
 import app.jar.note.JarKind
+import app.jar.seal.Openings
+import app.jar.ui.label
+import app.jar.ui.openingDate
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.circle_share
+import jar.shared.generated.resources.share_duo
+import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
-/** An app link someone shared. [from] and [kind] are display-only hints on duo links: a jar is invisible until you are in it. */
+/** An app link someone shared. [from], [name] and [kind] are display-only hints: a jar or circle is invisible until you are in it. */
 sealed interface Invite {
     val code: String
-    data class Circle(override val code: String) : Invite
+    @kotlinx.serialization.Serializable data class Circle(override val code: String, val from: String? = null, val name: String? = null) : Invite
     @kotlinx.serialization.Serializable data class Duo(override val code: String, val from: String? = null, val kind: JarKind? = null) : Invite
 }
 
+/** The one invite base: `j/CODE` for a duo jar, `c/CODE` for a circle. A static page there shows the code to people without the app. */
+const val INVITE_BASE = "https://venkataphanindravutla.github.io/p/"
 private const val SCHEME = "app.jar://"
+private const val HOST = "venkataphanindravutla.github.io"
 private const val MAX_FROM = 40
 
 /** Every whitespace character dropped and upper case, like join_circle and join_jar in SQL: "ab 12cd" is AB12CD. */
 fun cleanCode(raw: String) = raw.filterNot { it.isWhitespace() }.uppercase()
 
+/** Both https forms (host match ignores case) and the older `app.jar://` forms; anything else is null. */
 fun parseInvite(link: String): Invite? {
-    val rest = link.trim().takeIf { it.startsWith(SCHEME, ignoreCase = true) }?.substring(SCHEME.length) ?: return null
-    val (path, query) = rest.substringBefore('#').let { it.substringBefore('?') to it.substringAfter('?', "") }
-    val parts = path.split('/', limit = 2)
-    val code = cleanCode(percentDecode(parts.getOrElse(1) { "" }).trim('/'))
-    if (code.isEmpty()) return null
-    return when (parts[0].lowercase()) {
-        "join" -> Invite.Circle(code)
-        "duo" -> {
-            val args = query.split('&').filter { it.contains('=') }.associate { it.substringBefore('=') to percentDecode(it.substringAfter('='), plusIsSpace = true) }
-            Invite.Duo(
-                code,
-                from = args["from"]?.filter { !it.isISOControl() }?.trim()?.take(MAX_FROM)?.ifEmpty { null },
-                kind = JarKind.entries.firstOrNull { it.key == args["kind"] },
-            )
+    val s = link.trim()
+    val rest = s.substringBefore('#')
+    // Normalise to (circle?, "CODE?query"): a duo link is `j` / `duo`, a circle link `c` / `join`.
+    val (circle, tail) = when {
+        rest.startsWith(SCHEME, ignoreCase = true) -> {
+            val r = rest.substring(SCHEME.length)
+            when (r.substringBefore('/').substringBefore('?').lowercase()) { "join" -> true; "duo" -> false; else -> return null } to r.substringAfter('/', "")
         }
-        else -> null
+        rest.startsWith("https://", ignoreCase = true) -> {
+            val r = rest.substring("https://".length)
+            val host = r.substringBefore('/').substringBefore('?')
+            val path = r.substring(host.length).substringBefore('?')
+            if (!host.equals(HOST, ignoreCase = true) || !path.startsWith("/p/")) return null
+            when (path.substring(3).substringBefore('/')) { "c" -> true; "j" -> false; else -> return null } to r.substringAfter("/p/").substringAfter('/', "")
+        }
+        else -> return null
     }
+    val code = cleanCode(percentDecode(tail.substringBefore('?')).trim('/'))
+    if (code.isEmpty()) return null
+    val args = tail.substringAfter('?', "").split('&').filter { it.contains('=') }.associate { it.substringBefore('=') to percentDecode(it.substringAfter('='), plusIsSpace = true) }
+    fun hint(key: String) = args[key]?.filter { !it.isISOControl() }?.trim()?.take(MAX_FROM)?.ifEmpty { null }
+    return if (circle) Invite.Circle(code, hint("from"), hint("name"))
+    else Invite.Duo(code, hint("from"), JarKind.entries.firstOrNull { it.key == args["kind"] })
 }
 
-fun circleLink(code: String) = "${SCHEME}join/$code"
+fun circleLink(code: String) = "${INVITE_BASE}c/$code"
+
+/** [circleLink] plus the display-only hints. */
+fun circleShareLink(circle: app.jar.circle.Circle, fromName: String) =
+    "${circleLink(circle.code)}?from=${percentEncode(fromName.trim().take(MAX_FROM))}&name=${percentEncode(circle.name.trim().take(MAX_FROM))}"
 
 /** [Jar.inviteLink] plus the display-only hints. */
 fun duoShareLink(jar: Jar, fromName: String): String? =
     jar.inviteLink?.let { "$it?from=${percentEncode(fromName.trim().take(MAX_FROM))}&kind=${jar.kind.key}" }
+
+/** The message that goes with a duo link; the date is the first opening after [now] (or after the start), never a past one. */
+@Composable
+fun duoShareText(jar: Jar, myName: String, now: Instant): String =
+    stringResource(Res.string.share_duo, jar.kind.label(), openingDate(maxOf(now, Openings.start)), duoShareLink(jar, myName).orEmpty())
+
+@Composable
+fun circleShareText(circle: app.jar.circle.Circle, myName: String, now: Instant): String =
+    stringResource(Res.string.circle_share, circle.name, openingDate(maxOf(now, Openings.start)), circleShareLink(circle, myName))
 
 private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 

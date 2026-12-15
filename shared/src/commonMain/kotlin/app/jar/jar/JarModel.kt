@@ -84,6 +84,35 @@ class JarModel(
         }
     }
 
+    /** Maker only; empty or null clears the name. */
+    fun rename(name: String?) {
+        val clean = name?.trim()?.ifEmpty { null }
+        scope.launch {
+            try {
+                jars.rename(jar.id, clean)
+                _state.value = _state.value.copy(jar = _state.value.jar.copy(name = clean), error = null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+            }
+        }
+    }
+
+    /** Leaves the jar for good (my sealed notes stay for the others); [onLeft] runs once the server agrees. */
+    fun leave(onLeft: () -> Unit) {
+        scope.launch {
+            try {
+                jars.leave(jar.id)
+                onLeft()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+            }
+        }
+    }
+
     private var pendingDelete: Job? = null
 
     /** Hides [n] now and deletes it after [UNDO_WINDOW] unless [undo] is called; an earlier pending delete is committed first. */

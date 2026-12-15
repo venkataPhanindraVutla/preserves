@@ -15,6 +15,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -55,9 +63,9 @@ fun jarLevel(jar: Jar, summary: JarSummary): Float =
  * so build it in a per-screen scope. [onDrop] and [onEdit] open the note sheet.
  */
 @Composable
-fun JarScreen(model: JarModel, me: String, myName: String, onBack: () -> Unit, onDrop: () -> Unit, onEdit: (EditableNote) -> Unit, onShare: (String) -> Unit, onEditDraft: (app.jar.note.NoteDraft) -> Unit = {}) {
+fun JarScreen(model: JarModel, me: String, myName: String, onBack: () -> Unit, onDrop: () -> Unit, onEdit: (EditableNote) -> Unit, onShare: (String) -> Unit, onEditDraft: (app.jar.note.NoteDraft) -> Unit = {}, onLeft: () -> Unit = {}, circle: app.jar.circle.Circle? = null) {
     val state by model.state.collectAsStateWithLifecycle()
-    JarContent(state, me, myName, onBack, onDrop, onEdit, model::delete, model::undo, onShare, onEditDraft)
+    JarContent(state, me, myName, onBack, onDrop, onEdit, model::delete, model::undo, onShare, onEditDraft, model::rename, { model.leave(onLeft) }, circle)
 }
 
 @Composable
@@ -66,16 +74,27 @@ fun JarContent(
     onBack: () -> Unit, onDrop: () -> Unit, onEdit: (EditableNote) -> Unit,
     onDelete: (EditableNote) -> Unit, onUndo: () -> Unit, onShare: (String) -> Unit,
     onEditDraft: (app.jar.note.NoteDraft) -> Unit = {},
+    onRename: (String?) -> Unit = {},
+    onLeave: () -> Unit = {},
+    /** The jar's circle, for the circle invite link. */
+    circle: app.jar.circle.Circle? = null,
 ) {
     val c = Theme.colors
+    var menu by remember { mutableStateOf(false) }
     val jar = state.jar
     val summary = state.summary
-    val share = shareText(jar, myName)
+    val share = duoShareText(jar, myName, state.now)
+    val circleShare = circle?.let { circleShareText(it, myName, state.now) }
     Backdrop({ CalmShapes() }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JarDims.tight)) {
                 BackChevron(onBack, stringResource(Res.string.back), c.ink)
                 KindBadge(jar.kind)
+                jar.name?.let { Text(it, Modifier.weight(1f), style = Theme.type.title, maxLines = 1) } ?: Spacer(Modifier.weight(1f))
+                val desc = stringResource(Res.string.jar_menu)
+                Box(Modifier.size(JarDims.touch).clickable(role = Role.Button) { menu = true }.semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+                    Text("⋯", style = Theme.type.title)
+                }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
                 PromptHeading(jar.kind)
@@ -134,12 +153,14 @@ fun JarContent(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Countdown(state) }
             PrimaryButton(stringResource(Res.string.drop_button), onDrop, enabled = !state.notStarted)
         }
+        if (menu) JarMenu(
+            jar, jar.createdBy != null && jar.createdBy == me, openingDay(state.now),
+            // A circle jar shares its circle's link; with the circle not loaded yet there is nothing to send.
+            onInvite = { if (jar.visibility == Visibility.Duo) onShare(share) else circleShare?.let(onShare) },
+            onRename = onRename, onLeave = onLeave, onClose = { menu = false },
+        )
     }
 }
-
-@Composable
-private fun shareText(jar: Jar, myName: String) =
-    stringResource(Res.string.share_duo, jar.kind.label(), jar.code.orEmpty(), duoShareLink(jar, myName).orEmpty())
 
 /** The kind's prompt as a display heading with its one serif accent word. */
 @Composable

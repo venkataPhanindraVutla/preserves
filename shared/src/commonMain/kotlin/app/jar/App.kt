@@ -138,7 +138,7 @@ fun App(graph: AppGraph) {
 @Composable
 private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     val stack = rememberBackStack()
-    // A circle link or "Have an invite code?" opens the circles sheet on its join field (a link fills the code: nothing joins until Join).
+    // "Have an invite code?" opens the circles sheet on its join field (nothing joins until Join). An invite link opens a join card instead.
     var prefill by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     val me = graph.auth.signedInUserId.value
@@ -170,9 +170,15 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     val invite by graph.invite.collectAsStateWithLifecycle()
     LaunchedEffect(invite) {
         when (val i = invite) {
-            is Invite.Circle -> { stack.clear(); stack.add(Route.Home); prefill = i.code; sheetOpen = true }
-            is Invite.Duo -> { stack.clear(); stack.add(Route.Home); stack.add(Route.JoinDuo(i)) }
             null -> return@LaunchedEffect
+            else -> {
+                // No stale sheet or back handler may outlive the card: close the circles sheet and any open drop sheet first.
+                sheetOpen = false; prefill = null
+                homeNote?.let { s -> if (s.editor.state.value.let { !it.saved && !it.saving }) scope.launch { s.editor.release(graph.drafts) } }
+                homeNote = null
+                stack.clear(); stack.add(Route.Home)
+                stack.add(if (i is Invite.Circle) Route.JoinCircle(i) else Route.JoinDuo(i as Invite.Duo))
+            }
         }
         graph.invite.value = null
     }
@@ -208,6 +214,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                     onPeople = { sheetOpen = false; stack.add(Route.CircleR(it)) },
                     onTryDuoCode = { sheetOpen = false; stack.add(Route.JoinDuo(Invite.Duo(app.jar.jar.cleanCode(it)))) },
                     onClose = { sheetOpen = false; refreshHome() },
+                    myName = myName, now = now,
                 )
                 homeNote?.let { sh ->
                     // Swallow touches so nothing reaches Home underneath.
@@ -235,7 +242,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             onOpenJar = { stack.add(Route.JarR(it)) },
             onLeave = { circles.leave(route.circle.id); pop() },
             onBack = ::pop,
-            me = me.orEmpty(),
+            me = me.orEmpty(), myName = myName, now = now,
         )
         is Route.NewJar -> {
             // From Home there is no circle yet: the picker chooses one (or a duo) and the model is rebuilt as if opened from it.
@@ -251,13 +258,18 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             val (jars, mates) = if (route.circle != null) route.jars to route.mates else (loaded?.first.orEmpty() to loaded?.second.orEmpty().filter { it.userId != me })
             NewJarScreen(
                 remember(route, circle, loaded) { NewJarModel(circle, mates, jars, graph.jars, scope) },
-                circle?.name, myName, now, graph.share,
+                circle?.name, now,
                 onOpenJar = { stack.removeAt(stack.lastIndex); stack.add(Route.JarR(it)) },
                 onClose = ::pop,
                 circles = if (route.circle == null) cs.circles else emptyList(),
                 onPickCircle = { picked = it },
             )
         }
+        is Route.JoinCircle -> app.jar.circle.JoinCircleScreen(
+            circles, route.invite, now,
+            onJoined = { stack.clear(); stack.add(Route.Home) },
+            onNotNow = { stack.clear(); stack.add(Route.Home) },
+        )
         is Route.JoinDuo -> JoinDuoScreen(
             circles, route.invite, now,
             onJoined = { stack.removeAt(stack.lastIndex); stack.add(Route.JarR(it)) },
@@ -278,13 +290,13 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                         GlassButton(stringResource(Res.string.retry), { tries++ })
                     }
                 }
-            } else OpenJar(graph, open, me.orEmpty(), myName, scope, ::pop)
+            } else OpenJar(graph, open, me.orEmpty(), myName, scope, circles.state.collectAsStateWithLifecycle().value.circles.firstOrNull { it.id == open.circleId }, ::pop)
         }
     }
 }
 
 @Composable
-private fun OpenJar(graph: AppGraph, open: Jar, me: String, myName: String, scope: CoroutineScope, pop: () -> Unit) {
+private fun OpenJar(graph: AppGraph, open: Jar, me: String, myName: String, scope: CoroutineScope, circle: Circle?, pop: () -> Unit) {
     // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
     val screenScope = rememberCoroutineScope()
     val model = remember(open.id) { JarModel(open, graph.jars, graph.notes, graph.drafts, me, Clock.System, screenScope, keep = scope) }
@@ -314,6 +326,7 @@ private fun OpenJar(graph: AppGraph, open: Jar, me: String, myName: String, scop
                 onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
                 onShare = graph.share,
                 onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me, initial = d), false) },
+                onLeft = pop, circle = circle,
             )
         }
         sheet?.let { s ->

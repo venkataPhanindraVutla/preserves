@@ -35,7 +35,7 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- app.jar://join/{CODE} (circle) and app.jar://duo/{CODE} (duo). A web link host waits for a domain. -->
+            <!-- Older app.jar://join/{CODE} (circle) and app.jar://duo/{CODE} (duo) links. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -44,6 +44,15 @@
 
                 <data android:scheme="app.jar" android:host="join" />
                 <data android:scheme="app.jar" android:host="duo" />
+            </intent-filter>
+            <!-- https://venkataphanindravutla.github.io/p/j/{CODE} (duo) and /p/c/{CODE} (circle); verified through web/.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" android:host="venkataphanindravutla.github.io" android:pathPrefix="/p/" />
             </intent-filter>
         </activity>
     </application>
