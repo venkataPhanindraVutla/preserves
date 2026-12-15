@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.account.Msg
 import app.jar.circle.CirclesModel
 import app.jar.circle.CirclesState
+import app.jar.seal.Openings
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.CalmShapes
@@ -69,7 +70,7 @@ fun JoinDuoContent(invite: Invite.Duo, state: CirclesState, now: Instant, onJoin
                         Text((invite.kind?.let { stringResource(Res.string.join_kind_duo, it.label()) } ?: stringResource(Res.string.join_duo_only)).uppercase(), style = Theme.type.label)
                         Text(stringResource(Res.string.who_duo), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
                     }
-                    listOf(stringResource(Res.string.join_step1), stringResource(Res.string.join_step2), stringResource(Res.string.join_step3, openingDate(now))).forEachIndexed { i, t ->
+                    listOf(stringResource(Res.string.join_step1), stringResource(Res.string.join_step2), stringResource(Res.string.join_step3, openingDate(maxOf(now, Openings.start)))).forEachIndexed { i, t ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("${i + 1}", style = Theme.type.body.copy(color = Theme.colors.ink), modifier = Modifier.width(18.dp))
                             Text(t, style = Theme.type.body)

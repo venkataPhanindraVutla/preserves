@@ -27,7 +27,14 @@ private class Jars(val filled: Set<String>) : JarRepository {
     override suspend fun members(jarId: String) = emptyList<Member>()
     override suspend fun summary(jarId: String) = JarSummary(0, 0, 0, jarId in filled, Instant.parse("2027-06-30T20:00:00+05:30"))
     override suspend fun streaks(jarId: String) = emptyList<Streak>()
-    override suspend fun mine() = emptyList<app.jar.jar.HomeJar>()
+    private fun home(id: String, circle: String?, kind: JarKind, v: Visibility) = app.jar.jar.HomeJar(
+        id, circle, null, kind, v, memberCount = 2, droppedCount = 0, myDropped = id in filled, nextOpening = Instant.parse("2027-06-30T20:00:00+05:30"),
+    )
+    // The same list Home shows: waiting means no note from me in the last 7 days.
+    override suspend fun mine() = listOf(
+        home("a", "c1", JarKind.Beauty, Visibility.Circle), home("b", "c1", JarKind.Songs, Visibility.Private),
+        home("d", null, JarKind.Letters, Visibility.Duo), home("x", "c2", JarKind.Worries, Visibility.Circle),
+    ).also { asked += "mine" }
     override suspend fun leave(jarId: String) {}
     override suspend fun rename(jarId: String, name: String?) {}
 }
@@ -43,7 +50,7 @@ class ReminderWorkerTest {
     fun duoJarsUseTheDuoSchedule() = runBlocking {
         val repo = Jars(filled = emptySet())
         assertEquals(listOf("d"), unfilledJars(repo, null).map { it.id })
-        assertEquals(listOf("duos"), repo.asked)
+        assertEquals(listOf("mine"), repo.asked)
         // No circle settings: Sunday 19:00 IST, from a Monday 10:00 that is six days and nine hours away.
         val duo = ReminderScheduler.slots(emptyList(), emptySet()).single()
         assertEquals(ReminderScheduler.DUOS, duo.name)
@@ -71,7 +78,7 @@ class ReminderWorkerTest {
         } finally { app.jar.seal.Openings.useStart(null) }
     }
     @Test fun offlineGivesOneGenericNotice() {
-        val down = object : JarRepository by Jars(emptySet()) { override suspend fun jars(circleId: String): List<Jar> = error("offline") }
+        val down = object : JarRepository by Jars(emptySet()) { override suspend fun mine(): List<app.jar.jar.HomeJar> = error("offline") }
         assertEquals(emptyList<String>() to 1, run(repo = down))
     }
     @Test fun postsUnfilledJars() = assertEquals(listOf("a", "b") to 0, run())

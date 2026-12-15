@@ -117,6 +117,9 @@
     <string name="sheet_circle_rename">Rename</string>
     <string name="sheet_circle_people">People</string>
     <string name="sheet_circle_new_code">New code</string>
+    <string name="sheet_circle_new_code_title">Make a new code?</string>
+    <string name="sheet_circle_new_code_body">Old invite links stop working.</string>
+    <string name="sheet_circle_new_code_confirm">Make new code</string>
     <string name="sheet_circle_delete">Delete</string>
     <string name="sheet_circle_delete_title">Delete %1$s?</string>
     <string name="sheet_circle_delete_body">Its empty jars go too.</string>
@@ -295,6 +298,7 @@
     <string name="jar_rename_save">Save</string>
     <string name="jar_leave_title">Leave this jar?</string>
     <string name="jar_leave_shared">Your sealed notes stay for the others to read on %1$s.</string>
+    <string name="jar_leave_last">You're the only one in it. The jar and its notes go for good.</string>
     <string name="jar_leave_private">Your notes in it become unreachable, even on opening day.</string>
     <string name="jar_leave_confirm">Leave</string>
     <string name="jar_leave_stay">Stay</string>

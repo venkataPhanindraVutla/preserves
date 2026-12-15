@@ -50,7 +50,13 @@ fun BoxScope.JarMenu(
     var name by remember { mutableStateOf(jar.name.orEmpty()) }
     val c = Theme.colors
     val shared = jar.visibility != Visibility.Private
-    val leaveCopy = if (shared) stringResource(Res.string.jar_leave_shared, openingDay) else stringResource(Res.string.jar_leave_private)
+    val leaveCopy = when {
+        jar.leaveDeletes -> stringResource(Res.string.jar_leave_last)
+        shared -> stringResource(Res.string.jar_leave_shared, openingDay)
+        else -> stringResource(Res.string.jar_leave_private)
+    }
+    // A full duo has nobody left to invite.
+    val canInvite = shared && !(jar.visibility == Visibility.Duo && jar.memberCount >= 2)
     Box(Modifier.matchParentSize().background(c.ink.copy(alpha = 0.38f)).pointerInput(Unit) { detectTapGestures { onClose() } })
     // Solid ground, like the circles sheet: no blur shows through.
     CompositionLocalProvider(LocalHazeState provides null) {
@@ -61,11 +67,12 @@ fun BoxScope.JarMenu(
         ) {
             when (step) {
                 Step.Menu -> {
-                    if (shared) MenuRow(
+                    if (canInvite) MenuRow(
                         stringResource(Res.string.jar_menu_invite),
                         stringResource(if (jar.visibility == Visibility.Duo) Res.string.jar_menu_invite_duo else Res.string.jar_menu_invite_circle),
                     ) { onInvite(); onClose() }
-                    if (maker) MenuRow(stringResource(Res.string.jar_menu_rename), stringResource(Res.string.jar_menu_rename_sub)) { step = Step.Rename }
+                    // A private jar is shared per kind, so it has no name of its own.
+                    if (maker && jar.visibility != Visibility.Private) MenuRow(stringResource(Res.string.jar_menu_rename), stringResource(Res.string.jar_menu_rename_sub)) { step = Step.Rename }
                     MenuRow(stringResource(Res.string.jar_menu_leave), leaveCopy) { step = Step.Leave }
                     TextAction(stringResource(Res.string.jar_menu_cancel), onClose, Modifier.align(Alignment.CenterHorizontally))
                 }

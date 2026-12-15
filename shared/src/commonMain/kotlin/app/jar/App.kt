@@ -36,6 +36,7 @@ import app.jar.circle.CirclesModel
 import app.jar.home.CirclesSheet
 import app.jar.home.HomeModel
 import app.jar.home.HomeScreen
+import app.jar.home.rememberNow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.jar.circle.Member
@@ -148,7 +149,8 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     var homeNote by remember { mutableStateOf<NoteSheet?>(null) }
     var homeDropped by remember { mutableIntStateOf(0) }
     val myName = remember { gate.cachedProfile()?.displayName.orEmpty() }
-    val now = remember { Clock.System.now() }
+    val now = rememberNow()
+    var focusJar by remember { mutableStateOf<String?>(null) }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     graph.backHandler(stack.size > 1) { pop() }
     fun refreshHome() { home.refresh(); circles.refresh() }
@@ -206,6 +208,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                         onShare = graph.share,
                         onNewJar = { stack.add(Route.NewJar(null, emptyList(), emptyList())) },
                         onHaveCode = { prefill = ""; sheetOpen = true },
+                        focusJar = focusJar, onFocused = { focusJar = null },
                     )
                 }
                 if (sheetOpen) CirclesSheet(
@@ -272,7 +275,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         )
         is Route.JoinDuo -> JoinDuoScreen(
             circles, route.invite, now,
-            onJoined = { stack.removeAt(stack.lastIndex); stack.add(Route.JarR(it)) },
+            onJoined = { focusJar = it; stack.removeAt(stack.lastIndex) },
             onNotNow = ::pop,
         )
         is Route.JarR -> {

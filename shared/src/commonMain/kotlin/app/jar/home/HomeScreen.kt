@@ -25,6 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.delay
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,9 +76,19 @@ fun HomeScreen(
     model: HomeModel, now: Instant, myName: String, circles: List<Circle>,
     onCircles: () -> Unit, onProfile: () -> Unit, onOpenJar: (String) -> Unit, onDrop: (HomeJar) -> Unit,
     onShare: (String) -> Unit, onNewJar: () -> Unit, onHaveCode: () -> Unit,
+    focusJar: String? = null, onFocused: () -> Unit = {},
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    HomeContent(state, now, myName, onCircles, onProfile, onOpenJar, onDrop, onShare, onNewJar, onNewJar, onHaveCode, circles)
+    HomeContent(state, now, myName, onCircles, onProfile, onOpenJar, onDrop, onShare, onNewJar, onNewJar, onHaveCode, circles, focusJar, onFocused)
+}
+
+/** The time Home works from: read again every [every] and whenever the app comes back to the front. */
+@Composable
+fun rememberNow(clock: Clock = Clock.System, every: Duration = 1.minutes): Instant {
+    var now by remember { mutableStateOf(clock.now()) }
+    LaunchedEffect(clock, every) { while (true) { delay(every); now = clock.now() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = clock.now() }
+    return now
 }
 
 @Composable
@@ -79,12 +97,30 @@ fun HomeContent(
     onCircles: () -> Unit, onProfile: () -> Unit, onOpenJar: (String) -> Unit, onDrop: (HomeJar) -> Unit,
     onShare: (String) -> Unit, onNewJar: () -> Unit, onMakeFirst: () -> Unit, onHaveCode: () -> Unit,
     circles: List<Circle> = emptyList(),
+    /** A jar to bring on screen (after joining a duo); [onFocused] runs once it has been. */
+    focusJar: String? = null, onFocused: () -> Unit = {},
 ) {
     val c = Theme.colors
     val waiting = state.jars.count { !it.myDropped }
     val pager = rememberPagerState(state.firstPage) { state.jars.size + 1 }
     var placed by remember { mutableStateOf(state.jars.isNotEmpty()) }
     LaunchedEffect(state.jars.isNotEmpty()) { if (!placed && state.jars.isNotEmpty()) { pager.scrollToPage(state.firstPage); placed = true } }
+    // A refresh re-sorts the jars: keep the one on screen in view (the last page, to start another, is NEW_PAGE).
+    var onScreen by remember { mutableStateOf<String?>(null) }
+    val jarsNow by rememberUpdatedState(state.jars)
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { p -> if (jarsNow.isNotEmpty()) onScreen = jarsNow.getOrNull(p)?.id ?: NEW_PAGE } }
+    LaunchedEffect(state.jars) {
+        val at = when (val id = onScreen) {
+            null -> -1
+            NEW_PAGE -> state.jars.size
+            else -> state.jars.indexOfFirst { it.id == id }
+        }
+        if (at >= 0 && at != pager.currentPage && placed) pager.scrollToPage(at)
+    }
+    LaunchedEffect(focusJar, state.jars) {
+        val at = state.jars.indexOfFirst { it.id == focusJar }
+        if (focusJar != null && at >= 0) { pager.scrollToPage(at); onScreen = focusJar; onFocused() }
+    }
     Backdrop({ CalmShapes() }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = JarDims.screenPad).padding(top = JarDims.tight), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -106,7 +142,8 @@ fun HomeContent(
             if (state.offline) Text(stringResource(Res.string.offline_last_seen), style = Theme.type.small.copy(color = c.inkMuted))
             state.error?.let { Text(it.text(), style = Theme.type.body) }
             if (state.jars.isEmpty()) {
-                if (!state.loading) Empty(now, onMakeFirst, onHaveCode, Modifier.weight(1f))
+                // A failed load with nothing cached shows the notice above, not "Make your first jar".
+                if (!state.loading && state.error == null) Empty(now, onMakeFirst, onHaveCode, Modifier.weight(1f))
                 else Box(Modifier.weight(1f))
             } else {
                 Text(
@@ -152,7 +189,8 @@ private fun JarPage(jar: HomeJar, now: Instant, myName: String, circles: List<Ci
         Visibility.Duo -> stringResource(Res.string.home_who_duo)
         Visibility.Private -> stringResource(Res.string.who_private)
     }
-    val invite: String? = when (jar.visibility) {
+    val full = jar.visibility == Visibility.Duo && jar.memberCount >= 2
+    val invite: String? = if (full) null else when (jar.visibility) {
         Visibility.Duo -> duoShareText(jar.toJar(), myName, now)
         Visibility.Circle -> circles.firstOrNull { it.id == jar.circleId }?.let { circleShareText(it, myName, now) }
         Visibility.Private -> null
@@ -176,7 +214,7 @@ private fun JarPage(jar: HomeJar, now: Instant, myName: String, circles: List<Ci
         ) {
             Text(stringResource(Res.string.home_dropped, jar.droppedCount, jar.memberCount), Modifier.weight(1f), style = Theme.type.body)
             if (invite != null) TextAction(
-                stringResource(if (jar.visibility == Visibility.Duo && jar.memberCount < 2) Res.string.duo_share else Res.string.circle_invite), { onShare(invite) },
+                stringResource(if (jar.visibility == Visibility.Duo) Res.string.duo_share else Res.string.circle_invite), { onShare(invite) },
             )
         }
         val started = now >= Openings.start
@@ -223,3 +261,5 @@ private fun Empty(now: Instant, onMakeFirst: () -> Unit, onHaveCode: () -> Unit,
         TextAction(stringResource(Res.string.home_have_code), onHaveCode, Modifier.align(Alignment.CenterHorizontally))
     }
 }
+
+private const val NEW_PAGE = "\u0000new"

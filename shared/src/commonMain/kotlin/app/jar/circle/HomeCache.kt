@@ -40,7 +40,10 @@ class HomeCache(private val store: KeyValueStore, private val me: String) {
     fun saveCircle(id: String, jars: List<Jar>, members: List<Member>) =
         update { it.copy(jars = it.jars + (id to jars), members = it.members + (id to members)) }
 
-    fun jar(id: String): Jar? = read()?.let { d -> (d.duos + d.jars.values.flatten()).firstOrNull { it.id == id } }
+    /** Home's list first: it is the freshest (renames, seats). */
+    fun jar(id: String): Jar? = read()?.let { d ->
+        d.homeJars?.firstOrNull { it.id == id }?.toJar() ?: (d.duos + d.jars.values.flatten()).firstOrNull { it.id == id }
+    }
 
     companion object {
         private const val KEY = "home.cache"

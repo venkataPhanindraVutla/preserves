@@ -79,7 +79,7 @@ fun CirclesSheet(
 }
 
 private enum class Mode { None, Start, Join }
-private enum class Ask { Rename, Leave, Delete }
+private enum class Ask { Rename, Leave, Delete, NewCode }
 
 @Composable
 fun CirclesSheetContent(
@@ -133,7 +133,7 @@ fun CirclesSheetContent(
                             onNewName = { newName = it },
                             onCancel = { asking = null },
                             onRename = { onRename(circle.id, newName); asking = null },
-                            onNewCode = { onNewCode(circle.id) },
+                            onNewCode = { onNewCode(circle.id); asking = null },
                             onDelete = { onDelete(circle.id); asking = null },
                             onLeave = { onLeave(circle.id); asking = null },
                             onShare = onShare, onPeople = { onPeople(circle) }, myName = myName, now = now,
@@ -194,7 +194,7 @@ private fun CircleCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(stringResource(Res.string.sheet_circle_people), enabled, Modifier.weight(1f), onClick = onPeople)
-                Pill(stringResource(Res.string.sheet_circle_new_code), enabled, Modifier.weight(1f), onClick = onNewCode)
+                Pill(stringResource(Res.string.sheet_circle_new_code), enabled, Modifier.weight(1f)) { onAsk(Ask.NewCode) }
             }
             if (hasNotes) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.sheet_circle_has_notes), Modifier.weight(1f), style = Theme.type.small.copy(color = c.inkMuted))
@@ -216,6 +216,12 @@ private fun CircleCard(
                 Text(stringResource(Res.string.circle_leave_title, circle.name), style = Theme.type.title)
                 Text(stringResource(Res.string.circle_leave_body), style = Theme.type.body)
                 GlassButton(stringResource(Res.string.circle_leave_confirm), onLeave, enabled = enabled)
+                TextAction(stringResource(Res.string.circle_leave_keep), onCancel)
+            }
+            Ask.NewCode -> Column(verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
+                Text(stringResource(Res.string.sheet_circle_new_code_title), style = Theme.type.title)
+                Text(stringResource(Res.string.sheet_circle_new_code_body), style = Theme.type.body)
+                GlassButton(stringResource(Res.string.sheet_circle_new_code_confirm), onNewCode, enabled = enabled)
                 TextAction(stringResource(Res.string.circle_leave_keep), onCancel)
             }
             Ask.Delete -> Column(verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {

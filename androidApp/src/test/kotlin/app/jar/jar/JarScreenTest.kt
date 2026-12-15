@@ -137,7 +137,24 @@ class JarScreenTest {
     fun menuInviteSharesTheCircleJarsNothingForPrivate() {
         menu(private.copy(createdBy = "u1"))
         rule.onNodeWithText("Invite again").assertDoesNotExist()
-        rule.onNodeWithText("Rename").assertExists()
+        // The private jar is shared per kind: it has no name of its own, even for its maker.
+        rule.onNodeWithText("Rename").assertDoesNotExist()
+    }
+
+    @Test
+    fun leavingALoneDuoSaysTheJarGoes() {
+        menu(Jar("j9", null, JarKind.Beauty, Visibility.Duo, code = "ABC123", createdBy = "u1", memberCount = 1, leaveDeletes = true))
+        rule.onNodeWithText("Leave this jar").performClick()
+        rule.onNodeWithText("You're the only one in it. The jar and its notes go for good.").assertExists()
+    }
+
+    @Test
+    fun fullDuoHasNoInviteAgain() {
+        val duo = Jar("j9", null, JarKind.Beauty, Visibility.Duo, code = "ABC123", createdBy = "u1", memberCount = 2)
+        rule.setContent { JarTheme { JarContent(JarState(duo, readers = listOf(Member("u1", "Asha", "🦊"), Member("u2", "Bo", "🐻")), summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}) } }
+        rule.onNodeWithContentDescription("Jar menu").performClick()
+        rule.onNodeWithText("Invite again").assertDoesNotExist()
+        rule.onNodeWithText("Leave this jar").assertExists()
     }
 
     @Test

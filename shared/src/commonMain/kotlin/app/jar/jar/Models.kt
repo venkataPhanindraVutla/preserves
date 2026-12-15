@@ -15,6 +15,9 @@ data class Jar(
     val code: String? = null,
     val name: String? = null,
     @SerialName("created_by") val createdBy: String? = null,
+    /** Set from Home's list only: seats taken (a duo leaver's seat counts) and whether leaving deletes the jar. */
+    @SerialName("member_count") val memberCount: Int = 0,
+    @SerialName("leave_deletes") val leaveDeletes: Boolean = false,
 ) {
     val inviteLink get() = code?.let { "${INVITE_BASE}j/$it" }
 }
@@ -56,6 +59,8 @@ data class HomeJar(
     @SerialName("next_opening") val nextOpening: Instant,
     @SerialName("partner_name") val partnerName: String? = null,
     @SerialName("my_last_note") val myLastNote: Instant? = null,
+    /** A duo where I am the only one in it: leaving deletes the jar and its notes. */
+    @SerialName("leave_deletes") val leaveDeletes: Boolean = false,
 ) {
-    fun toJar() = Jar(id, circleId, kind, visibility, code, name, createdBy)
+    fun toJar() = Jar(id, circleId, kind, visibility, code, name, createdBy, memberCount, leaveDeletes)
 }

@@ -21,7 +21,8 @@ class StubCircles : CircleRepository {
     override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {}
     override suspend fun rename(id: String, name: String) {}
     override suspend fun removeMember(id: String, userId: String) {}
-    override suspend fun newCode(id: String) = "CODE"
+    var newCodes = 0
+    override suspend fun newCode(id: String): String { newCodes++; return "CODE" }
     override suspend fun delete(id: String) { deleteError?.let { throw it } }
 }
 

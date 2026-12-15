@@ -74,4 +74,23 @@ class HomeModelTest {
         assertEquals(listOf("a"), jars.leftJars)
         assertEquals(listOf("b"), m.state.value.jars.map { it.id })
     }
+
+    @Test
+    fun theJarScreenOpensTheFreshHomeListNotAStaleCopy() = runTest {
+        val cache = HomeCache(store, "u1")
+        cache.saveHome(emptyList(), listOf(app.jar.jar.Jar("a", null, JarKind.Beauty, Visibility.Duo, name = "Old")))
+        jars.homeJars = listOf(jar("a", false).copy(name = "New", visibility = Visibility.Duo, memberCount = 2, leaveDeletes = true))
+        HomeModel(jars, cache, this); advanceUntilIdle()
+        val open = cache.jar("a")!!
+        assertEquals("New", open.name)
+        assertEquals(2, open.memberCount)
+        assertTrue(open.leaveDeletes)
+    }
+
+    @Test
+    fun leaveDeletesDecodesFromMyJars() {
+        val row = """{"id":"a","kind_key":"beauty","visibility":"duo","member_count":1,"dropped_count":0,"my_dropped":false,
+            "next_opening":"2027-06-30T14:30:00Z","leave_deletes":true}"""
+        assertTrue(kotlinx.serialization.json.Json.decodeFromString(HomeJar.serializer(), row).leaveDeletes)
+    }
 }

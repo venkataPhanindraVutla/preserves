@@ -14,9 +14,9 @@ import kotlinx.datetime.LocalTime
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** Jars of [circleId] (the duo jars when null) that have no note from me this week. */
+/** Jars of [circleId] (the duo jars when null) that are waiting for a note from me: the same list and rule as Home. */
 suspend fun unfilledJars(jars: JarRepository, circleId: String?): List<Jar> =
-    (if (circleId == null) jars.duos() else jars.jars(circleId)).filter { !jars.summary(it.id).droppedThisWeek }
+    jars.mine().filter { it.circleId == circleId && !it.myDropped }.map { it.toJar() }
 
 /** Everything one run decides, apart from the queueing of the next run. */
 suspend fun remindOnce(

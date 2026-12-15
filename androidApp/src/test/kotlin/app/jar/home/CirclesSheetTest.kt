@@ -61,6 +61,17 @@ class CirclesSheetTest {
     }
 
     @Test
+    fun newCodeAsksBeforeRotating() {
+        val repo = StubCircles().apply { circles = listOf(mine) }
+        show(repo)
+        rule.onNodeWithText("New code").performScrollTo().performClick()
+        rule.onNodeWithText("Old invite links stop working.").assertExists()
+        assertEquals(0, repo.newCodes)
+        rule.onNodeWithText("Make new code").performScrollTo().performClick()
+        assertEquals(1, repo.newCodes)
+    }
+
+    @Test
     fun joinByCodeFromLinkWaitsForTap() {
         val repo = StubCircles()
         show(repo, prefill = "AB12CD")
