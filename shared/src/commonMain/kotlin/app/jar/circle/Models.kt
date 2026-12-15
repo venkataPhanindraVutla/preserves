@@ -11,6 +11,7 @@ data class Circle(
     val code: String,
     @SerialName("reminder_weekday") val reminderWeekday: Int,
     @SerialName("reminder_time") val reminderTime: LocalTime,
+    @SerialName("created_by") val createdBy: String? = null,
 )
 
 /** A profile row, seen as a member of a circle or jar. */
@@ -22,3 +23,9 @@ data class Member(
 )
 
 enum class JoinResult { Joined, AlreadyMember, NotFound, TooManyTries }
+
+/** Raised by the manage functions: only the maker (created_by) may do this. */
+class NotMaker : Exception("not_maker")
+
+/** Raised by delete_circle while any jar in the circle holds a note. */
+class CircleHasNotes : Exception("has_notes")

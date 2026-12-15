@@ -27,6 +27,9 @@ private class Jars(val filled: Set<String>) : JarRepository {
     override suspend fun members(jarId: String) = emptyList<Member>()
     override suspend fun summary(jarId: String) = JarSummary(0, 0, 0, jarId in filled, Instant.parse("2027-06-30T20:00:00+05:30"))
     override suspend fun streaks(jarId: String) = emptyList<Streak>()
+    override suspend fun mine() = emptyList<app.jar.jar.HomeJar>()
+    override suspend fun leave(jarId: String) {}
+    override suspend fun rename(jarId: String, name: String?) {}
 }
 
 class ReminderWorkerTest {

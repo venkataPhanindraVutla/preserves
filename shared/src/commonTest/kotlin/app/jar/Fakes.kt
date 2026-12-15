@@ -7,6 +7,7 @@ import app.jar.circle.Circle
 import app.jar.circle.CircleRepository
 import app.jar.circle.JoinResult
 import app.jar.circle.Member
+import app.jar.jar.HomeJar
 import app.jar.jar.Jar
 import app.jar.jar.JarJoinResult
 import app.jar.jar.JarRepository
@@ -74,6 +75,10 @@ class FakeCircles : CircleRepository {
         reminders += Triple(id, weekday, time)
         circles = circles.map { if (it.id == id) it.copy(reminderWeekday = weekday, reminderTime = time) else it }
     }
+    override suspend fun rename(id: String, name: String) {}
+    override suspend fun removeMember(id: String, userId: String) {}
+    override suspend fun newCode(id: String) = "NEWCODE"
+    override suspend fun delete(id: String) { circles = circles.filter { it.id != id } }
 }
 
 class FakeJars : JarRepository {
@@ -104,6 +109,15 @@ class FakeJars : JarRepository {
     override suspend fun members(jarId: String) = members
     override suspend fun summary(jarId: String) = summary
     override suspend fun streaks(jarId: String) = streaks
+    var homeJars = listOf<HomeJar>()
+    val leftJars = mutableListOf<String>()
+    val renamed = mutableListOf<Pair<String, String?>>()
+    override suspend fun mine() = offline?.let { throw it } ?: homeJars
+    override suspend fun leave(jarId: String) { leftJars += jarId; homeJars = homeJars.filter { it.id != jarId } }
+    override suspend fun rename(jarId: String, name: String?) {
+        renamed += jarId to name
+        homeJars = homeJars.map { if (it.id == jarId) it.copy(name = name) else it }
+    }
 }
 
 class FakeDrafts(val log: MutableList<String> = mutableListOf()) : DraftStore {

@@ -6,6 +6,7 @@ import app.jar.note.JarKind
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -54,5 +55,36 @@ class JarRepositoryTest {
         val s = SupabaseJarRepository(mock.client).summary("j1")
         assertEquals(5, s.totalNotes)
         assertTrue(s.droppedThisWeek)
+    }
+}
+
+class JarManageRepositoryTest {
+    @Test
+    fun mineDecodesHomeJars() = runTest {
+        val mock = MockSupabase { _, _ ->
+            json("""[{"id":"j1","circle_id":null,"circle_name":null,"kind_key":"songs","visibility":"duo","name":"Ours","code":"ABC234","created_by":"u1","member_count":2,"dropped_count":1,"my_dropped":false,"next_opening":"2027-06-30T14:30:00Z","partner_name":"Priya","my_last_note":null}]""")
+        }
+        val j = SupabaseJarRepository(mock.client).mine().single()
+        assertEquals("/rest/v1/rpc/my_jars", mock.calls.single().first)
+        assertEquals("Priya", j.partnerName)
+        assertEquals(JarKind.Songs, j.toJar().kind)
+        assertEquals("Ours", j.toJar().name)
+    }
+
+    @Test
+    fun leaveAndRenameSendKeys() = runTest {
+        val mock = MockSupabase { _, _ -> json("null") }
+        val repo = SupabaseJarRepository(mock.client)
+        repo.leave("j1"); repo.rename("j1", "  Trip "); repo.rename("j1", " ")
+        assertEquals(listOf("/rest/v1/rpc/leave_jar", "/rest/v1/rpc/rename_jar", "/rest/v1/rpc/rename_jar"), mock.calls.map { it.first })
+        assertEquals("""{"p_jar":"j1"}""", mock.calls[0].second)
+        assertEquals("""{"p_jar":"j1","p_name":"Trip"}""", mock.calls[1].second)
+        assertEquals("""{"p_jar":"j1","p_name":null}""", mock.calls[2].second)
+    }
+
+    @Test
+    fun renameMapsNotMaker() = runTest {
+        val mock = MockSupabase { _, _ -> json("""{"code":"P0001","message":"not_maker"}""", io.ktor.http.HttpStatusCode.BadRequest) }
+        assertFailsWith<app.jar.circle.NotMaker> { SupabaseJarRepository(mock.client).rename("j1", "x") }
     }
 }

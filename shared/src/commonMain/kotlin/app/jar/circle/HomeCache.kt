@@ -1,6 +1,7 @@
 package app.jar.circle
 
 import app.jar.account.KeyValueStore
+import app.jar.jar.HomeJar
 import app.jar.jar.Jar
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -17,6 +18,7 @@ class HomeCache(private val store: KeyValueStore, private val me: String) {
         val duos: List<Jar> = emptyList(),
         val jars: Map<String, List<Jar>> = emptyMap(),
         val members: Map<String, List<Member>> = emptyMap(),
+        val homeJars: List<HomeJar>? = null,
     )
 
     private fun read(): Data? = store.get(KEY)
@@ -28,6 +30,10 @@ class HomeCache(private val store: KeyValueStore, private val me: String) {
     /** The circles and duo jars, or null if Home never loaded for this user. */
     fun home(): Pair<List<Circle>, List<Jar>>? = read()?.let { it.circles to it.duos }
     fun saveHome(circles: List<Circle>, duos: List<Jar>) = update { it.copy(circles = circles, duos = duos) }
+
+    /** Home's jars, or null if they never loaded for this user. */
+    fun homeJars(): List<HomeJar>? = read()?.homeJars
+    fun saveHomeJars(jars: List<HomeJar>) = update { it.copy(homeJars = jars) }
 
     /** A circle's jars and members, or null if that circle never loaded. */
     fun circle(id: String): Pair<List<Jar>, List<Member>>? = read()?.let { d -> d.jars[id]?.let { it to d.members[id].orEmpty() } }

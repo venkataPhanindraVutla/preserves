@@ -13,6 +13,8 @@ data class Jar(
     @SerialName("kind_key") val kind: JarKind,
     val visibility: Visibility,
     val code: String? = null,
+    val name: String? = null,
+    @SerialName("created_by") val createdBy: String? = null,
 ) {
     val inviteLink get() = code?.let { "app.jar://duo/$it" }
 }
@@ -35,3 +37,25 @@ data class Streak(
 )
 
 enum class JarJoinResult { Joined, AlreadyMember, NotFound, Full, TooManyTries }
+
+/** One row of `my_jars()`: a jar with what Home needs to show it. */
+@Serializable
+data class HomeJar(
+    val id: String,
+    @SerialName("circle_id") val circleId: String? = null,
+    @SerialName("circle_name") val circleName: String? = null,
+    @SerialName("kind_key") val kind: JarKind,
+    val visibility: Visibility,
+    val name: String? = null,
+    val code: String? = null,
+    @SerialName("created_by") val createdBy: String? = null,
+    @SerialName("member_count") val memberCount: Int,
+    @SerialName("dropped_count") val droppedCount: Int,
+    /** True when I have a note in this jar from the last 7 days; false means it is waiting for me. */
+    @SerialName("my_dropped") val myDropped: Boolean,
+    @SerialName("next_opening") val nextOpening: Instant,
+    @SerialName("partner_name") val partnerName: String? = null,
+    @SerialName("my_last_note") val myLastNote: Instant? = null,
+) {
+    fun toJar() = Jar(id, circleId, kind, visibility, code, name, createdBy)
+}

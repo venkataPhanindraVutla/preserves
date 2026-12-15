@@ -18,6 +18,10 @@ class StubCircles : CircleRepository {
     override suspend fun leave(id: String) {}
     override suspend fun members(id: String) = emptyList<Member>()
     override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {}
+    override suspend fun rename(id: String, name: String) {}
+    override suspend fun removeMember(id: String, userId: String) {}
+    override suspend fun newCode(id: String) = "CODE"
+    override suspend fun delete(id: String) {}
 }
 
 class StubJars : JarRepository {
@@ -34,4 +38,7 @@ class StubJars : JarRepository {
     override suspend fun members(jarId: String) = emptyList<Member>()
     override suspend fun summary(jarId: String) = error("unused")
     override suspend fun streaks(jarId: String) = emptyList<Streak>()
+    override suspend fun mine() = emptyList<app.jar.jar.HomeJar>()
+    override suspend fun leave(jarId: String) {}
+    override suspend fun rename(jarId: String, name: String?) {}
 }

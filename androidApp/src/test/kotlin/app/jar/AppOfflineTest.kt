@@ -63,6 +63,10 @@ private object NoCircles : CircleRepository {
     override suspend fun leave(id: String) = offline()
     override suspend fun members(id: String): List<Member> = offline()
     override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) = offline()
+    override suspend fun rename(id: String, name: String) = offline()
+    override suspend fun removeMember(id: String, userId: String) = offline()
+    override suspend fun newCode(id: String): String = offline()
+    override suspend fun delete(id: String) = offline()
 }
 
 private class NoJars : JarRepository {
@@ -76,6 +80,9 @@ private class NoJars : JarRepository {
     override suspend fun members(jarId: String): List<Member> = offline()
     override suspend fun summary(jarId: String): JarSummary = offline()
     override suspend fun streaks(jarId: String): List<Streak> = offline()
+    override suspend fun mine(): List<app.jar.jar.HomeJar> = offline()
+    override suspend fun leave(jarId: String) = offline()
+    override suspend fun rename(jarId: String, name: String?) = offline()
 }
 
 private object NoNotes : NoteRepository {

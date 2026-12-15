@@ -5,7 +5,9 @@ import app.jar.circle.UserIdRow
 import app.jar.circle.profilesOf
 import app.jar.note.JarKind
 import app.jar.note.Visibility
+import app.jar.circle.NotMaker
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.buildJsonObject
@@ -23,6 +25,11 @@ interface JarRepository {
     suspend fun members(jarId: String): List<Member>
     suspend fun summary(jarId: String): JarSummary
     suspend fun streaks(jarId: String): List<Streak>
+    /** Every jar I am in, for Home. */
+    suspend fun mine(): List<HomeJar>
+    suspend fun leave(jarId: String)
+    /** Maker only; null or blank clears the name. */
+    suspend fun rename(jarId: String, name: String?)
 }
 
 class SupabaseJarRepository(private val client: SupabaseClient) : JarRepository {
@@ -70,4 +77,18 @@ class SupabaseJarRepository(private val client: SupabaseClient) : JarRepository 
 
     override suspend fun streaks(jarId: String) =
         db.rpc("jar_streaks", buildJsonObject { put("p_jar_id", jarId) }).decodeList<Streak>()
+
+    override suspend fun mine() = db.rpc("my_jars").decodeList<HomeJar>()
+
+    override suspend fun leave(jarId: String) {
+        db.rpc("leave_jar", buildJsonObject { put("p_jar", jarId) })
+    }
+
+    override suspend fun rename(jarId: String, name: String?) {
+        try {
+            db.rpc("rename_jar", buildJsonObject { put("p_jar", jarId); put("p_name", name?.trim()?.ifEmpty { null }) })
+        } catch (e: RestException) {
+            throw if (e.message.orEmpty().contains("not_maker")) NotMaker() else e
+        }
+    }
 }
