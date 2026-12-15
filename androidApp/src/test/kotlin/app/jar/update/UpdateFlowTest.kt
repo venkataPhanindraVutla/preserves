@@ -32,7 +32,9 @@ class UpdateFlowTest {
         var confirmPending = false
         var confirmShown = 0
         override suspend fun install(file: File) { installed += file }
-        override fun showPendingConfirm() = confirmPending.also { if (it) confirmShown++ }
+        var alive = false
+        override fun showPendingConfirm() = confirmPending.also { if (it) { confirmShown++; confirmPending = false } }
+        override fun sessionAlive() = alive
     }
 
     private fun TestScope.flow(release: Release?, fake: Fake = Fake(), current: Int = 10100) =
@@ -107,16 +109,25 @@ class UpdateFlowTest {
     }
 
     @Test
-    fun resumeWhileInstallingWithNoResultFails() = runTest {
+    fun resumeWithNothingHeldAndSessionGoneFails() = runTest {
         val f = flow(newer); f.refresh(); f.update()
         f.resumed(); assertEquals(UpdateState.Failed(newer), f.state.value)
     }
 
     @Test
-    fun resumeWhileInstallingReshowsWaitingConfirm() = runTest {
-        val fake = Fake().apply { confirmPending = true }
+    fun resumeAfterConfirmWasShownWaitsForTheResult() = runTest {
+        val fake = Fake().apply { alive = true }
         val f = flow(newer, fake); f.refresh(); f.update()
-        f.resumed(); assertEquals(UpdateState.Installing(newer), f.state.value); assertEquals(1, fake.confirmShown)
+        f.resumed(); f.resumed()
+        assertEquals(UpdateState.Installing(newer), f.state.value); assertEquals(0, fake.confirmShown)
+    }
+
+    @Test
+    fun neverShownConfirmIsReshownOnce() = runTest {
+        val fake = Fake().apply { confirmPending = true; alive = true }
+        val f = flow(newer, fake); f.refresh(); f.update()
+        f.resumed(); f.resumed()
+        assertEquals(UpdateState.Installing(newer), f.state.value); assertEquals(1, fake.confirmShown)
     }
 
     @Test

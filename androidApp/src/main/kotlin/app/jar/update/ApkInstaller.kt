@@ -54,6 +54,7 @@ class ApkInstaller(private val context: Context) : Installer {
     override suspend fun install(file: File) = withContext(Dispatchers.IO) {
         val installer = context.packageManager.packageInstaller
         val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+        sessionId = id
         try {
             installer.openSession(id).use { session ->
                 file.inputStream().use { input -> session.openWrite("preserves.apk", 0, file.length()).use { out -> input.copyTo(out); session.fsync(out) } }
@@ -70,15 +71,20 @@ class ApkInstaller(private val context: Context) : Installer {
 
     override fun showPendingConfirm(): Boolean {
         val confirm = pendingConfirm ?: return false
+        pendingConfirm = null // once only
         return runCatching { context.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
+
+    override fun sessionAlive() = sessionId?.let { context.packageManager.packageInstaller.getSessionInfo(it) != null } ?: false
 
     companion object {
         /** Set by the activity while it is alive; the receiver hands the outcome to the flow. */
         @Volatile var onResult: ((Boolean) -> Unit)? = null
 
-        /** The system confirm the receiver could not be sure to show (background start limits); kept until a result arrives. */
+        /** The confirm the receiver started; the activity drops it on pause (the dialog showed), so only a blocked background start stays held. */
         @Volatile var pendingConfirm: Intent? = null
+
+        @Volatile var sessionId: Int? = null
 
         fun permissionIntent(context: Context): Intent =
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
@@ -92,7 +98,7 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") // the typed overload needs API 33; minSdk is 26
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                if (confirm == null) ApkInstaller.onResult?.invoke(false) else {
+                if (confirm == null) { ApkInstaller.pendingConfirm = null; ApkInstaller.onResult?.invoke(false) } else {
                     ApkInstaller.pendingConfirm = confirm
                     runCatching { context.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }

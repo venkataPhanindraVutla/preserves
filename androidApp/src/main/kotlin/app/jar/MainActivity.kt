@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
         ApkInstaller.onResult = updateFlow::installResult
         // Launch and every return to the app (also back from "Install unknown apps"); UpdateCheck itself limits GitHub calls to one per 6 hours.
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            // The confirm dialog pauses us: a hold that survives to the next resume was never shown.
+            if (event == Lifecycle.Event.ON_PAUSE) ApkInstaller.pendingConfirm = null
             if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
             updateFlow.permissionResult(installer.canInstall())
             updateFlow.resumed()
