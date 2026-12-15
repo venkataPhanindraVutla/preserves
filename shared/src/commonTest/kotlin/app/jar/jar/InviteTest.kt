@@ -68,6 +68,11 @@ class InviteTest {
         assertEquals(40, (parseInvite("$B/preserves/p/?c=Q4M8T2&name=$long") as Invite.Circle).name!!.length)
     }
 
+    @Test fun openButtonLinksKeepTheirHints() {
+        assertEquals(Invite.Circle("AB12CD", "Priya", "Sunday Gang"), parseInvite("app.jar://join/AB12CD?from=Priya&name=Sunday%20Gang"))
+        assertEquals(Invite.Duo("AB12CD", "Priya", JarKind.Songs), parseInvite("app.jar://duo/AB12CD?from=Priya&kind=songs"))
+    }
+
     @Test fun linksUseTheProjectSiteBase() {
         assertEquals("$B/preserves/p/", INVITE_BASE)
         assertEquals("$B/preserves/p/?j=ABC123", Jar("j", null, JarKind.Songs, Visibility.Duo, code = "ABC123").inviteLink)

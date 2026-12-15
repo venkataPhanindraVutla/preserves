@@ -81,17 +81,22 @@
   } else {
     var from = hint("from"), who = from || "A friend";
     $("initial").textContent = Array.from(who)[0].toUpperCase();
+    var name = "", kind;
     if (circle) {
-      var name = hint("name");
+      name = hint("name");
       say(who + " invited you to ", name || "a circle");
       $("tag").textContent = name || "Circle";
     } else {
-      var kind = KINDS[q.get("kind")];
+      kind = KINDS[q.get("kind")];
       say(who + " wants to fill " + (kind ? (/^[AEIOU]/.test(kind) ? "an " : "a ") + kind + " " : "a ") + "jar ", "with you");
       $("tag").textContent = "You & " + (from || "a friend");
     }
     $("code").textContent = code;
-    $("open").href = "app.jar://" + (circle ? "join/" : "duo/") + code;
+    // Pass the cleaned hints on, so the app's join screen can name who invited you.
+    var qs = [];
+    if (from) qs.push("from=" + encodeURIComponent(from));
+    if (circle ? name : kind) qs.push(circle ? "name=" + encodeURIComponent(name) : "kind=" + encodeURIComponent(q.get("kind")));
+    $("open").href = "app.jar://" + (circle ? "join/" : "duo/") + code + (qs.length ? "?" + qs.join("&") : "");
     $("copy").addEventListener("click", function () {
       var b = $("copy"), done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () {});

@@ -16,9 +16,9 @@ class SignInModelTest {
     @Test
     fun emailIsTrimmedAndLowercased() = runTest {
         val m = SignInModel(repo, this) { now }
-        m.sendCode(" Asha@Gmail.com"); advanceUntilIdle()
-        assertEquals(listOf("asha@gmail.com"), repo.sentCodes)
-        assertEquals("asha@gmail.com", assertIs<SignInState.CodeSent>(m.state.value).email)
+        m.sendCode(" Asha@Example.com"); advanceUntilIdle()
+        assertEquals(listOf("asha@example.com"), repo.sentCodes)
+        assertEquals("asha@example.com", assertIs<SignInState.CodeSent>(m.state.value).email)
     }
 
     @Test
@@ -32,7 +32,7 @@ class SignInModelTest {
     @Test
     fun resendLockedFor30s() = runTest {
         val m = SignInModel(repo, this) { now }
-        m.sendCode("asha@gmail.com"); advanceUntilIdle()
+        m.sendCode("asha@example.com"); advanceUntilIdle()
         now = 30_999; m.resend(); advanceUntilIdle()
         assertEquals(1, repo.sentCodes.size)
         now = 31_000; m.resend(); advanceUntilIdle()
@@ -42,7 +42,7 @@ class SignInModelTest {
     @Test
     fun rightCodeSignsIn() = runTest {
         val m = SignInModel(repo, this) { now }
-        m.sendCode("asha@gmail.com"); advanceUntilIdle()
+        m.sendCode("asha@example.com"); advanceUntilIdle()
         m.verify("48291503"); advanceUntilIdle()
         assertEquals(SignInState.SignedIn, m.state.value)
     }
@@ -50,16 +50,16 @@ class SignInModelTest {
     @Test
     fun codeStepSurvivesRestart() = runTest {
         val store = MapStore()
-        SignInModel(repo, this, store) { now }.sendCode("asha@gmail.com"); advanceUntilIdle()
+        SignInModel(repo, this, store) { now }.sendCode("asha@example.com"); advanceUntilIdle()
         val s = assertIs<SignInState.CodeSent>(SignInModel(repo, this, store) { now }.state.value)
-        assertEquals("asha@gmail.com", s.email)
+        assertEquals("asha@example.com", s.email)
     }
 
     @Test
     fun unexpectedErrorShowsNoticeAndClearsSending() = runTest {
         repo.failSend = IllegalStateException("boom")
         val m = SignInModel(repo, this) { now }
-        m.sendCode("asha@gmail.com"); advanceUntilIdle()
+        m.sendCode("asha@example.com"); advanceUntilIdle()
         val s = assertIs<SignInState.EnterEmail>(m.state.value)
         assertEquals(Msg.SOMETHING_WRONG, s.error?.msg)
         assertEquals(false, s.sending)

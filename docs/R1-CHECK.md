@@ -70,10 +70,10 @@ Before 1 January 2027 the drop button is disabled, reminders stay quiet, and the
 | 32 | Change reminder | In the circle, tap the "Reminder: <day> at <time>" row. Use "Earlier" and "Later". Tap "Save reminder". | The row shows the new day and time. A reminder fires at the new time, not the old one. | |
 | 33 | Mute a circle's reminder | Profile, "Weekly reminder": switch off "Remind me about <circle>". Wait past the set time. | No notification for that circle. Other circles still notify. | |
 | 34 | Sign out stops reminders | Profile, "Sign out". Wait past a set reminder time. | No notification. Sign-in screen shows. | |
-| 35 | Update banner | In the Supabase SQL editor: `update app_version set version_code = 99, url = '<apk link>' where id = 1;` Relaunch the app. | Banner: "A newer jar is ready. Tap to get it." Tap opens the link. Set `version_code` back afterwards. | |
-| 36 | Update banner, signed out | Sign out. With `version_code` still higher than the build, relaunch. | The banner also shows on the sign-in screen. | |
+| 35 | Update banner | Install a build older than the newest GitHub release (published by `scripts/release.sh`). Relaunch the app. | Banner: "Preserves X is ready" with an Update button. Update downloads and installs it after the one-time "Install unknown apps" permission. | |
+| 36 | Update banner, signed out | Sign out. With the older build still installed, relaunch. | The banner also shows on the sign-in screen. | |
 | 37 | Leave a circle | Phone B: circle, "Leave circle", "Leave". | Confirm text "You'll stop seeing its jars." B is out. "Stay" keeps B in. | |
-| 38 | Nightly backup | Follow OWNER-SETUP.md, "Nightly backup" steps 1 to 5: run the workflow by hand with "Also copy the photo and voice buckets" ticked, wait for green, download the artifact, then run `scripts/restore-check.sh` on it. | Green run. Restore prints row counts for notes, circles, jars, jar_members, profiles, and objects per bucket. They match the dashboard. | |
+| 38 | Nightly backup | Follow OWNER-SETUP.md, "Nightly backup" in the private backup repo (see `ops/backup-repo/README.md`): run the workflow by hand with "Also copy the photo and voice buckets" ticked, wait for green, download the artifact, then run `scripts/restore-check.sh` on it. | Green run. Restore prints row counts for notes, circles, jars, jar_members, profiles, and objects per bucket. They match the dashboard. | |
 | 39 | Delete the test account | Phone B: Profile, "Delete account", type `DELETE`, tap "Delete forever". Do the same for A if A is also a test account. | Returns to sign-in. B's notes are gone from the dashboard, and so are B's unsent drafts on the phone. The next backup runs remove B's storage folders, up to 3 folders a night. | |
 
 ## Notes

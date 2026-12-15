@@ -75,7 +75,7 @@ Check the current plan limits on github.com and supabase.com; the numbers below 
 
 Restoring needs two artifacts: the newest one for the database, and the newest Sunday one for the files.
 
-The backup artifact is **not encrypted**: it holds every friend's notes and media, readable by anyone with access to the repository. So the backup runs in a separate **private** repository, never in this public one, and its workflow refuses to run if that repository is public. The workflow file and the setup steps are in `ops/backup-repo/` (see its README): create a private repo `preserves-backup`, add the three secrets there (`SUPABASE_DB_URL`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`), and run it once by hand.
+The backup artifact is **not encrypted**: it holds every friend's notes and media, readable by anyone with access to the repository. So the backup runs in a separate **private** repository, never in this public one, and its workflow refuses to run if that repository is public. The workflow file and the setup steps are in `ops/backup-repo/` (see its README): create a private repo `preserves-backup` and add the three secrets there (`SUPABASE_DB_URL`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`). Order: create the private repo and its secrets first, then make `preserves` public (after the pre-public checklist in `docs/RELEASE.md`), then run the backup once by hand. The backup repo's token cannot check out `preserves` while it is private. Merging removes the backup from the app repo, so keep the gap between merge and go-live short: the nightly run is also what keeps the free Supabase project awake, and it pauses after about 7 idle days.
 
 After a green first run:
 
@@ -97,3 +97,14 @@ The tarball holds `data.sql` (public and auth data), the `storage/` files, and `
 5. Upload the files from the newest Sunday backup with `supabase storage cp --experimental --remote=<ref> -r storage/photos/. ss:///photos`, and the same for `voice`. Notes written after that Sunday keep their text but lose their media.
 
 `scripts/restore-check.sh` does exactly this against the local stack.
+
+## Forking: owner-specific constants
+
+A fork must change these (find them with `grep -rn venkataphanindravutla -i .`):
+
+- `RELEASES` in `shared/src/commonMain/kotlin/app/jar/app/UpdateCheck.kt`: the GitHub releases API URL.
+- `INVITE_BASE` and `HOST` in `shared/src/commonMain/kotlin/app/jar/jar/Invite.kt`: the invite page URL and the host the app accepts links from.
+- `INSTALL_PAGE` in `androidApp/src/main/kotlin/app/jar/MainActivity.kt`: the website's install page.
+- `REPO` and `RELEASE_CERT_SHA256` in `scripts/release.sh`: your repo and your own release certificate.
+- The site's URLs in `site/`: `og:url` in each page, the download and Code links, and the `/preserves/` paths in `404.html`.
+- The backup workflow's `repository:` checkout in `ops/backup-repo/.github/workflows/backup.yml`.

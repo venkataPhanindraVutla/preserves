@@ -38,4 +38,8 @@ Then:
    gh api repos/venkataPhanindraVutla/preserves/actions/artifacts --jq .total_count   # must print 0
    gh secret list -R venkataPhanindraVutla/preserves   # SUPABASE_DB_URL, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF must NOT be listed; delete any with gh secret delete
    ```
+2. Turn on private vulnerability reporting: Settings, Code security, Private vulnerability reporting. `SECURITY.md` tells people to use it.
 
+## One-time R1 step at go-live
+
+Phones on the R1 build still read the old `app_version` row. Once, at go-live, the owner sets it on prod: `url` = `https://venkataphanindravutla.github.io/preserves/install.html` and `version_code` = 10100, so those phones are pointed at the site.

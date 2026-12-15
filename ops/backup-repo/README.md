@@ -6,13 +6,17 @@ The workflow checks out the public `venkataPhanindraVutla/preserves` repo (`main
 
 ## Setup (once, by the owner)
 
+Order matters: this repo's `GITHUB_TOKEN` cannot check out `venkataPhanindraVutla/preserves` while that repo is private. So: (1) create this private repo and add its secrets (steps 1 to 3 below); (2) make `preserves` public, after its pre-public checklist in `docs/RELEASE.md`; (3) only then run the backup once by hand (step 4).
+
+Merging this change removes the backup from the app repo, so keep the gap between merge and go-live short. The nightly run is also what keeps the free Supabase project awake: it pauses after about 7 idle days.
+
 1. Create a **private** repository `venkataPhanindraVutla/preserves-backup`.
 2. Put `.github/workflows/backup.yml` from this folder at the same path in that repo and push it to its default branch.
 3. In that repo, Settings, Secrets and variables, Actions, add three secrets (names only here):
    - `SUPABASE_DB_URL`: Supabase dashboard, Connect, Session pooler connection string, with the database password filled in.
    - `SUPABASE_ACCESS_TOKEN`: supabase.com, Account, Access Tokens.
    - `SUPABASE_PROJECT_REF`: Project Settings, General.
-4. Actions tab, "Nightly backup", Run workflow, tick "Also copy the photo and voice buckets". Wait for a green run, then check the artifact `jar-backup-<date>` is there.
+4. Once `preserves` is public: Actions tab, "Nightly backup", Run workflow, tick "Also copy the photo and voice buckets". Wait for a green run, then check the artifact `jar-backup-<date>` is there.
 5. Restore check: see "Nightly backup" in `docs/OWNER-SETUP.md`.
 
 If the secrets also exist on the public repo, delete them there.

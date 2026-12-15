@@ -56,6 +56,8 @@ step "Database migrations"
 command -v supabase >/dev/null || die "supabase CLI not installed"
 MIG=$(supabase migration list --remote 2>&1) || die "supabase CLI is not linked or not logged in (run 'supabase login' and 'supabase link'):
 $MIG"
+grep -q '"local":"' <<<"$MIG" || die "unexpected migration list output (first lines):
+$(printf '%s\n' "$MIG" | head -5 | cut -c1-200)"
 # The CLI prints JSON when piped: a migration with a local version and an empty remote is pending.
 PENDING=$(printf '%s\n' "$MIG" | grep -oE '"local":"[0-9]+","remote":""' | grep -oE '[0-9]{6,}' || true)
 [ -z "$PENDING" ] || die "migration pending on the hosted project, push it first (supabase db push --remote): $(echo $PENDING)"
@@ -67,6 +69,7 @@ OLD=$(grep -E '^appVersion=' gradle.properties | cut -d= -f2)
 restore() { [ $DRY -eq 1 ] && sed -i.bak "s/^appVersion=.*/appVersion=$OLD/" gradle.properties && rm -f gradle.properties.bak; true; }
 trap restore EXIT
 sed -i.bak "s/^appVersion=.*/appVersion=$VERSION/" gradle.properties && rm -f gradle.properties.bak
+rm -f androidApp/build/outputs/apk/release/androidApp-release.apk # a stale APK must never ship
 ./gradlew :androidApp:testDebugUnitTest :shared:allTests -x :shared:iosSimulatorArm64Test :shared:compileKotlinIosSimulatorArm64 :androidApp:lintDebug :androidApp:assembleRelease
 BC=$(find androidApp/build/generated/source/buildConfig/release -name BuildConfig.java 2>/dev/null | head -1)
 [ -n "$BC" ] || die "generated release BuildConfig not found"

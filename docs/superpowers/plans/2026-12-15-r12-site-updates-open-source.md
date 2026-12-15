@@ -263,9 +263,13 @@ There is no subagent for this task. The controller does each step only after the
 - [ ] **Step 2:** Read-only check on prod: duos with notes but fewer than two members (the Minor backfill gap). Then **ask:** push the R1.1 database change (`supabase db push --remote`)? Then confirm with `migration list --remote`.
 - [ ] **Step 3:**
   - **Ask:** create the private `preserves-backup` repo and push `ops/backup-repo` to it?
-  - The owner adds the three secrets there and runs the backup once.
+  - The owner adds the three secrets there. Do not run the backup yet: its token cannot check out `preserves` while that is private.
+- [ ] **Step 4:** **Ask:** make `preserves` public (`gh repo edit --visibility public --accept-visibility-change-consequences`) and enable Pages from Actions (`gh api -X POST repos/…/pages -f build_type=workflow`)?
+  - First turn on private vulnerability reporting (Settings, Code security, Private vulnerability reporting); `SECURITY.md` depends on it.
+  - Run the Pages workflow and open the site.
+  - Then the owner runs the backup once by hand.
   - Then remove `SUPABASE_PROJECT_REF` from the public repo's secrets (owner OK).
-- [ ] **Step 4:** **Ask:** make `preserves` public (`gh repo edit --visibility public --accept-visibility-change-consequences`) and enable Pages from Actions (`gh api -X POST repos/…/pages -f build_type=workflow`)? Run the Pages workflow and open the site.
+  - Keep the gap between merge and this step short: the nightly run keeps the free Supabase project awake.
 - [ ] **Step 5:** **Ask:** publish 1.1.0 with `scripts/release.sh 1.1.0`? Then **ask:** install it on your phone with `adb install -r`, never uninstalling? Then walk through it on the phone.
 - [ ] **Step 6:** **Ask:** set `app_version` on prod (`url` = `…/preserves/install.html`, `version_code` = 10100) so any R1 build points to the site?
 - [ ] **Step 7:** **Ask:** publish 1.1.1 (a tiny change: the release notes or a copy fix) to test the in-app update for real on your phone? Then confirm the banner, the one-time permission, the install and that the app restarts on 1.1.1.
