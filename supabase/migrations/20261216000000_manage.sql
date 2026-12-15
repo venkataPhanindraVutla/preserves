@@ -22,6 +22,34 @@ insert into public.jar_starts (jar_id, user_id) select id, created_by from publi
 
 alter table public.jars add column name text check (name is null or char_length(name) between 1 and 40);
 
+-- Seats a duo has ever handed out (members plus leavers plus accounts since deleted). Never goes down, so a freed seat cannot be re-sold.
+alter table public.jars add column seats_taken int not null default 0;
+update public.jars j set seats_taken = (select count(*) from jar_members m where m.jar_id = j.id) + (select count(*) from jar_leaves l where l.jar_id = j.id)
+  where j.visibility = 'duo';
+
+create or replace function public.create_duo(p_kind text, p_friend uuid default null) returns jars
+language plpgsql security definer set search_path = public as $$
+declare v_jar jars; v_code text; v_me uuid := auth.uid();
+begin
+  if not exists (select 1 from jar_kinds where key = p_kind) then raise exception 'unknown_kind'; end if;
+  if p_friend is not null and (p_friend = v_me or not exists (
+       select 1 from circle_members a join circle_members b on a.circle_id = b.circle_id
+       where a.user_id = v_me and b.user_id = p_friend)) then
+    raise exception 'not_a_circle_mate';
+  end if;
+  loop
+    v_code := gen_code();
+    exit when not exists (select 1 from jars where code = v_code);
+  end loop;
+  insert into jars (kind_key, visibility, code, created_by, seats_taken)
+  values (p_kind, 'duo', v_code, v_me, case when p_friend is null then 1 else 2 end) returning * into v_jar;
+  insert into jar_members (jar_id, user_id) values (v_jar.id, v_me);
+  if p_friend is not null then
+    insert into jar_members (jar_id, user_id) values (v_jar.id, p_friend);
+  end if;
+  return v_jar;
+end $$;
+
 create or replace function public.is_jar_member(p_jar_id uuid, p_user uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((
@@ -57,7 +85,7 @@ language sql stable security definer set search_path = public as $$
   select j.id, j.circle_id, c.name, j.kind_key, j.visibility, j.name, j.code, j.created_by,
     (case when j.visibility = 'private' then 1
       when j.visibility = 'duo'
-      then (select count(*) from jar_members m where m.jar_id = j.id) + (select count(*) from jar_leaves l where l.jar_id = j.id)
+      then j.seats_taken
       else (select count(*) from circle_members m where m.circle_id = j.circle_id
             and not exists (select 1 from jar_leaves l where l.jar_id = j.id and l.user_id = m.user_id)) end)::int,
     (select count(distinct n.author_id) from notes n where n.jar_id = j.id and is_jar_member(j.id, n.author_id)
@@ -153,7 +181,7 @@ begin
   delete from circles where id = p_circle;
 end $$;
 
--- A duo leaver's seat stays taken, so a stranger cannot be handed it.
+-- A duo seat, once taken, stays taken (leaving or deleting an account does not free it), so a stranger cannot be handed it.
 create or replace function public.join_jar(p_code text) returns text
 language plpgsql security definer set search_path = public as $$
 declare v_id uuid; v_me uuid := auth.uid();
@@ -167,8 +195,9 @@ begin
     return 'not_found';
   end if;
   if exists (select 1 from jar_members where jar_id = v_id and user_id = v_me) then return 'already_member'; end if;
-  if (select count(*) from jar_members where jar_id = v_id) + (select count(*) from jar_leaves where jar_id = v_id) >= 2 then return 'full'; end if;
+  if (select seats_taken from jars where id = v_id) >= 2 then return 'full'; end if;
   insert into jar_members (jar_id, user_id) values (v_id, v_me);
+  update jars set seats_taken = seats_taken + 1 where id = v_id;
   return 'joined';
 end $$;
 

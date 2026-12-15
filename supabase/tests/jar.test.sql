@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(254);
+select plan(264);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -477,6 +477,28 @@ select tt.login('a0000000-0000-0000-0000-000000000002');
 select is((select leave_deletes from public.my_jars() where id = (select id from ml)), true, 'leave_deletes: true again after the friend left');
 select public.leave_jar((select id from ml));
 select is((select count(*) from public.jars where id = (select id from ml)), 0::bigint, 'leave_jar: both gone, the duo goes');
+
+-- a partner who deletes their account keeps the seat taken
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table ms as select * from public.create_duo('lessons', 'a0000000-0000-0000-0000-000000000002');
+select is((select seats_taken from public.jars where id = (select id from ms)), 2, 'seats_taken: a duo created with a friend has both seats');
+select is(tt.d('c1000000-0000-0000-0000-000000000031', (select id from ms), 'for bob'), 'dropped', 'seats: alice drops a note');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select public.delete_account();
+select tt.login('a0000000-0000-0000-0000-000000000006');
+select is(public.join_jar((select code from ms)), 'full', 'seats: a deleted partner''s seat is not given to a stranger');
+select ok(not public.is_jar_member((select id from ms), 'a0000000-0000-0000-0000-000000000006'), 'seats: the stranger is not a member');
+select is((select count(*) from public.notes where jar_id = (select id from ms)), 0::bigint, 'seats: the stranger reads nothing');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select member_count from public.my_jars() where id = (select id from ms)), 2, 'seats: member_count stays 2 after the partner deleted their account');
+select is((select seats_taken from public.jars where id = (select id from ms)), 2, 'seats: seats_taken never goes down');
+-- a lone duo: one seat, then two after a join
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table ms1 as select * from public.create_duo('lessons');
+select is((select seats_taken from public.jars where id = (select id from ms1)), 1, 'seats_taken: a lone duo has one seat');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is(public.join_jar((select code from ms1)), 'joined', 'seats: a friend joins a lone duo');
+select is((select seats_taken from public.jars where id = (select id from ms1)), 2, 'seats_taken: joining takes the second seat');
 
 -- maker-only
 select tt.login('a0000000-0000-0000-0000-000000000003');
