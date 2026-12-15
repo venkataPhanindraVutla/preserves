@@ -18,11 +18,9 @@ Anti-goal: anyone destroying another person's sealed note. **Jars are never dele
 ## Home
 
 - A horizontal pager of all your jars: private, circle and duo jars together. One jar per page: the RealJar art filled to its note count, the title ("Worries · The Gang", "Beauty · with Ana", "Songs · just me"), and its countdown.
-- Main button, one of:
-  - "Drop this week's note" (opens the drop sheet);
-  - "Dropped this week · Edit" within the 24 h window, or "Dropped this week" after;
-  - before 1 January: "Opens for notes in N days" (disabled).
-- Order: jars you have not dropped into this week first, then the rest; the first page is the first jar still waiting for a note. Dots below show the position.
+- Notes are unlimited: anyone can drop any number of notes into a jar at any time. A jar is **waiting** for you when you have dropped no note into it in the **last 7 days** (rolling, owner's choice 15 Dec); reminders and the "N jars waiting" line use the same rule.
+- Main button: always "Drop a note" (opens the drop sheet); before 1 January "Opens for notes in N days" (disabled). Under it, a status line: "Waiting for your note" or "Your last note: 2 days ago".
+- Order: waiting jars first, then the rest; the first page is the first waiting jar. Dots below show the position.
 - The last page is "New jar" (the existing new-jar flow).
 - Top right: your face, opening Profile. Top left: "Circles", opening a sheet with your circles, "Join with a code" and "Start a circle". Nothing else on the landing.
 - No jars yet: an empty glass jar, "Make your first jar", and a quiet "Have an invite code?" link.
