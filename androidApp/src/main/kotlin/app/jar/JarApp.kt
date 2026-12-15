@@ -11,7 +11,7 @@ import kotlin.time.Instant
 /** Owns the one backend (and so the one sign-in session) that the screens and the upload worker share. */
 class JarApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val backend by lazy { createBackend(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, scope) }
+    val backend by lazy { createBackend(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, scope, PrefsStore(this)) }
 
     // Before any screen or worker runs: a check build moves the notes start for everything at once.
     override fun onCreate() {

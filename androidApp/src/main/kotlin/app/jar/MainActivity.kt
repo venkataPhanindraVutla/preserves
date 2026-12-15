@@ -23,7 +23,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.jar.app.AppVersion
+import app.jar.app.Release
 import app.jar.ui.CheckBuildRibbon
 import app.jar.ui.UpdateBanner
 import app.jar.seal.Openings
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             // Once per launch; a failed check is simply no banner.
-            val latest by produceState<AppVersion?>(null) { backend.auth.awaitLoaded(); value = backend.updates.latest() }
+            val latest by produceState<Release?>(null) { backend.auth.awaitLoaded(); value = backend.updates.latest() }
             Box {
                 App(graph)
                 JarTheme {

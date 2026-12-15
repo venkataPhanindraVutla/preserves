@@ -31,7 +31,7 @@ fun createSupabase(url: String, anonKey: String, engine: HttpClientEngine? = nul
 /** The production wiring for the platform shells, so they need no Supabase types of their own. One client backs all four. */
 class Backend(val auth: app.jar.account.AuthRepository, val circles: app.jar.circle.CircleRepository, val jars: app.jar.jar.JarRepository, val notes: app.jar.note.NoteRepository, val updates: app.jar.app.UpdateCheck)
 
-fun createBackend(url: String, anonKey: String, scope: kotlinx.coroutines.CoroutineScope): Backend {
+fun createBackend(url: String, anonKey: String, scope: kotlinx.coroutines.CoroutineScope, store: app.jar.account.KeyValueStore): Backend {
     val client = createSupabase(url, anonKey)
-    return Backend(app.jar.account.SupabaseAuthRepository(client, scope), app.jar.circle.SupabaseCircleRepository(client), app.jar.jar.SupabaseJarRepository(client), app.jar.note.SupabaseNoteRepository(client), app.jar.app.UpdateCheck(client))
+    return Backend(app.jar.account.SupabaseAuthRepository(client, scope), app.jar.circle.SupabaseCircleRepository(client), app.jar.jar.SupabaseJarRepository(client), app.jar.note.SupabaseNoteRepository(client), app.jar.app.UpdateCheck(io.ktor.client.HttpClient(), store, kotlin.time.Clock.System))
 }

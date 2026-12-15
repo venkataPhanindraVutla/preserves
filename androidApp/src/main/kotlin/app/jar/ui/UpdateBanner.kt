@@ -18,7 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.jar.R
-import app.jar.app.AppVersion
+import app.jar.app.Release
 import app.jar.ui.components.TextAction
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
@@ -26,11 +26,11 @@ import app.jar.ui.theme.PaneShape
 import app.jar.ui.theme.PillShape
 import app.jar.ui.theme.glass
 
-/** A glass strip when the server has a newer APK with a link; tap opens the link, "Not now" hides it until the app restarts. */
+/** A glass strip when GitHub has a newer APK; tap opens the link, "Not now" hides it until the app restarts. */
 @Composable
-fun UpdateBanner(latest: AppVersion?, current: Int, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun UpdateBanner(latest: Release?, current: Int, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     var dismissed by remember { mutableStateOf(false) }
-    if (dismissed || latest == null || latest.versionCode <= current || latest.url.isBlank()) return
+    if (dismissed || latest == null || latest.versionCode <= current) return
     Row(
         modifier.fillMaxWidth().glass(PaneShape),
         verticalAlignment = Alignment.CenterVertically,
@@ -38,7 +38,7 @@ fun UpdateBanner(latest: AppVersion?, current: Int, onOpen: (String) -> Unit, mo
     ) {
         Text(
             stringResource(R.string.update_available), style = Jar.type.body,
-            modifier = Modifier.weight(1f).defaultMinSize(minHeight = JarDims.touch).clickable(role = Role.Button) { onOpen(latest.url) }
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = JarDims.touch).clickable(role = Role.Button) { onOpen(latest.apkUrl) }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         )
         TextAction(stringResource(R.string.update_dismiss), { dismissed = true }, muted = true)

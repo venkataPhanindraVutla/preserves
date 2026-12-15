@@ -15,6 +15,12 @@ fun secret(key: String) = "\"" + (localProps.getProperty(key) ?: "") + "\""
 val jarStart = localProps.getProperty("JAR_START")?.trim().orEmpty()
 if (jarStart.isNotEmpty()) JavaInstant.parse(jarStart) // a typo fails the build, not the app at launch
 
+// One source of truth: gradle.properties appVersion=MAJOR.MINOR.PATCH; code = MAJOR*10000 + MINOR*100 + PATCH (see versionCodeOf in shared).
+val appVersion = providers.gradleProperty("appVersion").get()
+val appCode = Regex("""^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$""").matchEntire(appVersion)
+    ?.destructured?.let { (a, b, c) -> a.toInt() * 10000 + b.toInt() * 100 + c.toInt() }
+    ?: error("appVersion '$appVersion' in gradle.properties must be MAJOR.MINOR.PATCH, each 0-99")
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
@@ -62,8 +68,8 @@ android {
         applicationId = "app.jar"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appCode
+        versionName = appVersion
         buildConfigField("String", "SUPABASE_URL", secret("SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_ANON_KEY", secret("SUPABASE_ANON_KEY"))
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", secret("GOOGLE_WEB_CLIENT_ID"))
