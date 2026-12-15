@@ -10,6 +10,16 @@ create table public.jar_leaves (
 alter table public.jar_leaves enable row level security; -- no policies: only the functions below touch it
 revoke all on public.jar_leaves from anon, authenticated;
 
+-- Who has started a private jar. The private row is shared per (circle, kind); each member sees it only once they start it.
+create table public.jar_starts (
+  jar_id uuid not null references public.jars (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  primary key (jar_id, user_id)
+);
+alter table public.jar_starts enable row level security; -- no policies: only the functions below touch it
+revoke all on public.jar_starts from anon, authenticated;
+insert into public.jar_starts (jar_id, user_id) select id, created_by from public.jars where visibility = 'private' and created_by is not null;
+
 alter table public.jars add column name text check (name is null or char_length(name) between 1 and 40);
 
 create or replace function public.is_jar_member(p_jar_id uuid, p_user uuid) returns boolean
@@ -34,17 +44,20 @@ begin
   on conflict (circle_id, kind_key, visibility) where visibility <> 'duo' do nothing;
   select * into v_jar from jars where circle_id = p_circle_id and kind_key = p_kind and visibility = p_visibility;
   delete from jar_leaves where jar_id = v_jar.id and user_id = auth.uid(); -- starting it again is coming back
+  if p_visibility = 'private' then
+    insert into jar_starts (jar_id, user_id) values (v_jar.id, auth.uid()) on conflict do nothing;
+  end if;
   return v_jar;
 end $$;
 
 create function public.my_jars() returns table (id uuid, circle_id uuid, circle_name text, kind_key text, visibility text,
   name text, code text, created_by uuid, member_count int, dropped_count int, my_dropped boolean,
-  next_opening timestamptz, partner_name text, my_last_note timestamptz)
+  next_opening timestamptz, partner_name text, my_last_note timestamptz, leave_deletes boolean)
 language sql stable security definer set search_path = public as $$
   select j.id, j.circle_id, c.name, j.kind_key, j.visibility, j.name, j.code, j.created_by,
     (case when j.visibility = 'private' then 1
       when j.visibility = 'duo'
-      then (select count(*) from jar_members m where m.jar_id = j.id)
+      then (select count(*) from jar_members m where m.jar_id = j.id) + (select count(*) from jar_leaves l where l.jar_id = j.id)
       else (select count(*) from circle_members m where m.circle_id = j.circle_id
             and not exists (select 1 from jar_leaves l where l.jar_id = j.id and l.user_id = m.user_id)) end)::int,
     (select count(distinct n.author_id) from notes n where n.jar_id = j.id and is_jar_member(j.id, n.author_id)
@@ -53,12 +66,16 @@ language sql stable security definer set search_path = public as $$
     exists (select 1 from notes n where n.jar_id = j.id and n.author_id = auth.uid()
        and n.created_at > now() - interval '7 days'),
     jar_next_opening(greatest(now(), jar_start())),
-    (select p.display_name from jar_members m join profiles p on p.id = m.user_id
-       where j.visibility = 'duo' and m.jar_id = j.id and m.user_id <> auth.uid() limit 1),
-    (select max(n.created_at) from notes n where n.jar_id = j.id and n.author_id = auth.uid())
+    (select p.display_name from profiles p
+       where j.visibility = 'duo' and p.id <> auth.uid()
+         and (exists (select 1 from jar_members m where m.jar_id = j.id and m.user_id = p.id)
+              or exists (select 1 from jar_leaves l where l.jar_id = j.id and l.user_id = p.id)) limit 1),
+    (select max(n.created_at) from notes n where n.jar_id = j.id and n.author_id = auth.uid()),
+    j.visibility = 'duo' and (select count(*) from jar_members m where m.jar_id = j.id) = 1
   from jars j left join circles c on c.id = j.circle_id
   where is_jar_member(j.id, auth.uid())
     and (j.visibility <> 'private' or j.created_by = auth.uid()
+         or exists (select 1 from jar_starts st where st.jar_id = j.id and st.user_id = auth.uid())
          or exists (select 1 from notes n where n.jar_id = j.id and n.author_id = auth.uid()))
 $$;
 
@@ -66,10 +83,12 @@ create function public.leave_jar(p_jar uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_me uuid := auth.uid();
 begin
+  perform 1 from jars where id = p_jar for update; -- two duo members leaving at once must not orphan the row
   if v_me is null or not is_jar_member(p_jar, v_me) then raise exception 'not_member'; end if;
   if (select visibility from jars where id = p_jar) = 'duo' then
     delete from jar_members where jar_id = p_jar and user_id = v_me;
-    if not exists (select 1 from jar_members where jar_id = p_jar) then delete from jars where id = p_jar; end if;
+    if not exists (select 1 from jar_members where jar_id = p_jar) then delete from jars where id = p_jar;
+    else insert into jar_leaves (jar_id, user_id) values (p_jar, v_me) on conflict do nothing; end if; -- the seat stays taken
   else
     insert into jar_leaves (jar_id, user_id) values (p_jar, v_me) on conflict do nothing;
   end if;
@@ -80,6 +99,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_me uuid := auth.uid(); v_name text := nullif(btrim(coalesce(p_name, '')), '');
 begin
   if v_me is null or not is_jar_member(p_jar, v_me) then raise exception 'not_member'; end if;
+  if (select visibility from jars where id = p_jar) = 'private' then raise exception 'private_jar'; end if;
   if not exists (select 1 from jars where id = p_jar and created_by = v_me) then raise exception 'not_maker'; end if;
   if char_length(v_name) > 40 then raise exception 'invalid_name'; end if;
   update jars set name = v_name where id = p_jar;
@@ -90,16 +110,24 @@ language plpgsql security definer set search_path = public as $$
 declare v_name text := btrim(coalesce(p_name, ''));
 begin
   if not exists (select 1 from circles where id = p_circle and created_by = auth.uid()) then raise exception 'not_maker'; end if;
+  if not is_circle_member(p_circle, auth.uid()) then raise exception 'not_member'; end if;
   if char_length(v_name) not between 2 and 40 then raise exception 'invalid_name'; end if;
   update circles set name = v_name where id = p_circle;
 end $$;
 
 create function public.remove_circle_member(p_circle uuid, p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
+declare v_code text;
 begin
   if not exists (select 1 from circles where id = p_circle and created_by = auth.uid()) then raise exception 'not_maker'; end if;
+  if not is_circle_member(p_circle, auth.uid()) then raise exception 'not_member'; end if;
   if p_user = auth.uid() then raise exception 'use_leave'; end if;
   delete from circle_members where circle_id = p_circle and user_id = p_user;
+  loop -- the removed member still has the old code, so it changes
+    v_code := gen_code();
+    exit when not exists (select 1 from circles where code = v_code);
+  end loop;
+  update circles set code = v_code where id = p_circle;
 end $$;
 
 create function public.new_circle_code(p_circle uuid) returns text
@@ -107,6 +135,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_code text;
 begin
   if not exists (select 1 from circles where id = p_circle and created_by = auth.uid()) then raise exception 'not_maker'; end if;
+  if not is_circle_member(p_circle, auth.uid()) then raise exception 'not_member'; end if;
   loop
     v_code := gen_code();
     exit when not exists (select 1 from circles where code = v_code);
@@ -119,8 +148,28 @@ create function public.delete_circle(p_circle uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if not exists (select 1 from circles where id = p_circle and created_by = auth.uid()) then raise exception 'not_maker'; end if;
+  if not is_circle_member(p_circle, auth.uid()) then raise exception 'not_member'; end if;
   if exists (select 1 from notes n join jars j on j.id = n.jar_id where j.circle_id = p_circle) then raise exception 'has_notes'; end if;
   delete from circles where id = p_circle;
+end $$;
+
+-- A duo leaver's seat stays taken, so a stranger cannot be handed it.
+create or replace function public.join_jar(p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_me uuid := auth.uid();
+begin
+  if (select count(*) from join_attempts where user_id = v_me and at > now() - interval '1 hour') >= 20 then
+    return 'too_many_tries';
+  end if;
+  select id into v_id from jars where code = upper(regexp_replace(p_code, '\s', '', 'g')) and visibility = 'duo' for update;
+  if not found then
+    insert into join_attempts (user_id) values (v_me);
+    return 'not_found';
+  end if;
+  if exists (select 1 from jar_members where jar_id = v_id and user_id = v_me) then return 'already_member'; end if;
+  if (select count(*) from jar_members where jar_id = v_id) + (select count(*) from jar_leaves where jar_id = v_id) >= 2 then return 'full'; end if;
+  insert into jar_members (jar_id, user_id) values (v_id, v_me);
+  return 'joined';
 end $$;
 
 create or replace function public.jar_summary(p_jar_id uuid)
