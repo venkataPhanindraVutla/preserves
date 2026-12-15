@@ -54,7 +54,7 @@
 // ?j=CODE&from=…&kind=… (duo jar) or ?c=CODE&from=…&name=… (circle), as the app shares them.
 // Every value from the link is untrusted: it reaches the page only through textContent.
 (function () {
-  var KINDS = { beauty: "Beauty", worries: "Worries", firsts: "Firsts", lessons: "Lessons", letters: "Letters", songs: "Songs", places: "Places", out_of_context: "Out of context" };
+  var KINDS = Object.assign(Object.create(null), { beauty: "Beauty", worries: "Worries", firsts: "Firsts", lessons: "Lessons", letters: "Letters", songs: "Songs", places: "Places", out_of_context: "Out of context" }); // no prototype: ?kind=constructor must read as no kind
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
   // Like the app: drop control characters, trim, keep 40 characters.
@@ -87,7 +87,7 @@
       $("tag").textContent = name || "Circle";
     } else {
       var kind = KINDS[q.get("kind")];
-      say(who + " wants to fill a " + (kind ? kind + " " : "") + "jar ", "with you");
+      say(who + " wants to fill " + (kind ? (/^[AEIOU]/.test(kind) ? "an " : "a ") + kind + " " : "a ") + "jar ", "with you");
       $("tag").textContent = "You & " + (from || "a friend");
     }
     $("code").textContent = code;
