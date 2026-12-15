@@ -47,7 +47,7 @@ class JarScreenTest {
     fun dropDisabledBeforeStart() {
         show(JarState(private, summary = summary, now = Openings.start - 1.hours, notStarted = true, countdown = 1.hours))
         rule.onNodeWithText("Drop this week's note").assertIsNotEnabled()
-        rule.onNodeWithText("Jar opens for notes in 1 h").assertExists()
+        rule.onNodeWithText("Preserves opens for notes in 1 h").assertExists()
     }
 
     @Test

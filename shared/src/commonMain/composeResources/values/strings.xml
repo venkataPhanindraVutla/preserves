@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_title">Jar</string>
+    <string name="app_title">Preserves</string>
     <!-- The year on the jar tag: the year notes start. -->
     <string name="jar_tag">%1$d</string>
 
@@ -103,7 +103,7 @@
     <string name="circle_leave_confirm">Leave</string>
     <string name="circle_leave_keep">Stay</string>
     <string name="circle_copy_code">Copy code</string>
-    <string name="circle_share">Join %1$s on Jar. Code: %2$s\n%3$s</string>
+    <string name="circle_share">Join %1$s on Preserves. Code: %2$s\n%3$s</string>
     <string name="who_private">Only you read yours</string>
     <string name="who_circle">Everyone reads all</string>
     <string name="who_duo">Just you two</string>
@@ -139,7 +139,7 @@
     <string name="cta_open_circle">Open the circle’s %1$s jar</string>
     <string name="seal_private">Sealed until %1$s. Only you can open yours.</string>
     <string name="seal_shared">Signed with your name. Sealed for everyone until %1$s.</string>
-    <string name="share_duo">Fill a %1$s jar with me on Jar. Code: %2$s\n%3$s</string>
+    <string name="share_duo">Fill a %1$s jar with me on Preserves. Code: %2$s\n%3$s</string>
 
     <!-- Duo invite -->
     <string name="join_header">An invite</string>
@@ -192,7 +192,7 @@
     <string name="streak_done">%1$s has dropped this week</string>
     <string name="streak_waiting">%1$s hasn't dropped yet</string>
     <string name="countdown_opens">opens in %1$s</string>
-    <string name="countdown_start">Jar opens for notes in %1$s</string>
+    <string name="countdown_start">Preserves opens for notes in %1$s</string>
     <string name="count_day_one">1 day</string>
     <string name="count_days">%1$d days</string>
     <string name="count_hours">%1$d h</string>

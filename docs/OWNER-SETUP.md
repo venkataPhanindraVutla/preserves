@@ -15,7 +15,7 @@ Supabase's built-in email only reaches your own team, so friends need your own s
 1. Create a free Resend account, verify a sending domain, make an API key.
 2. Supabase dashboard, Authentication, SMTP Settings: turn on custom SMTP. Host `smtp.resend.com`, port `465`, user `resend`, password = the Resend API key, sender = an address on your verified domain.
 3. Authentication, Providers, Email: make sure it is enabled, and set the OTP length to 8 (the app has 8 code boxes; change `CODE_LENGTH` in SignInModel.kt if you pick another length).
-4. Authentication, Email Templates, Magic Link (and Confirm signup): put `{{ .Token }}` in the body so the email carries the 8-digit code, not a link. For example: `Your jar code is {{ .Token }}`.
+4. Authentication, Email Templates, Magic Link (and Confirm signup): put `{{ .Token }}` in the body so the email carries the 8-digit code, not a link. For example: `Your Preserves code is {{ .Token }}`. Sender name: `Preserves`.
 
 ## 3. Release keystore
 

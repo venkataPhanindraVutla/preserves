@@ -61,7 +61,7 @@ Before 1 January 2027 the drop button is disabled, reminders stay quiet, and the
 | 23 | Streak only, shared jar **(drop)** | Phone B, circle's shared jar, after A dropped. | B sees "<A> has dropped this week" and "1 of 2 this week" only. No note text, photo or place. | |
 | 24 | Streak only, private jar **(drop)** | Phone B: look for A's private jar anywhere. | B cannot see it or any note in it. | |
 | 25 | Duo is private to the two **(drop)** | Phone A drops in the duo. Phone B looks at the duo jar. | B sees only the streak tick, no text. | |
-| 26 | Countdown before opening | On the friends build (no `JAR_START`, no "Check build" label), open any jar before 1 January 2027. | Shows "Jar opens for notes in N days". The drop button is disabled. On the check build, and after 1 January, it shows "opens in ..." for 30 June or 31 December. | |
+| 26 | Countdown before opening | On the friends build (no `JAR_START`, no "Check build" label), open any jar before 1 January 2027. | Shows "Preserves opens for notes in N days". The drop button is disabled. On the check build, and after 1 January, it shows "opens in ..." for 30 June or 31 December. | |
 | 27 | Rotation keeps the screen | On a jar screen, the new-jar screen and the drop sheet (type some text): rotate the phone. | Same screen, same typed text. No jump back to "Your circles". | |
 | 28 | Swipe-delete then Undo **(drop)** | Swipe a note under "Still yours to change" to delete it. Tap "Undo" on "Note deleted". | The note comes back. | |
 | 29 | Delete stays deleted **(drop)** | Swipe-delete a note. Do not Undo. Immediately leave the jar (back out). Reopen the jar. | The note is still gone. | |

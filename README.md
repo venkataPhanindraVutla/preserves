@@ -1,4 +1,4 @@
-# Jar
+# Preserves
 
 Friends drop sealed weekly notes into shared jars that open twice a year. Kotlin Multiplatform (Compose) app, Android first, Supabase backend.
 
