@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.jar.circle.Circle
 import app.jar.circle.Member
+import app.jar.seal.Openings
 import app.jar.note.JarKind
 import app.jar.note.Visibility
 import app.jar.ui.components.AccentHeading
@@ -49,8 +51,13 @@ import kotlin.time.Instant
  * Pick a kind, then who reads it. [myName] signs the duo invite link. A duo made without a friend opens the share sheet
  * with its invite link, then the jar; every other path goes straight to the jar.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NewJarScreen(model: NewJarModel, circleName: String?, myName: String, now: Instant, onShare: (String) -> Unit, onOpenJar: (String) -> Unit, onClose: () -> Unit) {
+fun NewJarScreen(
+    model: NewJarModel, circleName: String?, myName: String, now: Instant, onShare: (String) -> Unit, onOpenJar: (String) -> Unit, onClose: () -> Unit,
+    /** Opened from Home: pick one of these circles, or null for a duo. Empty when opened from a circle. */
+    circles: List<Circle> = emptyList(), onPickCircle: (Circle?) -> Unit = {},
+) {
     val state by model.state.collectAsStateWithLifecycle()
     val created = state.created
     val duoShare = created?.takeIf { it.visibility == Visibility.Duo && state.friend == null }?.let { duoShareLink(it, myName) }
@@ -70,6 +77,13 @@ fun NewJarScreen(model: NewJarModel, circleName: String?, myName: String, now: I
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
                 AccentHeading(stringResource(Res.string.newjar_title_prefix), stringResource(Res.string.newjar_title_accent))
+                if (circles.isNotEmpty()) {
+                    SectionLabel(stringResource(Res.string.newjar_where))
+                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        circles.forEach { c -> ChoiceChip(c.name, c.name == circleName, { onPickCircle(c) }) }
+                        ChoiceChip(stringResource(Res.string.who_duo_title), circleName == null, { onPickCircle(null) })
+                    }
+                }
                 SectionLabel(stringResource(Res.string.newjar_what))
                 KindChips(state.kind, model::pickKind)
                 SectionLabel(stringResource(Res.string.newjar_who))
@@ -84,7 +98,7 @@ fun NewJarScreen(model: NewJarModel, circleName: String?, myName: String, now: I
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val date = openingDate(now)
+                    val date = openingDate(maxOf(now, Openings.start))
                     Text(
                         if (state.visibility == Visibility.Private) stringResource(Res.string.seal_private, date) else stringResource(Res.string.seal_shared, date),
                         style = Theme.type.small.copy(color = c.inkMuted),

@@ -115,7 +115,10 @@ class AppOfflineTest {
     private fun launch(jarId: String?, cached: Boolean) {
         val store = Store()
         store.put("profile.cache", Json.encodeToString(Profile.serializer(), Profile("u1", "Asha")))
-        if (cached) HomeCache(store, "u1").saveHome(listOf(circle), listOf(duo))
+        if (cached) HomeCache(store, "u1").apply {
+            saveHome(listOf(circle), listOf(duo))
+            saveHomeJars(listOf(app.jar.jar.HomeJar("d1", null, null, JarKind.Letters, Visibility.Duo, code = "XY34ZW", memberCount = 1, droppedCount = 0, myDropped = false, nextOpening = kotlin.time.Instant.fromEpochSeconds(1_800_000_000))))
+        }
         val graph = AppGraph(
             auth = OfflineAuth(), store = store, googleIdToken = { null },
             circles = NoCircles, jars = jars, notes = NoNotes, drafts = NoDrafts, share = {},
@@ -126,9 +129,9 @@ class AppOfflineTest {
     }
 
     @Test
-    fun circlesShowLastSeenListsOffline() {
+    fun homeShowsLastSeenJarsOffline() {
         launch(null, cached = true)
-        rule.onNodeWithText("Home").assertExists()
+        rule.onNodeWithText("Write to yourself in six months").assertExists()
         rule.onNodeWithText("Something went wrong. Try again.").assertDoesNotExist()
     }
 

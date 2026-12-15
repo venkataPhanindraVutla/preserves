@@ -44,6 +44,20 @@ class CircleModel(private val circle: Circle, private val circles: CircleReposit
         }
     }
 
+    /** Maker only: takes [userId] out of the circle, then reloads the members. */
+    fun remove(userId: String) {
+        scope.launch {
+            try {
+                circles.removeMember(circle.id, userId)
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(error = Notice(Msg.SOMETHING_WRONG))
+            }
+        }
+    }
+
     fun refresh() {
         scope.launch {
             try {

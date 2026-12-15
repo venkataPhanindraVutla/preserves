@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 sealed interface Route {
-    @Serializable data object Circles : Route
+    @Serializable data object Home : Route
     @Serializable data object Profile : Route
     @Serializable data class CircleR(val circle: Circle) : Route
     @Serializable data class NewJar(val circle: Circle?, val jars: List<Jar>, val mates: List<Member>) : Route
@@ -26,11 +26,14 @@ sealed interface Route {
 
 private val routes = ListSerializer(Route.serializer())
 
-/** The back stack, kept across rotation and process death as one JSON string. */
+/** The back stack as one JSON string. A stack saved by an older build (it names a route that is gone) restores as a fresh Home. */
+val BackStackSaver = Saver<SnapshotStateList<Route>, String>(
+    save = { Json.encodeToString(routes, it.toList()) },
+    restore = { json ->
+        mutableStateListOf<Route>().apply { addAll(runCatching { Json.decodeFromString(routes, json) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: listOf(Route.Home)) }
+    },
+)
+
+/** The back stack, kept across rotation and process death. */
 @Composable
-fun rememberBackStack(): SnapshotStateList<Route> = rememberSaveable(
-    saver = Saver(
-        save = { Json.encodeToString(routes, it.toList()) },
-        restore = { mutableStateListOf<Route>().apply { addAll(Json.decodeFromString(routes, it)) } },
-    ),
-) { mutableStateListOf<Route>(Route.Circles) }
+fun rememberBackStack(): SnapshotStateList<Route> = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<Route>(Route.Home) }

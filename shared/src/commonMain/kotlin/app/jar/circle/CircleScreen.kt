@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.jar.Jar
@@ -62,9 +64,10 @@ fun CircleScreen(
     onLeave: () -> Unit,
     onBack: () -> Unit,
     onCopy: (String) -> Unit = {},
+    me: String = "",
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack, model::setReminder, onCopy)
+    CircleContent(circle, state, onShare, { onNewJar(state.jars, state.members) }, onOpenJar, onLeave, onBack, model::setReminder, onCopy, me) { model.remove(it.userId) }
 }
 
 @Composable
@@ -78,7 +81,11 @@ fun CircleContent(
     onBack: () -> Unit,
     onReminder: (Int, LocalTime) -> Unit = { _, _ -> },
     onCopy: (String) -> Unit = {},
+    /** The signed-in user: the maker (circle.createdBy) sees a Remove button on everyone else. */
+    me: String = "",
+    onRemove: (Member) -> Unit = {},
 ) {
+    var removing by remember { mutableStateOf<Member?>(null) }
     var leaving by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     val shareText = stringResource(Res.string.circle_share, circle.name, circle.code, circleLink(circle.code))
@@ -95,7 +102,25 @@ fun CircleContent(
             val words = circle.name.trim().substringBeforeLast(' ', "")
             AccentHeading(if (words.isEmpty()) "" else "$words ", circle.name.trim().substringAfterLast(' '))
             Text(stringResource(Res.string.circle_members, state.members.size), style = Theme.type.body.copy(color = Theme.colors.inkMuted))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { state.members.forEach { Text(it.avatar, style = Theme.type.title) } }
+            val maker = me.isNotEmpty() && circle.createdBy == me
+            state.members.forEach { m ->
+                Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = JarDims.touch), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(m.avatar, style = Theme.type.title)
+                    Text(m.displayName, Modifier.weight(1f), style = Theme.type.body)
+                    if (maker && m.userId != me) {
+                        val desc = stringResource(Res.string.circle_remove_desc, m.displayName)
+                        TextAction(stringResource(Res.string.circle_remove), { removing = m }, Modifier.semantics { contentDescription = desc }, muted = true)
+                    }
+                }
+            }
+            removing?.let { m ->
+                Column(Modifier.fillMaxWidth().glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+                    Text(stringResource(Res.string.circle_remove_title, m.displayName, circle.name), style = Theme.type.title)
+                    Text(stringResource(Res.string.circle_remove_body), style = Theme.type.body)
+                    GlassButton(stringResource(Res.string.circle_remove_confirm), { onRemove(m); removing = null })
+                    TextAction(stringResource(Res.string.circle_leave_keep), { removing = null })
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JarDims.gap)) {
                 Text(stringResource(Res.string.duo_wait_code, circle.code), style = Theme.type.number)
                 TextAction(stringResource(Res.string.circle_copy_code), { onCopy(circle.code) })

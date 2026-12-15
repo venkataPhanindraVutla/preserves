@@ -1,6 +1,7 @@
 package app.jar.circle
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,5 +57,27 @@ class CircleScreenTest {
         rule.onNodeWithText("Later").performScrollTo().performClick()
         rule.onNodeWithText("Save reminder").performScrollTo().performClick()
         kotlin.test.assertEquals(listOf(5 to LocalTime(18, 30)), saved)
+    }
+
+    private val gang = Circle("c1", "Sunday Gang", "K7M2QX", 7, LocalTime(18, 0), "u1")
+    private val state = CircleState(members = listOf(Member("u1", "Asha", "🫙"), Member("u2", "Priya", "🌻")))
+
+    @Test
+    fun makerRemovesAMateAfterConfirming() {
+        val removed = mutableListOf<String>()
+        rule.setContent { JarTheme { CircleContent(gang, state, {}, {}, {}, {}, {}, me = "u1", onRemove = { removed += it.userId }) } }
+        rule.onNodeWithContentDescription("Remove Asha").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Remove Priya").performScrollTo().performClick()
+        kotlin.test.assertEquals(emptyList<String>(), removed)
+        rule.onNodeWithText("Remove Priya from Sunday Gang?").performScrollTo().assertExists()
+        rule.onNodeWithText("Remove them").performScrollTo().performClick()
+        kotlin.test.assertEquals(listOf("u2"), removed)
+    }
+
+    @Test
+    fun membersCannotRemove() {
+        rule.setContent { JarTheme { CircleContent(gang, state, {}, {}, {}, {}, {}, me = "u2") } }
+        rule.onNodeWithContentDescription("Remove Asha").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Remove Priya").assertDoesNotExist()
     }
 }

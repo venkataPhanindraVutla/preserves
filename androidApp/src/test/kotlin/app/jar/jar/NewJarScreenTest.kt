@@ -1,6 +1,7 @@
 package app.jar.jar
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +22,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import app.jar.seal.Openings
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -54,5 +57,30 @@ class NewJarScreenTest {
         assertTrue("app.jar://duo/ABC123" in shared, shared)
         assertTrue("from=Asha" in shared, shared)
         assertEquals("j2", opened)
+    }
+
+    @Test
+    fun footerNamesTheFirstOpeningAfterStart() {
+        rule.setContent {
+            JarTheme { NewJarScreen(NewJarModel(circle, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), "Sunday Gang", "Asha", Openings.start - 1.days, {}, {}, {}) }
+        }
+        rule.onNodeWithText("Sealed until 30 June, 8 pm. Only you can open yours.").assertExists()
+    }
+
+    @Test
+    fun pickerListsCirclesAndADuo() {
+        var picked: Circle? = circle
+        rule.setContent {
+            JarTheme {
+                NewJarScreen(
+                    NewJarModel(null, emptyList(), emptyList(), StubJars(), CoroutineScope(Dispatchers.Unconfined)), null, "Asha", now, {}, {}, {},
+                    circles = listOf(circle), onPickCircle = { picked = it },
+                )
+            }
+        }
+        rule.onNodeWithText("Sunday Gang").performClick()
+        assertEquals(circle, picked)
+        rule.onAllNodesWithText("A duo")[0].performClick()
+        assertEquals(null, picked)
     }
 }

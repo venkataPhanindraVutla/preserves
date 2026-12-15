@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalTime
 
 class StubCircles : CircleRepository {
     var circles = listOf<Circle>()
+    var deleteError: Exception? = null
     val joined = mutableListOf<String>()
     override suspend fun mine() = circles
     override suspend fun create(name: String) = Circle("c1", name, "CODE", 7, LocalTime(18, 0))
@@ -21,7 +22,7 @@ class StubCircles : CircleRepository {
     override suspend fun rename(id: String, name: String) {}
     override suspend fun removeMember(id: String, userId: String) {}
     override suspend fun newCode(id: String) = "CODE"
-    override suspend fun delete(id: String) {}
+    override suspend fun delete(id: String) { deleteError?.let { throw it } }
 }
 
 class StubJars : JarRepository {

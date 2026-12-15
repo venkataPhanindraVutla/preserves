@@ -26,8 +26,14 @@ class BackStackTest {
         stack!!.add(Route.JarR("j1"))
         tester.emulateSavedInstanceStateRestore()
         assertEquals(
-            listOf(Route.Circles, Route.JoinDuo(Invite.Duo("ABC123", "Priya", JarKind.Beauty)), Route.JarR("j1")),
+            listOf(Route.Home, Route.JoinDuo(Invite.Duo("ABC123", "Priya", JarKind.Beauty)), Route.JarR("j1")),
             stack!!.toList(),
         )
+    }
+
+    @Test
+    fun oldSavedStackWithCirclesFallsBackToHome() {
+        val old = """[{"type":"app.jar.nav.Route.Circles"},{"type":"app.jar.nav.Route.Profile"}]"""
+        assertEquals(listOf<Route>(Route.Home), BackStackSaver.restore(old)!!.toList())
     }
 }

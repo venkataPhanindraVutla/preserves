@@ -20,6 +20,8 @@ data class CirclesState(
     val error: Notice? = null,
     /** No signal: the lists are the last ones seen. */
     val offline: Boolean = false,
+    /** The circle whose delete was refused because its jars hold notes: the sheet offers Leave instead. */
+    val hasNotes: String? = null,
 )
 
 class CirclesModel(private val circles: CircleRepository, private val jars: JarRepository, private val scope: CoroutineScope, private val cache: HomeCache? = null) {
@@ -33,6 +35,18 @@ class CirclesModel(private val circles: CircleRepository, private val jars: JarR
     fun create(name: String) = run { circles.create(name); load() }
 
     fun leave(id: String) = run { circles.leave(id); load() }
+
+    fun rename(id: String, name: String) = run { circles.rename(id, name); load() }
+
+    fun newCode(id: String) = run { circles.newCode(id); load() }
+
+    fun delete(id: String) = run {
+        try {
+            circles.delete(id); load()
+        } catch (e: CircleHasNotes) {
+            _state.value = _state.value.copy(hasNotes = id)
+        }
+    }
 
     fun join(code: String) = run {
         val notice = when (circles.join(cleanCode(code))) {
@@ -71,7 +85,7 @@ class CirclesModel(private val circles: CircleRepository, private val jars: JarR
     }
 
     private fun run(block: suspend () -> Unit) {
-        _state.value = _state.value.copy(joining = true, error = null)
+        _state.value = _state.value.copy(joining = true, error = null, hasNotes = null)
         scope.launch {
             try {
                 block()
