@@ -39,7 +39,7 @@ Use an absolute path everywhere (Gradle does not expand `~`, and a relative path
 
 1. Google Cloud Console, enable "Maps SDK for Android".
 2. Credentials, Create API key. Restrict it: Application restriction = Android apps; add package `app.jar` with the debug SHA-1, and again with the release SHA-1. API restriction = Maps SDK for Android.
-3. That key is `MAPS_API_KEY`.
+3. That key is `MAPS_API_KEY`. Optional: without it the app still works, but the Places map shows no streets (the pin and "Use my location" still set the spot).
 
 ## 6. local.properties
 
