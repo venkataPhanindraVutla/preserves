@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(223);
+select plan(229);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -399,6 +399,20 @@ select tt.login('a0000000-0000-0000-0000-000000000001');
 select is((select my_last_note from public.my_jars() where id = (select id from mb)), null, 'my_jars: no note means null my_last_note');
 select is((select dropped_count from public.my_jars() where id = (select id from mb)), 1, 'my_jars: dropped_count counts members with a recent note');
 select is((select dropped_count from public.my_jars() where id = (select id from mpa)), 0, 'my_jars: private dropped_count ignores others');
+
+-- a leaver who wrote notes
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select ok((select count(*) from public.notes where id = 'c1000000-0000-0000-0000-000000000013') = 1, 'leaver-author: reads own fresh note before leaving');
+select public.leave_jar((select id from mb));
+select is((select count(*) from public.notes where jar_id = (select id from mb)), 0::bigint, 'leaver-author: cannot read own note after leaving');
+select set_config('role', 'postgres', true);
+update public.notes set opens_at = now() - interval '1 second' where jar_id = (select id from mb);
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select count(*) from public.notes where jar_id = (select id from mb)), 0::bigint, 'leaver-author: still cannot after the opening');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select ok((select count(*) from public.notes where jar_id = (select id from mb)) >= 1, 'leaver-author: the others still read it after the opening');
+select is((select count(*) from public.jar_streaks((select id from mb)) where display_name = 'Bob'), 0::bigint, 'streaks: a leaver is not listed');
+select is((select count(*) from public.jar_streaks((select id from mb)) where display_name = 'Alice'), 1::bigint, 'streaks: the others still are');
 
 -- leave and return
 select tt.login('a0000000-0000-0000-0000-000000000002');

@@ -9,7 +9,7 @@ Needs Docker. Ports are in the 55320-55329 range so it can run beside other Supa
 ```sh
 supabase start        # first run pulls images
 supabase db reset     # re-applies every migration to a clean database
-supabase test db      # runs the pgTAP tests (223 checks)
+supabase test db      # runs the pgTAP tests (229 checks)
 supabase stop
 ```
 

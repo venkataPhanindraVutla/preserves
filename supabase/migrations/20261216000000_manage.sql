@@ -155,12 +155,32 @@ begin
         and n.created_at > now() - interval '7 days')
     from profiles p
     where p.id in (select m.user_id from jar_members m where m.jar_id = p_jar_id
-                   union select c.user_id from circle_members c where c.circle_id = v_circle);
+                   union select c.user_id from circle_members c where c.circle_id = v_circle
+                   and not exists (select 1 from jar_leaves l where l.jar_id = p_jar_id and l.user_id = c.user_id));
 end $$;
+
+-- Someone who left a jar loses their own notes in it too. (Leaving the whole circle keeps the old rule: own opened notes stay readable.)
+create or replace function public.note_readable(n notes, p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select (n.author_id = p_user and not exists (select 1 from jar_leaves l where l.jar_id = n.jar_id and l.user_id = p_user) and (now() < n.created_at + interval '24 hours' or now() >= n.opens_at))
+      or (now() >= n.opens_at and is_jar_member(n.jar_id, p_user)
+          and exists (select 1 from jars j where j.id = n.jar_id and j.visibility <> 'private'))
+$$;
+
+create function public.has_left_jar(p_jar uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from jar_leaves where jar_id = p_jar and user_id = p_user)
+$$;
+
+drop policy notes_read on public.notes;
+create policy notes_read on public.notes for select to authenticated using (
+  (author_id = auth.uid() and not public.has_left_jar(jar_id, auth.uid()) and (now() < created_at + interval '24 hours' or now() >= opens_at))
+  or (now() >= opens_at and public.is_jar_member(jar_id, auth.uid())
+      and exists (select 1 from public.jars j where j.id = notes.jar_id and j.visibility <> 'private')));
 
 revoke execute on function public.is_jar_member(uuid, uuid), public.create_jar(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.is_jar_member(uuid, uuid), public.create_jar(uuid, text, text) to authenticated;
-revoke execute on function public.my_jars(), public.leave_jar(uuid), public.rename_jar(uuid, text), public.rename_circle(uuid, text),
+revoke execute on function public.has_left_jar(uuid, uuid), public.my_jars(), public.leave_jar(uuid), public.rename_jar(uuid, text), public.rename_circle(uuid, text),
   public.remove_circle_member(uuid, uuid), public.new_circle_code(uuid), public.delete_circle(uuid) from public, anon, authenticated;
-grant execute on function public.my_jars(), public.leave_jar(uuid), public.rename_jar(uuid, text), public.rename_circle(uuid, text),
+grant execute on function public.has_left_jar(uuid, uuid), public.my_jars(), public.leave_jar(uuid), public.rename_jar(uuid, text), public.rename_circle(uuid, text),
   public.remove_circle_member(uuid, uuid), public.new_circle_code(uuid), public.delete_circle(uuid) to authenticated;
