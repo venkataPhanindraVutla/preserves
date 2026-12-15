@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(209);
+select plan(223);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -373,6 +373,32 @@ select is((select count(*) from public.my_jars() where id = (select id from mpb2
 select tt.login('a0000000-0000-0000-0000-000000000003');
 select is(tt.d('c1000000-0000-0000-0000-000000000002', (select id from mpa), 'mine here'), 'dropped', 'manage: cara drops in alice''s private jar');
 select is((select count(*) from public.my_jars() where id = (select id from mpa)), 1::bigint, 'my_jars: a private jar with my note is listed');
+
+-- rolling 7-day waiting rule
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table mb as select * from public.create_jar((select id from cm), 'beauty', 'circle');
+select set_config('role', 'postgres', true);
+insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values
+  ('c1000000-0000-0000-0000-000000000010', (select id from mb), 'a0000000-0000-0000-0000-000000000002', now() - interval '6 days', now() + interval '1 day', 'six'),
+  ('c1000000-0000-0000-0000-000000000011', (select id from mb), 'a0000000-0000-0000-0000-000000000003', now() - interval '8 days', now() + interval '1 day', 'eight'),
+  ('c1000000-0000-0000-0000-000000000012', (select id from mpb2), 'a0000000-0000-0000-0000-000000000002', now() - interval '1 day', now() + interval '1 day', 'private');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select ok((select my_dropped from public.my_jars() where id = (select id from mb)), 'waiting: a note 6 days ago counts as dropped');
+select is((select my_last_note from public.my_jars() where id = (select id from mb)), now() - interval '6 days', 'my_jars: my_last_note is my newest note');
+select ok((select dropped_this_week from public.jar_summary((select id from mb))), 'waiting: jar_summary agrees');
+select is(tt.d('c1000000-0000-0000-0000-000000000013', (select id from mb), 'second'), 'dropped', 'waiting: a second note is not blocked');
+select is((select member_count from public.my_jars() where id = (select id from mpb2)), 1, 'my_jars: a private jar has one member');
+select is((select dropped_count from public.my_jars() where id = (select id from mpb2)), 1, 'my_jars: private dropped_count is mine');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select ok(not (select my_dropped from public.my_jars() where id = (select id from mb)), 'waiting: a note 8 days ago does not count');
+select is((select my_last_note from public.my_jars() where id = (select id from mb)), now() - interval '8 days', 'my_jars: my_last_note can be old');
+select ok(not (select dropped_this_week from public.jar_summary((select id from mb))), 'waiting: jar_summary 8 days is waiting');
+select is((select dropped_this_week from public.jar_streaks((select id from mb)) where display_name = 'Bob'), true, 'streaks: 6 days ago counts');
+select is((select dropped_this_week from public.jar_streaks((select id from mb)) where display_name = 'Cara'), false, 'streaks: 8 days ago does not');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select my_last_note from public.my_jars() where id = (select id from mb)), null, 'my_jars: no note means null my_last_note');
+select is((select dropped_count from public.my_jars() where id = (select id from mb)), 1, 'my_jars: dropped_count counts members with a recent note');
+select is((select dropped_count from public.my_jars() where id = (select id from mpa)), 0, 'my_jars: private dropped_count ignores others');
 
 -- leave and return
 select tt.login('a0000000-0000-0000-0000-000000000002');

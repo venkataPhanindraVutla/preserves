@@ -1,3 +1,4 @@
+-- Waiting means no note from me in the last 7 days (rolling), here and in jar_summary / jar_streaks.
 -- Manage: leave a jar, rename jars and circles, rotate a circle's code, remove members, delete circles, list my jars.
 
 create table public.jar_leaves (
@@ -38,20 +39,23 @@ end $$;
 
 create function public.my_jars() returns table (id uuid, circle_id uuid, circle_name text, kind_key text, visibility text,
   name text, code text, created_by uuid, member_count int, dropped_count int, my_dropped boolean,
-  next_opening timestamptz, partner_name text)
+  next_opening timestamptz, partner_name text, my_last_note timestamptz)
 language sql stable security definer set search_path = public as $$
   select j.id, j.circle_id, c.name, j.kind_key, j.visibility, j.name, j.code, j.created_by,
-    (case when j.visibility = 'duo'
+    (case when j.visibility = 'private' then 1
+      when j.visibility = 'duo'
       then (select count(*) from jar_members m where m.jar_id = j.id)
       else (select count(*) from circle_members m where m.circle_id = j.circle_id
             and not exists (select 1 from jar_leaves l where l.jar_id = j.id and l.user_id = m.user_id)) end)::int,
     (select count(distinct n.author_id) from notes n where n.jar_id = j.id and is_jar_member(j.id, n.author_id)
-       and date_trunc('week', n.created_at at time zone 'Asia/Kolkata') = date_trunc('week', now() at time zone 'Asia/Kolkata'))::int,
+       and (j.visibility <> 'private' or n.author_id = auth.uid())
+       and n.created_at > now() - interval '7 days')::int,
     exists (select 1 from notes n where n.jar_id = j.id and n.author_id = auth.uid()
-       and date_trunc('week', n.created_at at time zone 'Asia/Kolkata') = date_trunc('week', now() at time zone 'Asia/Kolkata')),
+       and n.created_at > now() - interval '7 days'),
     jar_next_opening(greatest(now(), jar_start())),
     (select p.display_name from jar_members m join profiles p on p.id = m.user_id
-       where j.visibility = 'duo' and m.jar_id = j.id and m.user_id <> auth.uid() limit 1)
+       where j.visibility = 'duo' and m.jar_id = j.id and m.user_id <> auth.uid() limit 1),
+    (select max(n.created_at) from notes n where n.jar_id = j.id and n.author_id = auth.uid())
   from jars j left join circles c on c.id = j.circle_id
   where is_jar_member(j.id, auth.uid())
     and (j.visibility <> 'private' or j.created_by = auth.uid()
@@ -117,6 +121,41 @@ begin
   if not exists (select 1 from circles where id = p_circle and created_by = auth.uid()) then raise exception 'not_maker'; end if;
   if exists (select 1 from notes n join jars j on j.id = n.jar_id where j.circle_id = p_circle) then raise exception 'has_notes'; end if;
   delete from circles where id = p_circle;
+end $$;
+
+create or replace function public.jar_summary(p_jar_id uuid)
+returns table (my_notes int, total_notes int, my_weeks int, dropped_this_week boolean, next_opening timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare v_me uuid := auth.uid(); v_private boolean;
+begin
+  if v_me is null or not is_jar_member(p_jar_id, v_me) then raise exception 'not_member'; end if;
+  select visibility = 'private' into v_private from jars where id = p_jar_id;
+  return query select
+    (select count(*)::int from notes n where n.jar_id = p_jar_id and n.author_id = v_me),
+    (select count(*)::int from notes n where n.jar_id = p_jar_id and (not v_private or n.author_id = v_me)),
+    (select count(distinct date_trunc('week', n.created_at at time zone 'Asia/Kolkata'))::int
+       from notes n where n.jar_id = p_jar_id and n.author_id = v_me),
+    exists (select 1 from notes n where n.jar_id = p_jar_id and n.author_id = v_me
+       and n.created_at > now() - interval '7 days'),
+    jar_next_opening(now());
+end $$;
+
+create or replace function public.jar_streaks(p_jar_id uuid)
+returns table (user_id uuid, display_name text, avatar text, dropped_this_week boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare v_circle uuid;
+begin
+  if auth.uid() is null or not is_jar_member(p_jar_id, auth.uid()) then raise exception 'not_member'; end if;
+  select circle_id into v_circle from jars where id = p_jar_id;
+  return query
+    select p.id, p.display_name, p.avatar,
+      exists (select 1 from notes n where n.jar_id = p_jar_id and n.author_id = p.id
+        and n.created_at > now() - interval '7 days')
+    from profiles p
+    where p.id in (select m.user_id from jar_members m where m.jar_id = p_jar_id
+                   union select c.user_id from circle_members c where c.circle_id = v_circle);
 end $$;
 
 revoke execute on function public.is_jar_member(uuid, uuid), public.create_jar(uuid, text, text) from public, anon, authenticated;
