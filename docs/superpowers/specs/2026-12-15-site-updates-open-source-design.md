@@ -9,7 +9,7 @@ The owner wants to hand friends one link: a website that says what Preserves is,
 ## Goals
 
 - A website on GitHub Pages at `https://venkataphanindravutla.github.io/preserves/`, every page a real web page in one style (not GitHub docs or a wiki):
-  - **Home** (landing): what Preserves is, real photos next to real app screens, editorial layout, Download.
+  - **Home** (landing): what Preserves is, real app screens and the app's own jar art, editorial layout, Download. No photos (owner, 2026-12-15).
   - **Install & update**: Android steps, including "allow installs from your browser" and, for updates, "allow installs from Preserves". iPhone isn't supported yet.
   - **How it works**: jars, circles, duos, the two opening days (30 June and 31 December, 8 pm IST), notes, invites, leaving.
   - **Privacy**: what's stored, who can read what and when, deleting your account, that the code is open.
@@ -25,7 +25,7 @@ Play Store, iPhone app, silent background installs (Android forbids them for sid
 ## Anti-goals (a failure even if it works)
 
 - The signing key, database password or access token ever reaching GitHub, or a backup of friends' notes becoming downloadable from a public repo.
-- A landing page that looks like a template or flat clip-art (owner's bar: real photos, editorial layout).
+- A landing page that looks like a template or flat clip-art. Its richness comes from the real app screens, the app's own glass-jar art and its colours, in an editorial layout.
 - Breaking invites already sent with `app.jar://` links.
 - An update that installs something not signed by the owner's key. Android already refuses an update signed by a different key; the app does not weaken that.
 
@@ -44,7 +44,7 @@ Play Store, iPhone app, silent background installs (Android forbids them for sid
 - The site lives at `…github.io/preserves/`.
 - Make the repo public.
 - Real web pages, no GitHub docs.
-- The landing page uses photos plus app screens.
+- The landing page uses app screens and the app's own art; no photos (changed from "photos + app screens" on 2026-12-15).
 - MIT license.
 - The project is presented as open source.
 
@@ -95,20 +95,18 @@ Play Store, iPhone app, silent background installs (Android forbids them for sid
 
 - Files live in `site/`:
   - `index.html`, `install.html`, `how-it-works.html`, `privacy.html`, `p/index.html` (invite), `404.html`; the old `web/` folder is removed (it was never published).
-  - `assets/` for CSS, photos and screenshots.
+  - `assets/` for CSS, the jar art and screenshots.
 - There is one shared stylesheet built on the app's palette and type: the cream theme and jar colours from `JarTheme`, adapted for the web, with no web fonts loaded from third parties.
 - **Landing structure:**
-  1. A hero with a real photo (friends, handwritten notes, a glass jar) and the line "Notes for your friends, sealed till 30 June."
+  1. A hero with the app's glass jar art filling with notes beside a phone showing Home, and the line "Notes for your friends, sealed till 30 June."
   2. How it works in three steps, each with an app screen.
   3. The two opening days.
   4. Circles and duos.
   5. A short privacy promise.
   6. The Download button and an Install link.
   7. A footer: "Open source · MIT · View the code".
-- **Photos** are free-licence (Unsplash or Pexels licence), stored in the repo, with credits on the Privacy/credits section. They are resized to ≤ 200 KB each and carry `alt` text.
 - **App screens** are real screenshots taken by the builder from the app on the Android emulator on this Mac (never the owner's phone), signed in to the local Supabase stack with made-up sample friends and notes, framed as phones.
-- **Photos:** the builder proposes specific Unsplash or Pexels photos (link, photographer, licence) in the mockup; nothing is downloaded until the owner approves them, and only those files are downloaded.
-- The mockup is a gate: building the site waits for the owner's approval of the mockups and photos.
+- The mockup is a gate: building the site waits for the owner's approval of the mockups.
 - **Accessibility:** semantic HTML, contrast AA, a keyboard focus style, and `prefers-reduced-motion` respected.
 - The layout is responsive and phone-first, since friends open it from chat.
 - A Pages workflow `.github/workflows/pages.yml` deploys `site/` on every push to main that touches `site/**`.
@@ -150,4 +148,4 @@ Play Store, iPhone app, silent background installs (Android forbids them for sid
 
 ## Left to the builder
 
-The exact copy within the stated facts, CSS details, photo choice within the brief (shown in the mockup), how updater progress is drawn, and test structure.
+The exact copy within the stated facts, CSS details within the approved mockup, how updater progress is drawn, and test structure.
