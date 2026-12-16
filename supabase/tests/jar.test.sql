@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(358);
+select plan(363);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -39,17 +39,13 @@ select is((select avatar from public.profiles where id = 'a0000000-0000-0000-000
 
 -- kinds seed -------------------------------------------------------------
 select is((select count(*) from public.jar_kinds), 8::bigint, 'kinds: eight seeded');
-select is((select array_agg(key order by key) from public.jar_kinds where allows_photo), array['beauty','firsts','places'], 'kinds: photo kinds');
-select is((select array_agg(key) from public.jar_kinds where allows_link), array['songs'], 'kinds: only songs allows links');
-select is((select array_agg(key) from public.jar_kinds where allows_place), array['places'], 'kinds: only places allows places');
-select is((select array_agg(key order by key) from public.jar_kinds where max_body = 10000), array['letters'], 'kinds: only letters is long');
-select is((select count(*) from public.jar_kinds where key = 'out_of_context' and not (allows_photo or allows_link or allows_place)), 1::bigint, 'kinds: out_of_context is text only');
+select is((select count(*) from public.jar_kinds where allows_photo and allows_link and allows_place and max_body = 10000), 8::bigint, 'kinds: every jar takes a photo, a link, a place and long words');
 
 -- next opening -----------------------------------------------------------
-select is(public.jar_next_opening('2027-01-01 00:00+05:30'), '2027-06-30 20:00+05:30'::timestamptz, 'next opening: new year -> June');
-select is(public.jar_next_opening('2027-06-30 19:59+05:30'), '2027-06-30 20:00+05:30'::timestamptz, 'next opening: a minute before June');
-select is(public.jar_next_opening('2027-06-30 20:00+05:30'), '2027-12-31 20:00+05:30'::timestamptz, 'next opening: exactly June is strictly after -> December');
-select is(public.jar_next_opening('2027-12-31 20:00+05:30'), '2028-06-30 20:00+05:30'::timestamptz, 'next opening: exactly December -> next June');
+select is(public.jar_next_opening('2026-12-31 19:59+05:30'), '2026-12-31 20:00+05:30'::timestamptz, 'next opening: a minute before');
+select is(public.jar_next_opening('2026-12-31 20:00+05:30'), '2027-12-31 20:00+05:30'::timestamptz, 'next opening: exactly December is strictly after -> next December');
+select is(public.jar_next_opening('2027-01-01 00:00+05:30'), '2027-12-31 20:00+05:30'::timestamptz, 'next opening: new year -> December, not June');
+select is(public.jar_next_opening('2027-12-31 22:00+05:30'), '2028-12-31 20:00+05:30'::timestamptz, 'next opening: late on the last evening -> next year');
 
 -- circles ------------------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000001');
@@ -158,19 +154,23 @@ create temp table jsong as select * from public.create_jar((select id from circ)
 create temp table jplace as select * from public.create_jar((select id from circ), 'places', 'circle');
 create temp table jless as select * from public.create_jar((select id from circ), 'lessons', 'circle');
 create temp table jlet as select * from public.create_jar((select id from circ), 'letters', 'private');
-select is(tt.d('f0000000-0000-0000-0000-000000000021', (select id from jc), 'x', p_link => 'https://x.in'), 'invalid', 'kind rules: link in beauty');
+select is(tt.d('f0000000-0000-0000-0000-000000000021', (select id from jless), 'x', p_link => 'https://x.in'), 'dropped', 'kind rules: link in lessons');
 select is(tt.d('f0000000-0000-0000-0000-000000000022', (select id from jsong), 'x', p_link => 'ftp://x'), 'invalid', 'kind rules: ftp link in songs');
 select is(tt.d('f0000000-0000-0000-0000-000000000023', (select id from jsong), null, p_link => 'https://x.in/s'), 'dropped', 'kind rules: https link in songs');
 select is(tt.d('f0000000-0000-0000-0000-000000000024', (select id from jplace), 'x', p_place => 'Cafe'), 'invalid', 'kind rules: place without lat/lng');
 select is(tt.d('f0000000-0000-0000-0000-000000000025', (select id from jplace), 'x', p_lat => 17.4, p_lng => 78.4), 'invalid', 'kind rules: place without a name');
 select is(tt.d('f0000000-0000-0000-0000-000000000026', (select id from jplace), null, p_place => 'Cafe', p_lat => 17.4, p_lng => 78.4), 'dropped', 'kind rules: full place');
+select is(tt.d('f0000000-0000-0000-0000-0000000000a1', (select id from jplace), 'only words'), 'dropped', 'kind rules: a places jar takes words alone');
+select is(tt.d('f0000000-0000-0000-0000-0000000000a2', (select id from jless), 'x', p_place => 'Cafe', p_lat => 17.4, p_lng => 78.4, p_link => 'https://x.in'), 'dropped', 'kind rules: words, place and link together in lessons');
+select is(tt.d('f0000000-0000-0000-0000-0000000000a3', (select id from jc), 'x', p_place => 'Cafe'), 'invalid', 'kind rules: half a place in beauty');
+select is(tt.d('f0000000-0000-0000-0000-0000000000a4', (select id from jc), 'x', p_place => '  ', p_lat => 17.4, p_lng => 78.4), 'invalid', 'kind rules: a blank place name');
 select is(tt.d('f0000000-0000-0000-0000-000000000027', (select id from jc), null), 'invalid', 'kind rules: empty note');
 select is(tt.d('f0000000-0000-0000-0000-000000000028', (select id from jc), '   '), 'invalid', 'kind rules: blank note');
-select is(tt.d('f0000000-0000-0000-0000-000000000029', (select id from jless), repeat('x', 2001)), 'invalid', 'kind rules: 2001 characters in lessons');
-select is(tt.d('f0000000-0000-0000-0000-00000000002a', (select id from jless), repeat('x', 2000)), 'dropped', 'kind rules: 2000 characters in lessons');
+select is(tt.d('f0000000-0000-0000-0000-000000000029', (select id from jless), repeat('x', 10001)), 'invalid', 'kind rules: 10001 characters in lessons');
+select is(tt.d('f0000000-0000-0000-0000-00000000002a', (select id from jless), repeat('x', 10000)), 'dropped', 'kind rules: 10000 characters in lessons');
 select is(tt.d('f0000000-0000-0000-0000-00000000002b', (select id from jlet), repeat('x', 10000)), 'dropped', 'kind rules: 10000 characters in letters');
 select is(tt.d('f0000000-0000-0000-0000-00000000002c', (select id from jlet), repeat('x', 10001)), 'invalid', 'kind rules: 10001 characters in letters');
-select is(tt.d('f0000000-0000-0000-0000-00000000002d', (select id from jless), 'x', p_photo => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002d/photo.jpg'), 'invalid', 'kind rules: photo in lessons');
+select is(tt.d('f0000000-0000-0000-0000-00000000002d', (select id from jless), 'x', p_photo => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002d/photo.jpg'), 'dropped', 'kind rules: photo in lessons');
 select is(tt.d('f0000000-0000-0000-0000-00000000002e', (select id from jc), 'x', p_photo => 'a0000000-0000-0000-0000-000000000002/f0000000-0000-0000-0000-00000000002e/photo.jpg'), 'invalid', 'kind rules: photo path in someone else''s folder');
 select is(tt.d('f0000000-0000-0000-0000-00000000002f', (select id from jc), 'x', p_photo => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002f/photo.jpg', p_voice => 'a0000000-0000-0000-0000-000000000001/f0000000-0000-0000-0000-00000000002f/voice.m4a'), 'dropped', 'kind rules: photo and voice at the standard paths');
 
@@ -191,8 +191,8 @@ select tt.d('f0000000-0000-0000-0000-000000000030', (select id from jd), 'd fres
 
 select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000001'), 1::bigint, 'author sees within 24h: select');
 select is(tt.changed($$ update public.notes set body = 'edited' where id = 'f0000000-0000-0000-0000-000000000001' $$), 1::bigint, 'author sees within 24h: update');
-select throws_ok($$ update public.notes set body = repeat('x', 2001) where id = 'f0000000-0000-0000-0000-000000000001' $$, 'P0001', 'invalid_note', 'author sees within 24h: update still obeys the kind limits');
-select throws_ok($$ update public.notes set link_url = 'https://x.in' where id = 'f0000000-0000-0000-0000-000000000001' $$, 'P0001', 'invalid_note', 'author sees within 24h: update cannot add a link to beauty');
+select throws_ok($$ update public.notes set body = repeat('x', 10001) where id = 'f0000000-0000-0000-0000-000000000001' $$, 'P0001', 'invalid_note', 'author sees within 24h: update still obeys the kind limits');
+select throws_ok($$ update public.notes set link_url = 'ftp://x.in' where id = 'f0000000-0000-0000-0000-000000000001' $$, 'P0001', 'invalid_note', 'author sees within 24h: update cannot add a link that is not a web link');
 select is((select count(*) from public.notes where id = 'f0000000-0000-0000-0000-000000000002'), 0::bigint, 'sealed after 24h: author gets 0 rows');
 select is(tt.changed($$ update public.notes set body = 'peek' where id = 'f0000000-0000-0000-0000-000000000002' $$), 0::bigint, 'sealed after 24h: update changes 0 rows');
 select is(tt.changed($$ delete from public.notes where id = 'f0000000-0000-0000-0000-000000000002' $$), 0::bigint, 'sealed after 24h: delete changes 0 rows');
@@ -729,6 +729,32 @@ select is(tt.d('c1000000-0000-0000-0000-000000000042', (select id from mpe), 'mi
 select lives_ok(format('select public.delete_circle(%L)', (select id from cempty)), 'delete_circle: an empty circle is deleted');
 select is((select count(*) from public.circles where id = (select id from cempty)), 0::bigint, 'delete_circle: gone');
 select is((select count(*) from public.my_jars() where id = (select id from mpe)), 1::bigint, 'delete_circle: a personal jar outlives the group');
+
+-- my_openings: every opening I can read, one row each -------------------------------
+reset role;
+insert into auth.users (id, email) values ('a0000000-0000-0000-0000-0000000000e1', 'op1@test.in'), ('a0000000-0000-0000-0000-0000000000e2', 'op2@test.in'), ('a0000000-0000-0000-0000-0000000000e3', 'op3@test.in');
+select tt.login('a0000000-0000-0000-0000-0000000000e1');
+create temp table oduo as select * from public.create_duo('beauty', null, 'Us');
+create temp table omine as select * from public.create_jar(null, 'beauty', 'private', 'Mine');
+select is((select count(*) from public.my_openings()), 0::bigint, 'my_openings: nothing before anything has opened');
+select tt.login('a0000000-0000-0000-0000-0000000000e2');
+select public.join_jar((select code from oduo));
+reset role;
+insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values
+  ('0e000000-0000-0000-0000-000000000001', (select id from oduo), 'a0000000-0000-0000-0000-0000000000e1', '2024-05-01', '2024-12-31 20:00+05:30', 'a'),
+  ('0e000000-0000-0000-0000-000000000002', (select id from oduo), 'a0000000-0000-0000-0000-0000000000e2', '2024-05-01', '2024-12-31 20:00+05:30', 'b'),
+  ('0e000000-0000-0000-0000-000000000003', (select id from oduo), 'a0000000-0000-0000-0000-0000000000e2', '2025-05-01', '2025-12-31 20:00+05:30', 'c'),
+  ('0e000000-0000-0000-0000-000000000004', (select id from omine), 'a0000000-0000-0000-0000-0000000000e1', '2025-05-01', '2025-12-31 20:00+05:30', 'd'),
+  ('0e000000-0000-0000-0000-000000000005', (select id from omine), 'a0000000-0000-0000-0000-0000000000e1', now() - interval '3 days', now() + interval '9 days', 'sealed');
+select tt.login('a0000000-0000-0000-0000-0000000000e1');
+select results_eq($$ select jar_id = (select id from oduo), opened_at, notes from public.my_openings() order by opened_at, notes desc, 1 $$,
+  $$ values (true, '2024-12-31 20:00+05:30'::timestamptz, 2), (false, '2025-12-31 20:00+05:30', 1), (true, '2025-12-31 20:00+05:30', 1) $$, 'my_openings: each year of each jar, sealed ones left out');
+select tt.login('a0000000-0000-0000-0000-0000000000e2');
+select is((select array_agg(notes order by opened_at) from public.my_openings()), array[2, 1], 'my_openings: a friend sees the shared jar, not my own one');
+select tt.login('a0000000-0000-0000-0000-0000000000e3');
+select is((select count(*) from public.my_openings()), 0::bigint, 'my_openings: nothing for someone in neither');
+select set_config('role', 'postgres', true);
+select ok(has_function_privilege('authenticated', 'public.my_openings()', 'execute') and not has_function_privilege('anon', 'public.my_openings()', 'execute'), 'my_openings: signed-in users only');
 
 -- no anon access
 select set_config('role', 'postgres', true);
