@@ -6,9 +6,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import app.jar.circle.Circle
-import app.jar.circle.Member
 import app.jar.jar.Invite
-import app.jar.jar.Jar
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -18,7 +16,7 @@ sealed interface Route {
     @Serializable data object Home : Route
     @Serializable data object Profile : Route
     @Serializable data class CircleR(val circle: Circle) : Route
-    @Serializable data class NewJar(val circle: Circle?, val jars: List<Jar>, val mates: List<Member>) : Route
+    @Serializable data class NewJar(val circle: Circle?) : Route
     @Serializable data class JoinCircle(val invite: Invite.Circle) : Route
     @Serializable data class JoinDuo(val invite: Invite.Duo) : Route
     /** `jar/{jarId}`: the jar screen is Task 9. */

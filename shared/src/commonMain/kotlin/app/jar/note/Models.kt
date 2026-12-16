@@ -17,8 +17,10 @@ data class EditableNote(
     val lng: Double? = null,
     @SerialName("photo_path") val photoPath: String? = null,
     @SerialName("voice_path") val voicePath: String? = null,
+    @SerialName("opens_at") val opensAt: Instant? = null,
 ) {
-    val sealsAt get() = createdAt + 24.hours
+    /** The end of its 24 hours, or the opening when that comes first. */
+    val sealsAt get() = createdAt.plus(24.hours).let { if (opensAt != null && opensAt < it) opensAt else it }
 }
 
 enum class DropResult { Dropped, AlreadyDropped, NotMember, NotStarted, Invalid }

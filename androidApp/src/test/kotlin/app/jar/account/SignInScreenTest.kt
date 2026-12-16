@@ -1,9 +1,17 @@
 package app.jar.account
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
 import app.jar.ui.theme.JarTheme
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import org.robolectric.annotation.GraphicsMode
 
 private class WrongCodeAuth : AuthRepository {
     override val signedInUserId = MutableStateFlow<String?>(null)
@@ -56,5 +65,19 @@ class SignInScreenTest {
         rule.onNodeWithText("Continue with Google").assertExists()
         rule.onNodeWithText("Email me an 8-digit code").assertExists()
         rule.onNodeWithText("No passwords to remember.").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun aTypedCodeIsWholeInItsBoxesAtTheLargestText() {
+        rule.setContent {
+            JarTheme { SignInContent(SignInState.CodeSent("asha@example.com", 0L), 0L, onGoogle = {}, onSendCode = {}, onVerify = {}, onResend = {}, onChangeEmail = {}) }
+        }
+        rule.onNode(hasSetTextAction()).performTextInput("8")
+        val digit = mutableListOf<TextLayoutResult>()
+        rule.onNode(hasText("8") and !hasSetTextAction(), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(digit) }
+        assertFalse(digit.single().didOverflowHeight)
+        assertTrue(digit.single().run { multiParagraph.maxIntrinsicWidth <= layoutInput.constraints.maxWidth })
     }
 }

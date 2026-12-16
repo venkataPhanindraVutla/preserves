@@ -35,6 +35,12 @@ val LocalHazeState = compositionLocalOf<HazeState?> { null }
 val PaneShape = RoundedCornerShape(JarDims.pane)
 val CardShape = RoundedCornerShape(JarDims.card)
 val PillShape = RoundedCornerShape(percent = 50)
+val RowShape = RoundedCornerShape(18.dp)
+
+/** A plain paper card with a hairline edge, for rows that only hold text and a button. */
+@Composable
+fun Modifier.paperCard(shape: Shape = RowShape): Modifier =
+    clip(shape).background(Jar.colors.paper, shape).border(1.dp, Jar.colors.ink.copy(alpha = 0.14f), shape)
 
 /** The glass recipe: 135 degree white 66% to 20% fill, 1 dp edge plus a top highlight, shadow 0/14/34 ink 13%, blur 26. */
 @Composable

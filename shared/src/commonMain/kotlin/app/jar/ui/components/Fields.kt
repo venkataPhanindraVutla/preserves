@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -26,15 +26,17 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.jar.ui.theme.Jar
 import app.jar.account.CODE_LENGTH
 import app.jar.ui.theme.JarDims
 
-private val FieldShape = RoundedCornerShape(16.dp)
+private val FieldShape = RoundedCornerShape(14.dp)
 
-/** A paper field with a caps label above it. [label] is also its accessibility name. */
+/** A paper field with a small label above it. [label] is also its accessibility name. */
 @Composable
 fun JarField(
     value: String,
@@ -42,26 +44,28 @@ fun JarField(
     label: String,
     modifier: Modifier = Modifier,
     error: String? = null,
+    textStyle: TextStyle = Jar.type.body,
+    singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val c = Jar.colors
     var focused by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label.uppercase(), style = Jar.type.label.copy(color = c.inkMuted))
+        Text(label, style = Jar.type.small.copy(color = c.inkMuted, fontWeight = FontWeight.SemiBold))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = Jar.type.body,
+            singleLine = singleLine,
+            textStyle = textStyle,
             cursorBrush = SolidColor(c.ink),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            modifier = Modifier.fillMaxWidth().height(JarDims.touch + 4.dp).onFocusChanged { focused = it.isFocused }
+            modifier = Modifier.fillMaxWidth().heightIn(min = JarDims.touch + 2.dp).onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label; if (error != null) error(error) },
             decorationBox = { inner ->
                 Box(
-                    Modifier.background(c.paper, FieldShape).border(if (focused) 2.dp else 1.dp, if (error != null) c.terracotta else if (focused) c.ink else c.inkMuted, FieldShape).padding(horizontal = 16.dp),
+                    Modifier.background(c.paper, FieldShape).border(if (focused) 2.dp else 1.dp, if (error != null) c.terracotta else if (focused) c.ink else c.inkMuted, FieldShape).padding(horizontal = 14.dp, vertical = 6.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) { inner() }
             },
@@ -86,7 +90,7 @@ fun CodeBoxes(value: String, onValueChange: (String) -> Unit, description: Strin
                 repeat(CODE_LENGTH) { i ->
                     val active = i == value.length.coerceAtMost(CODE_LENGTH - 1)
                     Box(
-                        Modifier.weight(1f).height(JarDims.button).background(c.paper, FieldShape)
+                        Modifier.weight(1f).heightIn(min = JarDims.button).background(c.paper, FieldShape)
                             .border(if (active) 2.dp else 1.dp, if (error) c.terracotta else if (active) c.ink else c.inkMuted, FieldShape),
                         contentAlignment = Alignment.Center,
                     ) { Text(value.getOrNull(i)?.toString().orEmpty(), style = Jar.type.number, textAlign = TextAlign.Center) }

@@ -25,6 +25,9 @@ private class MemDrafts : DraftStore {
     override suspend fun all() = emptyList<NoteDraft>()
     override suspend fun remove(id: String) {}
     override suspend fun readFile(name: String) = ByteArray(0)
+    override suspend fun saveDelete(d: NoteDelete) {}
+    override suspend fun deletes() = emptyList<NoteDelete>()
+    override suspend fun removeDelete(id: String) {}
     override suspend fun clear() {}
 }
 

@@ -7,16 +7,36 @@ import java.io.File
 
 /**
  * `{root}/{id}/draft.json` plus the draft's photo and voice files in the same folder, so everything survives
- * process death. A file name is relative to [root], e.g. `{id}/photo.jpg`.
+ * process death. A file name is relative to [root], e.g. `{id}/photo.jpg`. `{root}/deletes/{id}.json` is a note to be deleted.
  */
 class FileDraftStore(private val root: File) : DraftStore {
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun save(d: NoteDraft) = withContext(Dispatchers.IO) {
-        val dir = File(root, d.id).apply { mkdirs() }
-        // Write beside, then rename: a crash mid-write leaves the old draft, not a broken one.
-        val tmp = File(dir, "draft.json.tmp").apply { writeText(json.encodeToString(NoteDraft.serializer(), d)) }
-        check(tmp.renameTo(File(dir, "draft.json"))) { "could not save draft" }
+        write(File(root, d.id), "draft.json", json.encodeToString(NoteDraft.serializer(), d))
+    }
+
+    private fun write(dir: File, name: String, text: String) {
+        dir.mkdirs()
+        // Write beside, then rename: a crash mid-write leaves the old file, not a broken one.
+        val tmp = File(dir, "$name.tmp").apply { writeText(text) }
+        check(tmp.renameTo(File(dir, name))) { "could not save $name" }
+    }
+
+    private val deletes = File(root, "deletes")
+
+    override suspend fun saveDelete(d: NoteDelete) = withContext(Dispatchers.IO) {
+        write(deletes, inside(File(deletes, "${d.note.id}.json")).name, json.encodeToString(NoteDelete.serializer(), d))
+    }
+
+    override suspend fun deletes(): List<NoteDelete> = withContext(Dispatchers.IO) {
+        deletes.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull { f ->
+            runCatching { json.decodeFromString(NoteDelete.serializer(), f.readText()) }.getOrNull()
+        }.sortedBy { it.note.createdAt }
+    }
+
+    override suspend fun removeDelete(id: String) {
+        withContext(Dispatchers.IO) { inside(File(deletes, "$id.json")).delete() }
     }
 
     override suspend fun all(): List<NoteDraft> = withContext(Dispatchers.IO) {

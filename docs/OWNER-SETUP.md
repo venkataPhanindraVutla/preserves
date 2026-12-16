@@ -80,7 +80,7 @@ The backup artifact is **not encrypted**: it holds every friend's notes and medi
 After a green first run:
 
 1. Download the `jar-backup-<date>` artifact from that run and unzip it to get the `.tar.gz`.
-2. Start the local stack (`supabase start`) and run `scripts/restore-check.sh path/to/jar-backup-<date>.tar.gz`. It wipes the local stack's data, restores the backup into it and prints row counts (notes, circles, jars, jar_members, profiles) and the object count per bucket. Compare them with the dashboard.
+2. Start the local stack (`supabase start`) and run `scripts/restore-check.sh path/to/jar-backup-<date>.tar.gz`. It wipes the local stack's data, restores the backup into it and prints row counts (notes, circles, jars, jar_members, profiles) and the object count per bucket. Compare them with the dashboard. A backup made before the names migration (`20261219000000`) needs the steps in "Restoring an older backup" below.
 
 To try the scripts without the hosted project: `supabase start`, load `supabase/seed-check.sql`, run `BACKUP_STORAGE=yes scripts/backup.sh --local`, then `scripts/restore-check.sh` on the result. Without `BACKUP_STORAGE=yes` a weekday run holds the database only, and restore-check reports the media as missing.
 
@@ -97,6 +97,23 @@ The tarball holds `data.sql` (public and auth data), the `storage/` files, and `
 5. Upload the files from the newest Sunday backup with `supabase storage cp --experimental --remote=<ref> -r storage/photos/. ss:///photos`, and the same for `voice`. Notes written after that Sunday keep their text but lose their media.
 
 `scripts/restore-check.sh` does exactly this against the local stack.
+
+### Restoring an older backup
+
+A backup made before `20261219000000_names.sql` was applied to the live project does not load into today's tables. Its "just me" jars still belong to a group, so the load stops with an error. Build the tables as they were, load the backup, then apply the rest: the last step turns the old jars into today's.
+
+On the local stack:
+
+1. `supabase db reset --local --version 20261218000000`
+2. `scripts/restore-check.sh path/to/jar-backup-<date>.tar.gz`
+3. `supabase migration up --local`
+
+Into a new hosted project, follow the steps above with two changes:
+
+- Step 2: after linking, do not push from this folder yet. Copy `supabase/` to an empty folder outside the repo, delete every file in the copy's `migrations/` whose number is higher than `20261218000000`, and push the copy: `supabase --workdir <that folder> db push --remote=<ref>`.
+- After step 5: run `supabase db push --remote=<ref>` from this repo. It applies the newer migrations to the loaded data. Then delete the copy.
+
+Both were tried on the local stack on 16 December 2026 with a small test backup; the hosted one has not been run against a real hosted project.
 
 ## Forking: owner-specific constants
 

@@ -51,7 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.jar.PromptHeading
 import app.jar.seal.Openings
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CalmShapes
+import app.jar.ui.components.CornerSun
 import app.jar.ui.components.GlassButton
 import app.jar.ui.components.JarField
 import app.jar.ui.components.KindBadge
@@ -61,7 +61,6 @@ import app.jar.ui.openingDay
 import app.jar.ui.text
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
-import app.jar.ui.theme.LocalMotion
 import app.jar.ui.theme.PaneShape
 import app.jar.ui.theme.glass
 import jar.shared.generated.resources.Res
@@ -111,6 +110,8 @@ private fun DraftProblem.message() = stringResource(
 fun DropNoteSheet(
     editor: NoteEditor, media: NoteMedia, now: Instant,
     offline: Boolean = false, editing: Boolean = false, onClose: (sent: Boolean) -> Unit,
+    /** The jar is for two: its prompt speaks of the other one. */
+    friend: Boolean = false,
 ) {
     val state by editor.state.collectAsStateWithLifecycle()
     val kind = state.draft.kind
@@ -122,7 +123,8 @@ fun DropNoteSheet(
     val opening = maxOf(now, Openings.start)
 
     Box(Modifier.fillMaxSize()) {
-        Backdrop({ CalmShapes() }) {
+        val scroll = rememberScrollState()
+        Backdrop({ CornerSun(scroll) }) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 if (kind.allowsPlace) {
                     Box(Modifier.fillMaxWidth().height(280.dp)) {
@@ -133,10 +135,10 @@ fun DropNoteSheet(
                 } else Header(kind, { onClose(false) }, Modifier.padding(horizontal = JarDims.screenPad, vertical = JarDims.tight))
 
                 Column(
-                    Modifier.weight(1f).let { if (kind.allowsPlace) it.glass(PaneShape) else it }.verticalScroll(rememberScrollState()).padding(JarDims.screenPad),
+                    Modifier.weight(1f).let { if (kind.allowsPlace) it.glass(PaneShape) else it }.verticalScroll(scroll).padding(JarDims.screenPad),
                     verticalArrangement = Arrangement.spacedBy(JarDims.gap),
                 ) {
-                    PromptHeading(kind)
+                    PromptHeading(kind, Modifier.padding(end = 40.dp), friend)
                     if (kind.allowsLink) {
                         Column(Modifier.fillMaxWidth().glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
                             JarField(d.linkUrl.orEmpty(), editor::setLink, stringResource(Res.string.sheet_link_label), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))

@@ -1,8 +1,14 @@
 package app.jar.note
 
+import app.jar.FakeClock
 import app.jar.FakeDrafts
+import app.jar.MockSupabase
 import app.jar.account.Msg
 import app.jar.jar.Jar
+import app.jar.json
+import io.ktor.http.HttpStatusCode
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -21,6 +27,8 @@ private class RecordingNotes(var failWith: Exception? = null, val sealed: Boolea
     override suspend fun update(n: EditableNote): Boolean { failWith?.let { throw it }; if (sealed) return false; updated = n; log += "update"; return true }
     override suspend fun delete(n: EditableNote) {}
     override suspend fun removeMedia(bucket: String, path: String) { log += "remove $bucket/$path" }
+    override suspend fun opened(jarId: String, openedAt: Instant) = emptyList<OpenedNote>()
+    override suspend fun media(bucket: String, path: String) = ByteArray(0)
     override fun userId() = "u1"
 }
 
@@ -58,13 +66,57 @@ class EditNoteModelTest {
     }
 
     @Test
-    fun removedPhotoIsDeletedBeforeThePathIsCleared() = runTest {
+    fun aRemovedPhotoIsDeletedOnlyOnceTheNoteIsSaved() = runTest {
         val notes = RecordingNotes()
         val m = EditNoteModel(jar, note, FakeDrafts(), notes)
         m.attachPhoto(null)
         assertTrue(m.submit())
-        assertEquals(listOf("remove photos/u1/n1/photo.jpg", "update"), notes.log)
+        assertEquals(listOf("update", "remove photos/u1/n1/photo.jpg"), notes.log)
         assertEquals(null, notes.updated?.photoPath)
+    }
+
+    @Test
+    fun aRemovedPhotoIsStillThereWhenTheJarOpenedWhileTheSheetWasUp() = runTest {
+        val notes = RecordingNotes(sealed = true)
+        val m = EditNoteModel(jar, note, FakeDrafts(), notes)
+        m.attachPhoto(null)
+        assertFalse(m.submit())
+        assertEquals(emptyList(), notes.log)
+        assertEquals(Msg.NOTE_SEALED, m.state.value.error?.msg)
+    }
+
+    @Test
+    fun aFileThatCannotBeDeletedDoesNotSpoilTheSave() = runTest {
+        val notes = object : NoteRepository by RecordingNotes() { override suspend fun removeMedia(bucket: String, path: String) = throw IOException("offline") }
+        val m = EditNoteModel(jar, note, FakeDrafts(), notes)
+        m.attachPhoto(null)
+        assertTrue(m.submit())
+        assertEquals(null, m.state.value.error)
+    }
+
+    /** What is said when storage answers a new photo with [status] and [message], [age] after the note was written. */
+    private suspend fun refusedPhoto(status: HttpStatusCode, message: String, age: Duration): Msg? {
+        val mock = MockSupabase { _, _ -> json("""{"statusCode":"${status.value}","error":"Refused","message":"$message"}""", status) }
+        val notes = object : NoteRepository by SupabaseNoteRepository(mock.client) { override fun userId() = "u1" }
+        val picked = object : DraftStore by FakeDrafts() { override suspend fun readFile(name: String) = byteArrayOf(1) }
+        val m = EditNoteModel(jar, note, picked, notes, FakeClock(note.createdAt + age))
+        m.attachPhoto("edit-n1/photo.jpg")
+        assertFalse(m.submit())
+        assertEquals(1, mock.calls.size, "the note itself is left alone")
+        return m.state.value.error?.msg
+    }
+
+    @Test
+    fun aNewPhotoForASealedNoteSaysItSealed() = runTest {
+        for (status in listOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden)) {
+            assertEquals(Msg.NOTE_SEALED, refusedPhoto(status, "new row violates row-level security policy", 1.hours)) // this phone's clock may be behind
+            assertEquals(Msg.NOTE_SEALED, refusedPhoto(status, "anything", 24.hours))
+        }
+    }
+
+    @Test
+    fun aPhotoRefusedForAnotherReasonDoesNotSayItSealed() = runTest {
+        assertEquals(Msg.SOMETHING_WRONG, refusedPhoto(HttpStatusCode.BadRequest, "mime type image/heic is not supported", 1.hours))
     }
 
     @Test

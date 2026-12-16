@@ -52,7 +52,7 @@ class DropNoteModel(
     override suspend fun submit(): Boolean {
         if (_state.value.saving) return false
         // An edited draft keeps the time it was first written.
-        val d = _state.value.draft.let { if (editingDraft) it else it.copy(writtenAt = clock.now()) }.copy(authorId = author)
+        val d = _state.value.draft.let { if (editingDraft) it else it.copy(writtenAt = clock.now()) }.copy(authorId = author, jarName = jar.name)
         d.problem()?.let { _state.value = _state.value.copy(problem = it); return false }
         _state.value = _state.value.copy(draft = d, saving = true, problem = null, error = null)
         try {

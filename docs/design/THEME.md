@@ -12,8 +12,9 @@ The owner picked this theme on 2026-12-13. The source of truth is the design can
 | ink muted | `#5E5249` | `#BFB2A0` |
 | teal (shapes, icons, fills) | `#2F7F7A` | `#4FA39D` |
 | teal text (links, confirmations) | `#1F5C58` | `#4FA39D` |
-| mustard (sun shape, countdown pill) | `#E3A83B` | `#E8B451` |
+| mustard (sun shape) | `#E3A83B` | `#E8B451` |
 | terracotta | `#D9643A` | `#E07A52` |
+| terracotta text (status lines; terracotta is for shapes only) | `#B5492A` | `#E07A52` |
 | olive | `#8A8F4A` | `#A3A862` |
 
 The primary button is ink on the ground with paper-coloured text. Every screen has one primary button, full width, 58 dp tall, at the bottom.
@@ -57,7 +58,7 @@ Plain teal `#2F7F7A` on cream is only 3.9:1, so it is never used for text in the
 
 ## Glass
 
-A pane frosts only when a coloured shape sits behind it, so every screen places one or two shapes (a sun circle, a boomerang blob, a half-circle arch, a starburst) under its panes.
+A pane frosts only when a coloured shape sits behind it, so panes are placed over a shape where there is one (a sun circle, a boomerang blob, a half-circle arch, a starburst). Words never sit on a shape, at any text size: most screens have one sun cut by the top right corner, which goes up with the page; on sign-in and opening night the shapes stay behind the jar.
 
 - Fill: a 135° gradient, white at 66% opacity to white at 20%.
 - Edge: 1 dp of white at 75%, plus a 1 dp inner highlight along the top.

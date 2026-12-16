@@ -1,5 +1,7 @@
 package app.jar.note
 
+import app.jar.account.Msg
+import io.github.jan.supabase.auth.exception.TokenExpiredException
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -19,6 +21,9 @@ private class FakeStore(drafts: List<NoteDraft>, val files: MutableMap<String, B
         if (name in unreadable) throw IOException("gone")
         return files.getValue(name)
     }
+    override suspend fun saveDelete(d: NoteDelete) {}
+    override suspend fun deletes() = emptyList<NoteDelete>()
+    override suspend fun removeDelete(id: String) {}
     override suspend fun clear() { drafts.clear(); files.clear() }
 }
 
@@ -36,6 +41,8 @@ private class FakeNotes(private val onUpload: () -> Unit = {}, private val onDro
     override suspend fun update(n: EditableNote) = true
     override suspend fun delete(n: EditableNote) {}
     override suspend fun removeMedia(bucket: String, path: String) {}
+    override suspend fun opened(jarId: String, openedAt: Instant) = emptyList<OpenedNote>()
+    override suspend fun media(bucket: String, path: String) = ByteArray(0)
     override fun userId() = "u1"
 }
 
@@ -54,6 +61,18 @@ class DraftUploaderTest {
         assertTrue(store.drafts.isEmpty())
         assertEquals(listOf("a", "a"), notes.dropped)
     }
+
+    @Test
+    fun aDraftRemovedWhileItsPhotoUploadsIsNotDropped() = runTest {
+        // Its note was deleted meanwhile: dropping the old copy would put it back in the jar.
+        val store = FakeStore(listOf(draft("a", photo = "p"), draft("b")), mutableMapOf("p" to ByteArray(1)))
+        val notes = FakeNotes(onUpload = { store.drafts.remove("a") }) { _, _ -> DropResult.Dropped }
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(listOf("b"), notes.dropped)
+    }
+
+    @Test
+    fun aTokenThatRanOutOfflineIsNoSignal() = assertEquals(Msg.NO_SIGNAL, TokenExpiredException().failure().msg)
 
     @Test
     fun saysWhenItStoppedOffline() = runTest {

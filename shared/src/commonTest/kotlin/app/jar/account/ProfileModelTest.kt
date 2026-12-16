@@ -1,7 +1,9 @@
 package app.jar.account
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +28,19 @@ private class ScriptedAuth : AuthRepository {
 
 class ProfileModelTest {
     private val repo = ScriptedAuth()
+
+    @Test
+    fun aFailedSaveIsStillSaidWhenTheSlowFirstReadLands() = runTest {
+        val read = CompletableDeferred<Profile>()
+        val slow = object : AuthRepository by repo {
+            override suspend fun myProfile() = read.await()
+            override suspend fun updateProfile(p: Profile) = throw AuthFailure(AuthFailure.Reason.NETWORK)
+        }
+        val m = ProfileModel(slow, this); runCurrent()
+        m.save("Asha", "🫙"); runCurrent()
+        read.complete(Profile("u1", "Asha")); advanceUntilIdle()
+        assertEquals(Msg.NO_SIGNAL, m.state.value.error?.msg)
+    }
 
     @Test
     fun blankNameIsNotSaved() = runTest {

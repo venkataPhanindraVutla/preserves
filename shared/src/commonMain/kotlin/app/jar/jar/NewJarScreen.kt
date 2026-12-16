@@ -1,5 +1,6 @@
 package app.jar.jar
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,148 +9,178 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.jar.circle.Circle
 import app.jar.circle.Member
-import app.jar.seal.Openings
 import app.jar.note.JarKind
-import app.jar.note.Visibility
-import app.jar.ui.components.AccentHeading
-import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CalmShapes
-import app.jar.ui.components.ChoiceChip
-import app.jar.ui.components.FriendDot
-import app.jar.ui.components.PrimaryButton
-import app.jar.ui.components.SectionLabel
+import app.jar.seal.Openings
 import app.jar.ui.components.BackChevron
+import app.jar.ui.components.Backdrop
+import app.jar.ui.components.ChoiceChip
+import app.jar.ui.components.CornerSun
+import app.jar.ui.components.GroupLabel
+import app.jar.ui.components.JarField
+import app.jar.ui.components.PrimaryButton
+import app.jar.ui.components.TextAction
 import app.jar.ui.label
 import app.jar.ui.openingDate
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
-import app.jar.ui.theme.PaneShape
-import app.jar.ui.theme.glass
+import app.jar.ui.theme.LocalMotion
 import jar.shared.generated.resources.*
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
-/**
- * Pick a kind, then who reads it. Every path goes straight to the jar; a duo with no friend yet offers Invite there.
- */
+/** Name it, say who it is with, pick what goes in. Every path goes straight to the jar; one with no friend yet offers Invite there. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NewJarScreen(
-    model: NewJarModel, circleName: String?, now: Instant, onOpenJar: (String) -> Unit, onClose: () -> Unit,
-    /** Opened from Home: pick one of these circles, or null for a duo. Empty when opened from a circle. */
-    circles: List<Circle> = emptyList(), onPickCircle: (Circle?) -> Unit = {},
-) {
+fun NewJarScreen(model: NewJarModel, now: Instant, onOpenJar: (String) -> Unit, onStartGroup: () -> Unit, onClose: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val created = state.created
     LaunchedEffect(created?.id) { if (created != null) onOpenJar(created.id) }
-    val c = Theme.colors
-    Backdrop({ CalmShapes() }) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BackChevron(onClose, stringResource(Res.string.newjar_close), c.ink)
-                if (circleName != null) Text(circleName, style = Theme.type.body)
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val still = LocalMotion.current.reduce
+    var whoTop by remember { mutableIntStateOf(0) }
+    val name = state.name.trim()
+    /** Out of the keyboard's way, to the first thing still to fill in. */
+    fun showMissing() {
+        focus.clearFocus()
+        val to = if (name.isEmpty()) 0 else whoTop
+        scope.launch { if (still) scroll.scrollTo(to) else scroll.animateScrollTo(to) }
+    }
+    Backdrop({ CornerSun(scroll) }) {
+        // The keyboard pushes the button up with it, so naming the jar and starting it needs no extra tap.
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = JarDims.listPad).padding(top = JarDims.tight, bottom = JarDims.gap), verticalArrangement = Arrangement.spacedBy(GAP)) {
+            Row(Modifier.offset(x = (-14).dp)) { BackChevron(onClose, stringResource(Res.string.newjar_close), Theme.colors.ink) }
+            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(GAP)) {
+                Text(
+                    stringResource(Res.string.newjar_title), Modifier.semantics { heading() },
+                    style = Theme.type.title.copy(fontSize = 28.sp, lineHeight = 31.sp, fontWeight = FontWeight.SemiBold),
+                )
+                JarField(
+                    state.name, model::setName, stringResource(Res.string.newjar_name),
+                    textStyle = Theme.type.title.copy(fontSize = 18.sp),
+                    singleLine = false, // a long name wraps, so all of it shows
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                )
+                Column(Modifier.onPlaced { whoTop = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GroupLabel(stringResource(Res.string.newjar_who))
+                    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.groups.forEach { g ->
+                            val on = state.with == With.Group(g.id)
+                            val people = state.members[g.id]?.size?.let {
+                                if (it <= 1) stringResource(Res.string.newjar_group_alone) else stringResource(Res.string.newjar_group_people, it)
+                            }
+                            val anyone = if (on) stringResource(Res.string.newjar_group_anyone) else null
+                            WhoRow(g.name, listOfNotNull(people, anyone).joinToString(". "), on) { model.pick(With.Group(g.id)) }
+                        }
+                        WhoRow(
+                            stringResource(Res.string.newjar_friend),
+                            stringResource(if (state.mates.isEmpty()) Res.string.newjar_friend_sub else Res.string.newjar_friend_sub_mates),
+                            state.with == With.Friend,
+                        ) { model.pick(With.Friend) }
+                        if (state.with == With.Friend && state.mates.isNotEmpty()) Mates(state.mates, state.friend, model::pickFriend)
+                        WhoRow(stringResource(Res.string.newjar_me), stringResource(Res.string.newjar_me_sub), state.with == With.Me) { model.pick(With.Me) }
+                    }
+                    if (state.groups.isEmpty()) TextAction(stringResource(Res.string.newjar_start_group), onStartGroup, Modifier.offset(x = (-8).dp))
+                }
+                Column {
+                    GroupLabel(stringResource(Res.string.newjar_what))
+                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        JarKind.entries.forEach { k -> ChoiceChip(k.label(), k == state.kind, { model.pickKind(k) }) }
+                    }
+                }
+                val seal = when (state.with) {
+                    null -> null
+                    is With.Group -> Res.string.newjar_seal_group
+                    With.Friend -> Res.string.newjar_seal_friend
+                    With.Me -> Res.string.newjar_seal_me
+                }
+                if (seal != null) Text(stringResource(seal, openingDate(maxOf(now, Openings.start))), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-                AccentHeading(stringResource(Res.string.newjar_title_prefix), stringResource(Res.string.newjar_title_accent))
-                if (circles.isNotEmpty()) {
-                    SectionLabel(stringResource(Res.string.newjar_where))
-                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        circles.forEach { c -> ChoiceChip(c.name, c.name == circleName, { onPickCircle(c) }) }
-                        ChoiceChip(stringResource(Res.string.who_duo_title), circleName == null, { onPickCircle(null) })
-                    }
-                }
-                SectionLabel(stringResource(Res.string.newjar_what))
-                KindChips(state.kind, model::pickKind)
-                SectionLabel(stringResource(Res.string.newjar_who))
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val fromCircle = circleName != null
-                    if (fromCircle) {
-                        WhoCard(Visibility.Private, state.visibility, Res.string.who_me_title, Res.string.who_me_sub, model::pickVisibility)
-                        WhoCard(Visibility.Circle, state.visibility, Res.string.who_all_title, Res.string.who_all_sub, model::pickVisibility)
-                    }
-                    WhoCard(Visibility.Duo, state.visibility, Res.string.who_duo_title, Res.string.who_duo_sub, model::pickVisibility) {
-                        FriendPicker(model.mates, state.friend, model::pickFriend)
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val date = openingDate(maxOf(now, Openings.start))
-                    Text(
-                        if (state.visibility == Visibility.Private) stringResource(Res.string.seal_private, date) else stringResource(Res.string.seal_shared, date),
-                        style = Theme.type.small.copy(color = c.inkMuted),
-                    )
-                }
-                state.error?.let { Text(it.text(), style = Theme.type.body) }
-            }
-            PrimaryButton(ctaText(state), model::create, enabled = !state.creating)
+            // Beside the button, so a failed start is seen wherever the page is scrolled.
+            state.error?.let { Text(it.text(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Theme.type.body) }
+            PrimaryButton(
+                when {
+                    name.isEmpty() && state.with == null -> stringResource(Res.string.newjar_start_neither)
+                    name.isEmpty() -> stringResource(Res.string.newjar_start_unnamed)
+                    state.with == null -> stringResource(Res.string.newjar_start_nobody)
+                    else -> stringResource(Res.string.newjar_start, name)
+                },
+                { if (state.canStart) model.create() else showMissing() },
+                enabled = !state.creating && created == null, dim = !state.canStart,
+            )
         }
     }
 }
 
-@Composable
-private fun ctaText(s: NewJarState): String = when (val cta = s.cta) {
-    is Cta.CreateWithFriend -> stringResource(Res.string.cta_with_friend, cta.name)
-    Cta.CreateAndInvite -> stringResource(Res.string.cta_invite)
-    is Cta.OpenExisting -> stringResource(if (cta.jar.visibility == Visibility.Private) Res.string.cta_open_private else Res.string.cta_open_circle, cta.jar.kind.label())
-    Cta.Create -> if (s.visibility == Visibility.Private) stringResource(Res.string.cta_create_private, s.kind.label()) else stringResource(Res.string.cta_create_circle)
-}
+private val GAP = 14.dp
+private val WhoShape = RoundedCornerShape(14.dp)
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One choice of who the jar is with: a radio row, ringed when picked. */
 @Composable
-private fun KindChips(selected: JarKind, onPick: (JarKind) -> Unit) {
-    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        JarKind.entries.forEach { k -> ChoiceChip(k.label(), k == selected, { onPick(k) }) }
-    }
-}
-
-@Composable
-private fun WhoCard(
-    value: Visibility,
-    current: Visibility,
-    title: org.jetbrains.compose.resources.StringResource,
-    sub: org.jetbrains.compose.resources.StringResource,
-    onPick: (Visibility) -> Unit,
-    extra: (@Composable () -> Unit)? = null,
-) {
-    val on = value == current
-    Column(
-        Modifier.fillMaxWidth().glass(PaneShape, lift = false).let { if (on) it.border(1.5.dp, Theme.colors.ink, PaneShape) else it }.padding(JarDims.panePad),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+private fun WhoRow(title: String, sub: String, on: Boolean, onPick: () -> Unit) {
+    val c = Theme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(WhoShape).background(c.paper)
+            .border(if (on) 2.dp else 1.dp, if (on) c.ink else c.ink.copy(alpha = 0.14f), WhoShape)
+            .selectable(on, role = Role.RadioButton, onClick = onPick).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) { onPick(value) }) {
-            Text(stringResource(title), style = Theme.type.title)
-            Text(stringResource(sub), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+        RadioButton(on, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.teal, unselectedColor = c.inkMuted))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Theme.type.body.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold))
+            if (sub.isNotEmpty()) Text(sub, style = Theme.type.small.copy(color = c.inkMuted))
         }
-        if (on) extra?.invoke()
     }
 }
 
+/** The people I share a group with, and "Send a link" for anyone else. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FriendPicker(mates: List<Member>, friend: Member?, onPick: (Member?) -> Unit) {
-    val c = Theme.colors
-    val fills = listOf(c.teal, c.mustard, c.terracotta, c.olive)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        mates.forEachIndexed { i, m ->
-            FriendDot(m.displayName.take(1).uppercase(), fills[i % fills.size], friend?.userId == m.userId, { onPick(m) }, stringResource(Res.string.newjar_friend_desc, m.displayName))
-        }
-        ChoiceChip(stringResource(Res.string.newjar_invite_link), friend == null, { onPick(null) })
+private fun Mates(mates: List<Member>, friend: Member?, onPick: (Member?) -> Unit) {
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        mates.forEach { m -> ChoiceChip(m.displayName, friend?.userId == m.userId, { onPick(m) }) }
+        ChoiceChip(stringResource(Res.string.newjar_send_link), friend == null, { onPick(null) })
     }
 }

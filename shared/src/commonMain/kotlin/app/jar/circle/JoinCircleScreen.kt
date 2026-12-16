@@ -1,7 +1,6 @@
 package app.jar.circle
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,10 +26,10 @@ import app.jar.jar.Invite
 import app.jar.jar.JarArt
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CalmShapes
+import app.jar.ui.components.CornerSun
+import app.jar.ui.components.GlassButton
+import app.jar.ui.components.InviteLabel
 import app.jar.ui.components.PrimaryButton
-import app.jar.ui.components.SectionLabel
-import app.jar.ui.components.TextAction
 import app.jar.ui.openingDate
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
@@ -55,10 +54,11 @@ fun JoinCircleScreen(model: CirclesModel, invite: Invite.Circle, now: Instant, o
 @Composable
 fun JoinCircleContent(invite: Invite.Circle, state: CirclesState, now: Instant, onJoin: () -> Unit, onNotNow: () -> Unit) {
     val name = invite.name ?: stringResource(Res.string.join_circle_unnamed)
-    Backdrop({ CalmShapes() }) {
+    val scroll = rememberScrollState()
+    Backdrop({ CornerSun(scroll) }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-                SectionLabel(stringResource(Res.string.join_header))
+            Column(Modifier.weight(1f).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+                InviteLabel()
                 JarArt(0.08f, "", stringResource(Res.string.join_circle_jar_description), Modifier.width(110.dp))
                 AccentHeading(
                     if (invite.from != null) stringResource(Res.string.join_circle_from_prefix, invite.from) else stringResource(Res.string.join_circle_generic_prefix),
@@ -79,7 +79,8 @@ fun JoinCircleContent(invite: Invite.Circle, state: CirclesState, now: Instant, 
                 state.error?.let { Text(it.text(), style = Theme.type.title, textAlign = TextAlign.Center) }
             }
             PrimaryButton(stringResource(Res.string.join_circle_cta), onJoin, enabled = !state.joining)
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(Res.string.join_not_now), onNotNow) }
+            // A button with its own ground: a teal link is lost on the teal shape behind it.
+            GlassButton(stringResource(Res.string.join_not_now), onNotNow)
         }
     }
 }

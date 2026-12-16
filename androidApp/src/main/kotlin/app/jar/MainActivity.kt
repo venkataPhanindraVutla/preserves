@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.lifecycleScope
 import app.jar.remind.MutedCircles
@@ -36,6 +37,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.jar.account.googleIdToken
+import app.jar.note.AndroidVoicePlayer
 import app.jar.note.FileDraftStore
 import app.jar.note.UploadDraftsWorker
 import app.jar.note.androidNoteMedia
@@ -74,6 +76,9 @@ class MainActivity : ComponentActivity() {
             openJar = openJar,
             onRemindersChanged = { scheduleReminders(it) },
             afterDrop = ::askToNotify,
+            deletes = (application as JarApp).deletes,
+            work = (application as JarApp).work,
+            voice = AndroidVoicePlayer(applicationContext),
             backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
         )
         // Only a fresh launch: a recreated activity would replay the link.
@@ -83,7 +88,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             backend.auth.awaitLoaded()
             backend.auth.signedInUserId.collect {
-                if (it == null) ReminderScheduler.cancelAll(applicationContext) else { scheduleReminders(); UploadDraftsWorker.enqueue(applicationContext) }
+                UploadDraftsWorker.signedIn(applicationContext, it)
+                if (it == null) ReminderScheduler.cancelAll(applicationContext) else scheduleReminders()
             }
         }
         ApkInstaller.onResult = updateFlow::installResult
@@ -154,6 +160,7 @@ class MainActivity : ComponentActivity() {
 
     private fun copy(text: String) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show() // later versions say it themselves
     }
 
     private fun share(text: String) {

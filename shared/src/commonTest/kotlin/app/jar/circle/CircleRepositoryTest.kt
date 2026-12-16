@@ -37,6 +37,13 @@ class CircleRepositoryTest {
     }
 
     @Test
+    fun countsPeoplePerCircleFromOneRequest() = runTest {
+        val mock = MockSupabase { _, _ -> json("""[{"circle_id":"c1"},{"circle_id":"c1"},{"circle_id":"c2"}]""") }
+        assertEquals(mapOf("c1" to 2, "c2" to 1), SupabaseCircleRepository(mock.client).counts())
+        assertEquals("/rest/v1/circle_members", mock.calls.single().first)
+    }
+
+    @Test
     fun manageMapsServerErrors() = runTest {
         for ((wire, type) in listOf("not_maker" to NotMaker::class, "has_notes" to CircleHasNotes::class)) {
             val mock = MockSupabase { _, _ -> json("""{"code":"P0001","message":"$wire"}""", io.ktor.http.HttpStatusCode.BadRequest) }

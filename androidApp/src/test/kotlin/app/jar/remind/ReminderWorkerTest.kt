@@ -16,13 +16,11 @@ import kotlin.time.Instant
 
 private class Jars(val filled: Set<String>) : JarRepository {
     val asked = mutableListOf<String>()
-    val circleJars = listOf(Jar("a", "c1", JarKind.Beauty, Visibility.Circle), Jar("b", "c1", JarKind.Songs, Visibility.Private))
     val duoJars = listOf(Jar("d", null, JarKind.Letters, Visibility.Duo, "CODE"))
-    override suspend fun jars(circleId: String) = circleJars.also { asked += "jars/$circleId" }
     override suspend fun jar(id: String) = error("unused")
     override suspend fun duos() = duoJars.also { asked += "duos" }
-    override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility) = error("unused")
-    override suspend fun createDuo(kind: JarKind, friendId: String?) = error("unused")
+    override suspend fun create(circleId: String?, kind: JarKind, visibility: Visibility, name: String, id: String) = error("unused")
+    override suspend fun createDuo(kind: JarKind, friendId: String?, name: String, id: String) = error("unused")
     override suspend fun join(code: String) = JarJoinResult.Joined
     override suspend fun members(jarId: String) = emptyList<Member>()
     override suspend fun summary(jarId: String) = JarSummary(0, 0, 0, jarId in filled, Instant.parse("2027-06-30T20:00:00+05:30"))
@@ -32,8 +30,8 @@ private class Jars(val filled: Set<String>) : JarRepository {
     )
     // The same list Home shows: waiting means no note from me in the last 7 days.
     override suspend fun mine() = listOf(
-        home("a", "c1", JarKind.Beauty, Visibility.Circle), home("b", "c1", JarKind.Songs, Visibility.Private),
-        home("d", null, JarKind.Letters, Visibility.Duo), home("x", "c2", JarKind.Worries, Visibility.Circle),
+        home("a", "c1", JarKind.Beauty, Visibility.Circle), home("b", "c1", JarKind.Songs, Visibility.Circle),
+        home("d", null, JarKind.Letters, Visibility.Duo), home("p", null, JarKind.Firsts, Visibility.Private), home("x", "c2", JarKind.Worries, Visibility.Circle),
     ).also { asked += "mine" }
     override suspend fun leave(jarId: String) {}
     override suspend fun rename(jarId: String, name: String?) {}
@@ -47,9 +45,9 @@ class ReminderWorkerTest {
     }
 
     @Test
-    fun duoJarsUseTheDuoSchedule() = runBlocking {
+    fun duoAndPersonalJarsUseTheSundaySchedule() = runBlocking {
         val repo = Jars(filled = emptySet())
-        assertEquals(listOf("d"), unfilledJars(repo, null).map { it.id })
+        assertEquals(listOf("d", "p"), unfilledJars(repo, null).map { it.id })
         assertEquals(listOf("mine"), repo.asked)
         // No circle settings: Sunday 19:00 IST, from a Monday 10:00 that is six days and nine hours away.
         val duo = ReminderScheduler.slots(emptyList(), emptySet()).single()

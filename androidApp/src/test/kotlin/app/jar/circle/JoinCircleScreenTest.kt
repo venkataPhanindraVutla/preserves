@@ -31,7 +31,7 @@ class JoinCircleScreenTest {
     @Test
     fun withoutHintsTheCopyIsGeneric() {
         show(Invite.Circle("Q4M8T2"))
-        rule.onNodeWithText("You've been invited to a circle", substring = true).assertExists()
+        rule.onNodeWithText("You've been invited to a group", substring = true).assertExists()
     }
 
     @Test
@@ -39,7 +39,7 @@ class JoinCircleScreenTest {
         var joined = false
         var notNow = false
         show(Invite.Circle("Q4M8T2"), { joined = true }, { notNow = true })
-        rule.onNodeWithText("Join the circle").performClick()
+        rule.onNodeWithText("Join the group").performClick()
         rule.onNodeWithText("Not now").performClick()
         assertTrue(joined && notNow)
     }

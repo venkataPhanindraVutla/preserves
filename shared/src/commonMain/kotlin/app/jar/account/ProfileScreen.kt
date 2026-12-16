@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import app.jar.circle.Circle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,7 +30,7 @@ import app.jar.ui.components.AvatarPicker
 import app.jar.ui.components.Avatars
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CalmShapes
+import app.jar.ui.components.CornerSun
 import app.jar.ui.components.GlassButton
 import app.jar.ui.components.JarField
 import app.jar.ui.components.PrimaryButton
@@ -61,11 +62,12 @@ fun ProfileContent(state: ProfileState, onSave: (String, String) -> Unit, onSign
     var confirming by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     val changed = profile == null || name.trim() != profile.displayName || avatar != profile.avatar
-    Backdrop({ CalmShapes() }) {
+    val scroll = rememberScrollState()
+    Backdrop({ CornerSun(scroll) }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
             BackChevron(onBack, stringResource(Res.string.profile_back), Jar.colors.ink)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-                AccentHeading(stringResource(Res.string.profile_title_prefix), stringResource(Res.string.profile_title_accent))
+            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+                AccentHeading(stringResource(Res.string.profile_title_prefix), stringResource(Res.string.profile_title_accent), Modifier.padding(end = 40.dp))
                 Column(Modifier.glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
                     JarField(name, { name = it.take(MAX_NAME) }, stringResource(Res.string.profile_name_label))
                     Text(stringResource(Res.string.profile_avatar_label).uppercase(), style = Jar.type.label.copy(color = Jar.colors.inkMuted))

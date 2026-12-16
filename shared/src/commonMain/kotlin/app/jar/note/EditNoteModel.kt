@@ -3,17 +3,16 @@ package app.jar.note
 import app.jar.account.Msg
 import app.jar.account.Notice
 import app.jar.jar.Jar
-import io.github.jan.supabase.exceptions.HttpRequestException
-import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.github.jan.supabase.exceptions.RestException
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.io.IOException
 
 /**
  * Edits a note still inside its 24 hours, online only: media is uploaded first (at the same path, so a replaced photo
- * overwrites the old one), then the row is updated. A photo or voice file that is not a new pick is the server's own path
+ * overwrites the old one), then the row is updated, then a removed file goes. A photo or voice file that is not a new pick is the server's own path
  * and is left alone.
  */
 class EditNoteModel(
@@ -21,6 +20,7 @@ class EditNoteModel(
     private val note: EditableNote,
     private val store: DraftStore,
     private val notes: NoteRepository,
+    private val clock: Clock = Clock.System,
 ) : NoteEditor {
     private val _state = MutableStateFlow(
         DropNoteState(
@@ -53,25 +53,36 @@ class EditNoteModel(
             suspend fun media(file: String?, old: String?, bucket: String, name: String): String? {
                 if (file == null || file == old) return file
                 val path = "$uid/${note.id}/$name"
-                notes.uploadMedia(path, bucket, store.readFile(file))
+                val bytes = store.readFile(file)
+                try {
+                    notes.uploadMedia(path, bucket, bytes)
+                } catch (e: RestException) {
+                    // Storage refuses a file for a note that can no longer change, but also one that is too big or of the wrong kind.
+                    val sealed = "row-level security" in e.message.orEmpty() || clock.now() >= note.sealsAt
+                    throw if ((e.statusCode == 400 || e.statusCode == 403) && sealed) NoteSealed() else e
+                }
                 return path
             }
             val photo = media(d.photoFile, note.photoPath, "photos", "photo.jpg")
             val voice = media(d.voiceFile, note.voicePath, "voice", "voice.m4a")
-            // A removed attachment's file goes before its path is cleared, while the row still points at it.
-            if (photo == null) note.photoPath?.let { notes.removeMedia("photos", it) }
-            if (voice == null) note.voicePath?.let { notes.removeMedia("voice", it) }
             val saved = notes.update(note.copy(body = d.body.ifBlank { null }, linkUrl = d.linkUrl, placeName = d.placeName, lat = d.lat, lng = d.lng, photoPath = photo, voicePath = voice))
-            if (!saved) _state.value = _state.value.copy(error = Notice(Msg.NOTE_SEALED))
-            return saved
+            if (!saved) throw NoteSealed()
+            // Only now: a note that had sealed meanwhile keeps its files.
+            if (photo == null) note.photoPath?.let { remove("photos", it) }
+            if (voice == null) note.voicePath?.let { remove("voice", it) }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val offline = e is IOException || e is HttpRequestException || e is HttpRequestTimeoutException
-            _state.value = _state.value.copy(error = Notice(if (offline) Msg.NO_SIGNAL else Msg.SOMETHING_WRONG))
+            _state.value = _state.value.copy(error = if (e is NoteSealed) Notice(Msg.NOTE_SEALED) else e.failure())
             return false
         } finally {
             _state.value = _state.value.copy(saving = false)
         }
+    }
+
+    /** The note is already right without the file, so a file that stays behind is nobody's problem. */
+    private suspend fun remove(bucket: String, path: String) {
+        try { notes.removeMedia(bucket, path) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 }

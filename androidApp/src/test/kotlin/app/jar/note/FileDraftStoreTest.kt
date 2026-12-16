@@ -43,6 +43,19 @@ class FileDraftStoreTest {
     }
 
     @Test
+    fun deletesSurviveANewInstanceApartFromTheDrafts() = runBlocking {
+        val jar = app.jar.jar.Jar("j1", null, JarKind.Beauty, Visibility.Private, name = "Goa")
+        val d = NoteDelete(EditableNote("n1", "j1", Instant.fromEpochSeconds(100), photoPath = "u1/n1/photo.jpg"), jar, "u1")
+        FileDraftStore(dir).apply { save(draft); saveDelete(d); saveDelete(d.copy(note = d.note.copy(id = "n2", createdAt = Instant.fromEpochSeconds(50)))) }
+        val again = FileDraftStore(dir)
+        assertEquals(listOf("n2", "n1"), again.deletes().map { it.note.id }); assertEquals(d, again.deletes().last())
+        assertEquals(listOf(draft), again.all())
+        again.saveDelete(d.copy(refused = true)); assertEquals(2, again.deletes().size)
+        again.removeDelete("n1"); assertEquals(listOf("n2"), FileDraftStore(dir).deletes().map { it.note.id })
+        again.clear(); assertEquals(emptyList(), again.deletes())
+    }
+
+    @Test
     fun readFileStaysInsideTheStore() = runBlocking {
         File(dir.parentFile, "secret.txt").writeText("x")
         val r = runCatching { FileDraftStore(dir).readFile("../secret.txt") }

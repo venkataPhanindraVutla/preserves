@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.jar.ui.theme.JarDims
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -49,5 +50,22 @@ fun BackChevron(onClick: () -> Unit, description: String, color: Color) {
             val p = Path().apply { moveTo(size.width * .65f, size.height * .1f); lineTo(size.width * .25f, size.height * .5f); lineTo(size.width * .65f, size.height * .9f) }
             drawPath(p, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
+    }
+}
+
+const val ICON_INVITE = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6"
+const val ICON_GROUPS = "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"
+const val ICON_RENAME = "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"
+const val ICON_LEAVE = "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
+const val ICON_DELETE = "M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"
+const val ICON_NEXT = "M9 6l6 6-6 6"
+const val ICON_PLUS = "M12 5v14M5 12h14"
+
+/** A stroked line icon from a 24 x 24 SVG path. Decorative: the text beside it names it. */
+@Composable
+fun PathIcon(path: String, color: Color, size: Dp = 20.dp, strokeWidth: Float = 2f) {
+    val p = remember(path) { PathParser().parsePathString(path).toPath() }
+    Canvas(Modifier.size(size)) {
+        scale(this.size.minDimension / 24f, pivot = Offset.Zero) { drawPath(p, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
     }
 }

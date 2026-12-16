@@ -84,8 +84,8 @@
     var name = "", kind;
     if (circle) {
       name = hint("name");
-      say(who + " invited you to ", name || "a circle");
-      $("tag").textContent = name || "Circle";
+      say(who + " invited you to ", name || "a group");
+      $("tag").textContent = name || "Group";
     } else {
       kind = KINDS[q.get("kind")];
       say(who + " wants to fill " + (kind ? (/^[AEIOU]/.test(kind) ? "an " : "a ") + kind + " " : "a ") + "jar ", "with you");

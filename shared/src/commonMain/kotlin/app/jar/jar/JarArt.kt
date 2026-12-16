@@ -27,10 +27,16 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import app.jar.ui.theme.JarArtColors
 import app.jar.ui.theme.LocalMotion
@@ -40,6 +46,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import app.jar.ui.theme.Jar as Theme
+import kotlin.time.Instant
 
 private const val BODY = "M52 74C52 86 28 90 28 110L28 240C28 258 60 266 110 266C160 266 192 258 192 240L192 110C192 90 168 86 168 74Z"
 private const val RIBS = "M56 36v22M64 36v23M72 36v24M80 36v24M88 36v25M96 36v25M104 36v25M112 36v25M120 36v25M128 36v25M136 36v24M144 36v24M152 36v23M160 36v22M166 36v21"
@@ -60,8 +67,42 @@ private val Slots = listOf(
     Slot(70f, 104f, 6f, 0), Slot(116f, 102f, -8f, 2), Slot(154f, 106f, 12f, ROLL),
 )
 
+private const val TAG_TEXT_WIDTH = 36
+private const val TAG_TEXT_X = 12f
+private const val TAG_H = 30f
+private const val TAG_TEXT_HEIGHT = 26
+
+/**
+ * The tag's text laid out inside the 36 x 26 units after the hole, ignoring the phone's font scale: 9 units down to 7,
+ * at most 2 lines (wrapping at spaces, never inside a word), ellipsized only if it still does not fit at 7.
+ */
+fun fitTag(measurer: TextMeasurer, tag: String, style: TextStyle, density: Float): TextLayoutResult {
+    val fixed = Density(density, 1f)
+    fun lay(size: Float, constraints: Constraints) = measurer.measure(
+        tag, style.copy(fontSize = (size / density).sp, lineHeight = TextUnit.Unspecified, letterSpacing = 0.sp),
+        overflow = TextOverflow.Ellipsis, maxLines = 2, constraints = constraints, density = fixed,
+    )
+    fun wordsFit(size: Float) = tag.split(' ').all { w -> measurer.measure(w, style.copy(fontSize = (size / density).sp, letterSpacing = 0.sp), density = fixed).size.width <= TAG_TEXT_WIDTH }
+    val tight = Constraints(maxWidth = TAG_TEXT_WIDTH)
+    return generateSequence(9f) { it - .5f }.takeWhile { it >= 7f }
+        .filter { wordsFit(it) }.map { lay(it, tight) }
+        .firstOrNull { !it.hasVisualOverflow && it.size.height <= TAG_TEXT_HEIGHT } ?: lay(7f, tight)
+}
+
 /** The number of paper slots in the jar; a full jar is [level] 1. */
 const val JAR_SLOTS = 27
+
+/** How full a jar with [notes] in it looks. 1 is a full jar. */
+fun jarLevel(notes: Int) = (notes / JAR_SLOTS.toFloat()).coerceAtMost(1f)
+
+/** How full the small jar of a list looks: as on the jar's own screen, which for an opened one shows the notes to read. */
+fun HomeJar.level(now: Instant): Float = when {
+    isOpened(now) -> jarLevel(openedCount)
+    sealedCount != null -> jarLevel(sealedCount)
+    // Saved by an older version, until the list is read again: by who added this week.
+    memberCount <= 1 && myLastNote == null && !myDropped -> 0f
+    else -> 0.1f + 0.5f * droppedCount / memberCount.coerceAtLeast(1)
+}
 
 /**
  * The sealed jar: glass body, ribbed brass lid, twine and a tag, with [level] (0..1) of folded and rolled notes inside.
@@ -77,6 +118,9 @@ fun JarArt(level: Float, tag: String, description: String, modifier: Modifier = 
     val mustard = Theme.colors.mustard
     val measurer = rememberTextMeasurer()
     val tagStyle = Theme.type.label
+    val density = LocalDensity.current.density
+    // Laid out once per tag, not on every animation frame.
+    val tagText = remember(tag, density, tagStyle, ink) { if (tag.isBlank()) null else fitTag(measurer, tag, tagStyle.copy(color = ink), density) }
     val body = remember { PathParser().parsePathString(BODY).toPath() }
     val count = (level.coerceIn(0f, 1f) * JAR_SLOTS).roundToInt()
     var settled by remember { mutableIntStateOf(count) }
@@ -95,7 +139,7 @@ fun JarArt(level: Float, tag: String, description: String, modifier: Modifier = 
         scale(size.width / 220f, pivot = Offset.Zero) {
             scale(1f + Motion.SQUASH * land / 2f, 1f - Motion.SQUASH * land, PIVOT) {
                 rotate(wobble, PIVOT) {
-                    drawJar(art, ink, mustard, body, measurer, tagStyle, tag, if (dropping) count - 1 else count, if (dropping) Slots[count - 1] else null, p, wobble)
+                    drawJar(art, ink, mustard, body, tagText, if (dropping) count - 1 else count, if (dropping) Slots[count - 1] else null, p, wobble)
                 }
             }
         }
@@ -103,8 +147,8 @@ fun JarArt(level: Float, tag: String, description: String, modifier: Modifier = 
 }
 
 private fun DrawScope.drawJar(
-    art: JarArtColors, ink: Color, mustard: Color, body: androidx.compose.ui.graphics.Path, measurer: TextMeasurer, tagStyle: TextStyle,
-    tag: String, resting: Int, falling: Slot?, p: Float, wobble: Float,
+    art: JarArtColors, ink: Color, mustard: Color, body: androidx.compose.ui.graphics.Path, tagText: TextLayoutResult?,
+     resting: Int, falling: Slot?, p: Float, wobble: Float,
 ) {
     val white = Color.White
     drawOval(Brush.radialGradient(listOf(ink.copy(alpha = .32f), Color.Transparent), Offset(110f, 272f), 92f), Offset(18f, 261f), Size(184f, 22f))
@@ -152,7 +196,7 @@ private fun DrawScope.drawJar(
         drawRoundRect(art.tagPaper, Offset.Zero, Size(52f, 30f), CornerRadius(3f))
         drawRoundRect(art.tagEdge, Offset.Zero, Size(52f, 30f), CornerRadius(3f), style = Stroke(1f))
         drawCircle(art.twine, 2.2f, Offset(7f, 7f), style = Stroke(1.2f))
-        drawText(measurer, tag, Offset(12f, 9f), tagStyle.copy(fontSize = (9f / density).sp, letterSpacing = 0.sp, color = ink))
+        if (tagText != null) drawText(tagText, topLeft = Offset(TAG_TEXT_X, (TAG_H - tagText.size.height) / 2f))
     }
 }
 

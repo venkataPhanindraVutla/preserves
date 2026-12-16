@@ -20,6 +20,8 @@ data class NoteDraft(
     val failed: DropResult? = null,
     /** Who wrote it; only that user's uploads and jar screens see it. Null in drafts saved before this field existed. */
     val authorId: String? = null,
+    /** Its jar's name, for when the note can't be added and the jar is gone by then. */
+    val jarName: String? = null,
 )
 
 enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace, NotAllowed }

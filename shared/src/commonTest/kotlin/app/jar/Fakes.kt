@@ -17,6 +17,7 @@ import app.jar.note.DraftStore
 import app.jar.note.EditableNote
 import app.jar.note.JarKind
 import app.jar.note.DropResult
+import app.jar.note.NoteDelete
 import app.jar.note.NoteDraft
 import app.jar.note.NoteRepository
 import app.jar.note.Visibility
@@ -67,7 +68,10 @@ class FakeCircles : CircleRepository {
     override suspend fun join(code: String): JoinResult { joined += code; return joinResult }
     override suspend fun leave(id: String) { left += id; circles = circles.filter { it.id != id } }
     var memberList = listOf<Member>()
-    override suspend fun members(id: String) = offline?.let { throw it } ?: memberList
+    /** A group's own people; [memberList] for a group not in here. */
+    var membersOf = mapOf<String, List<Member>>()
+    override suspend fun members(id: String) = offline?.let { throw it } ?: membersOf[id] ?: memberList
+    override suspend fun counts() = offline?.let { throw it } ?: membersOf.mapValues { it.value.size }
     val reminders = mutableListOf<Triple<String, Int, LocalTime>>()
     var reminderFails = false
     override suspend fun setReminder(id: String, weekday: Int, time: LocalTime) {
@@ -89,30 +93,38 @@ class FakeJars : JarRepository {
     var streaks = listOf<Streak>()
     val joined = mutableListOf<String>()
     val created = mutableListOf<String>()
+    /** The id sent with each try at starting a jar, failed ones too. */
+    val ids = mutableListOf<String>()
     var gate: CompletableDeferred<Unit>? = null
-    var circleJars = listOf<Jar>()
     /** Set to make every read fail, as with no signal. */
     var offline: Exception? = null
-    override suspend fun jars(circleId: String) = offline?.let { throw it } ?: circleJars
     override suspend fun jar(id: String) = duoJars.first { it.id == id }
     override suspend fun duos() = offline?.let { throw it } ?: duoJars
-    override suspend fun create(circleId: String, kind: JarKind, visibility: Visibility): Jar {
-        created += "$circleId/${kind.key}/${visibility.key}"
-        return Jar("j1", circleId, kind, visibility)
+    /** Set to make [create] fail. */
+    var createFails: Exception? = null
+    override suspend fun create(circleId: String?, kind: JarKind, visibility: Visibility, name: String, id: String): Jar {
+        ids += id
+        createFails?.let { throw it }
+        created += "$circleId/${kind.key}/${visibility.key}/$name"
+        return Jar("j1", circleId, kind, visibility, name = name.ifEmpty { null })
     }
-    override suspend fun createDuo(kind: JarKind, friendId: String?): Jar {
-        created += "duo/${kind.key}/$friendId"
+    override suspend fun createDuo(kind: JarKind, friendId: String?, name: String, id: String): Jar {
+        ids += id
+        createFails?.let { throw it }
+        created += "duo/${kind.key}/$friendId/$name"
         gate?.await()
         return Jar("j2", null, kind, Visibility.Duo, code = "ABC123")
     }
     override suspend fun join(code: String): JarJoinResult { joined += code; return joinResult }
     override suspend fun members(jarId: String) = members
-    override suspend fun summary(jarId: String) = summary
+    override suspend fun summary(jarId: String) = offline?.let { throw it } ?: summary
     override suspend fun streaks(jarId: String) = streaks
     var homeJars = listOf<HomeJar>()
     val leftJars = mutableListOf<String>()
     val renamed = mutableListOf<Pair<String, String?>>()
-    override suspend fun mine() = offline?.let { throw it } ?: homeJars
+    /** Holds [mine] until completed, to test a slow network. */
+    var mineGate: CompletableDeferred<Unit>? = null
+    override suspend fun mine(): List<HomeJar> { mineGate?.await(); return offline?.let { throw it } ?: homeJars }
     override suspend fun leave(jarId: String) { leftJars += jarId; homeJars = homeJars.filter { it.id != jarId } }
     override suspend fun rename(jarId: String, name: String?) {
         renamed += jarId to name
@@ -129,7 +141,11 @@ class FakeDrafts(val log: MutableList<String> = mutableListOf()) : DraftStore {
     override suspend fun all() = drafts.values.toList()
     override suspend fun remove(id: String) { drafts.remove(id) }
     override suspend fun readFile(name: String) = ByteArray(0)
-    override suspend fun clear() { drafts.clear() }
+    val waiting = linkedMapOf<String, NoteDelete>()
+    override suspend fun saveDelete(d: NoteDelete) { waiting[d.note.id] = d }
+    override suspend fun deletes() = waiting.values.toList()
+    override suspend fun removeDelete(id: String) { waiting.remove(id) }
+    override suspend fun clear() { drafts.clear(); waiting.clear() }
 }
 
 
@@ -140,7 +156,26 @@ class FakeNotes : NoteRepository {
     override suspend fun drop(d: NoteDraft, photoPath: String?, voicePath: String?) = DropResult.Dropped
     override suspend fun editable(jarId: String) = editable
     override suspend fun update(n: EditableNote) = true
-    override suspend fun delete(n: EditableNote) { deleted += n.id }
+    /** Holds [delete] until completed, to test a slow request. */
+    var deleteGate: CompletableDeferred<Unit>? = null
+    override suspend fun delete(n: EditableNote) { deleteGate?.await(); deleted += n.id }
     override suspend fun removeMedia(bucket: String, path: String) {}
+    /** What [opened] returns, or throws when [openedFails] is set. */
+    var opened = listOf<app.jar.note.OpenedNote>()
+    var openedFails: Exception? = null
+    var openedCalls = 0
+    /** Holds [opened] until completed, to test a slow load. */
+    var openedGate: CompletableDeferred<Unit>? = null
+    override suspend fun opened(jarId: String, openedAt: Instant): List<app.jar.note.OpenedNote> {
+        openedCalls++; openedGate?.await(); openedFails?.let { throw it }; return opened
+    }
+    /** Bytes by "bucket/path"; a path not in here fails, as with no signal. [mediaGates] hold a download until completed. */
+    val files = mutableMapOf<String, ByteArray>()
+    val mediaGates = mutableMapOf<String, CompletableDeferred<Unit>>()
+    val mediaCalls = mutableListOf<String>()
+    override suspend fun media(bucket: String, path: String): ByteArray {
+        mediaCalls += "$bucket/$path"; mediaGates["$bucket/$path"]?.await()
+        return files["$bucket/$path"] ?: error("offline")
+    }
     override fun userId() = "u1"
 }

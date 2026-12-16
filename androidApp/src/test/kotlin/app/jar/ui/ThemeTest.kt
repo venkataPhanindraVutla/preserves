@@ -44,6 +44,7 @@ class ThemeTest {
         assertTrue(m!!.noteDrop is SnapSpec)
         assertTrue(m!!.jarFill is SnapSpec)
         assertTrue(m!!.seal is SnapSpec)
+        assertTrue(m!!.unfold is SnapSpec)
     }
 
     @Test
@@ -53,6 +54,7 @@ class ThemeTest {
         rule.waitForIdle()
         assertFalse(m!!.reduce)
         assertFalse(m!!.noteDrop is SnapSpec)
+        assertFalse(m!!.unfold is SnapSpec)
     }
 
     @Test

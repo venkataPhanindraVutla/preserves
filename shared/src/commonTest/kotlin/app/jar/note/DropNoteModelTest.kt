@@ -120,10 +120,10 @@ class DropNoteModelTest {
     }
 
     @Test
-    fun submitStampsTheAuthor() = runTest {
-        val m = model()
+    fun submitStampsTheAuthorAndItsJarsName() = runTest {
+        val m = model(jar.copy(name = "Goa"))
         m.setBody("hello")
         assertTrue(m.submit())
-        assertEquals("u1", store.drafts.values.single().authorId)
+        assertEquals("u1" to "Goa", store.drafts.values.single().let { it.authorId to it.jarName })
     }
 }

@@ -1,6 +1,7 @@
 package app.jar.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,11 +15,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.LocalHazeState
@@ -30,7 +34,7 @@ import kotlin.math.sin
 
 /**
  * The ground plus the coloured shapes that glass panes frost over. [shapes] are drawn under the panes and blurred by them;
- * [content] sits on top. A pane only frosts when a shape is behind it, so every screen places one or two.
+ * [content] sits on top. A pane only frosts when a shape is behind it; plain text never goes over one.
  */
 @Composable
 fun Backdrop(shapes: @Composable BoxScope.() -> Unit, content: @Composable BoxScope.() -> Unit) {
@@ -76,24 +80,32 @@ fun BoxScope.Starburst(modifier: Modifier = Modifier) {
     }
 }
 
+/** The sun's rays: 24 wedges of 5 degrees, one every 15, as wide as the space given. Decorative and static. */
+@Composable
+fun BoxScope.Rays() {
+    val color = Jar.colors.mustard.copy(alpha = 0.28f)
+    Canvas(Modifier.matchParentSize().clearAndSetSemantics { }) {
+        val d = size.minDimension
+        for (i in 0 until 24) drawArc(color, startAngle = i * 15f - 90f, sweepAngle = 5f, useCenter = true, topLeft = center - Offset(d / 2, d / 2), size = Size(d, d))
+    }
+}
+
 private val SunSize = 330.dp
 private val BoomerangWidth = 300.dp
 private val BoomerangHeight = 170.dp
 private val ArchWidth = 170.dp
 private val StarburstSize = 56.dp
 
-/** The sign-in layout: sun behind the jar, boomerang and arch low, starburst top right. */
+/** The sign-in picture's shapes, in a box as big as the jar: the sun behind it, boomerang and arch low at the sides, starburst top right. */
 @Composable
 fun BoxScope.WelcomeShapes() {
-    Sun(Modifier.align(Alignment.TopCenter).offset(y = 110.dp))
-    Boomerang(Modifier.align(Alignment.BottomStart).offset(x = (-100).dp, y = (-80).dp))
-    Arch(Modifier.align(Alignment.BottomEnd).offset(x = 30.dp, y = (-80).dp))
-    Starburst(Modifier.align(Alignment.TopEnd).offset(x = (-40).dp, y = 90.dp))
+    Boomerang(Modifier.align(Alignment.BottomStart).offset(x = (-124).dp, y = (-30).dp))
+    Arch(Modifier.align(Alignment.BottomEnd).offset(x = 54.dp))
+    Sun(Modifier.align(Alignment.BottomCenter), diameter = 280.dp)
+    Starburst(Modifier.align(Alignment.TopEnd))
 }
 
-/** A quieter layout for form screens: one sun high on the right, one blob low on the left. */
+/** The one sun cut by the top right corner. It goes up with the page's [scroll], so no words ever pass over it. */
 @Composable
-fun BoxScope.CalmShapes() {
-    Sun(Modifier.align(Alignment.TopEnd).offset(x = 120.dp, y = (-60).dp), diameter = 260.dp)
-    Boomerang(Modifier.align(Alignment.BottomStart).offset(x = (-120).dp, y = 60.dp))
-}
+fun BoxScope.CornerSun(scroll: ScrollState? = null) =
+    Sun(Modifier.align(Alignment.TopEnd).offset { IntOffset(96.dp.roundToPx(), (-110).dp.roundToPx() - (scroll?.value ?: 0)) }, diameter = 210.dp)

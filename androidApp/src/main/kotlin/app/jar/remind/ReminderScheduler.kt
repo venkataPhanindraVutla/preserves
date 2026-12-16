@@ -12,13 +12,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Instant
 
-/** One weekly reminder: a circle's (or the duos', [circleId] null) weekday (1=Mon..7=Sun) and time, in Kolkata. */
+/** One weekly reminder: a circle's (or the duos' and personal jars', [circleId] null) weekday (1=Mon..7=Sun) and time, in Kolkata. */
 data class Slot(val name: String, val circleId: String?, val weekday: Int, val time: LocalTime)
 
 object ReminderScheduler {
     const val TAG = "remind"
     const val DUOS = "remind-duos"
-    // Duo jars have no circle settings: Sunday evening.
+    // Duo and personal jars have no circle settings: Sunday evening.
     private const val DUO_WEEKDAY = 7
     private val DUO_TIME = LocalTime(19, 0)
 

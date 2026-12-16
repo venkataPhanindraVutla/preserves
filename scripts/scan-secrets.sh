@@ -36,6 +36,7 @@ ALLOW_SHA256=(
 ALLOW_WORD=(
   "service_role|docs/superpowers/plans/2026-12-15-r12-site-updates-open-source.md"
   "service_role|supabase/config.jsonc"
+  "service_role|supabase/tests/names_conversion.test.sql"
   "service_role|scripts/scan-secrets.sh"
 )
 # asha@gmail.com stays allowed: older commits in history still contain it (tests use asha@example.com now).

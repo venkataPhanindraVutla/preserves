@@ -4,6 +4,7 @@ import app.jar.note.JarKind
 import app.jar.note.Visibility
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 @Serializable
@@ -37,6 +38,8 @@ data class Streak(
     @SerialName("display_name") val displayName: String,
     val avatar: String,
     @SerialName("dropped_this_week") val droppedThisWeek: Boolean,
+    /** How many notes this person has in the jar. */
+    val notes: Int = 0,
 )
 
 enum class JarJoinResult { Joined, AlreadyMember, NotFound, Full, TooManyTries }
@@ -59,8 +62,17 @@ data class HomeJar(
     @SerialName("next_opening") val nextOpening: Instant,
     @SerialName("partner_name") val partnerName: String? = null,
     @SerialName("my_last_note") val myLastNote: Instant? = null,
-    /** A duo where I am the only one in it: leaving deletes the jar and its notes. */
+    /** A personal jar, or a duo where I am the only one in it: leaving deletes the jar and its notes. */
     @SerialName("leave_deletes") val leaveDeletes: Boolean = false,
+    /** Latest opening of notes I can read, and how many opened with it. */
+    @SerialName("opened_at") val openedAt: Instant? = null,
+    @SerialName("opened_count") val openedCount: Int = 0,
+    /** Notes still sealed in the jar, counted as [JarSummary] does; null in a list an older version saved. */
+    @SerialName("sealed_count") val sealedCount: Int? = null,
 ) {
     fun toJar() = Jar(id, circleId, kind, visibility, code, name, createdBy, memberCount, leaveDeletes)
 }
+
+/** A jar counts as opened for a week after its latest opening. */
+fun HomeJar.isOpened(now: Instant): Boolean =
+    openedCount > 0 && openedAt != null && now < openedAt + 7.days

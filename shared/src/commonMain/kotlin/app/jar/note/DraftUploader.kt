@@ -1,12 +1,18 @@
 package app.jar.note
 
+import app.jar.account.Msg
+import app.jar.account.Notice
+import io.github.jan.supabase.auth.exception.TokenExpiredException
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 
-/** Connectivity trouble: worth stopping for, since every other draft would fail the same way. */
-private fun Throwable.isNetwork() = this is IOException || this is HttpRequestException || this is HttpRequestTimeoutException
+/** No signal (or a token that ran out without one), rather than an answer from the server: worth stopping an upload for, since every other draft would fail the same way. */
+internal fun Throwable.isNetwork() = this is IOException || this is HttpRequestException || this is HttpRequestTimeoutException || this is TokenExpiredException
+
+/** What to say when a request failed: no signal only when that is why. */
+internal fun Throwable.failure() = Notice(if (isNetwork()) Msg.NO_SIGNAL else Msg.SOMETHING_WRONG)
 
 class DraftUploader(private val store: DraftStore, private val notes: NoteRepository) {
     /** True when the last run stopped on a connectivity error, so a caller knows to try again later. */
@@ -44,6 +50,8 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
                 }
                 val photo = upload(d.photoFile, "photos", "photo.jpg")
                 val voice = upload(d.voiceFile, "voice", "voice.m4a")
+                // Gone while its media uploaded: its note was deleted, and this old copy would put it back.
+                if (store.all().none { it.id == d.id }) continue
                 notes.drop(d, photo, voice)
             } catch (e: CancellationException) {
                 throw e

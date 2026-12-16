@@ -1,5 +1,6 @@
 package app.jar.account
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +30,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.jar.seal.Openings
+import app.jar.ui.components.CornerSun
 import kotlinx.datetime.toLocalDateTime
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CalmShapes
 import app.jar.ui.components.CodeBoxes
 import app.jar.ui.components.GlassButton
 import app.jar.ui.components.GoogleMark
@@ -88,8 +89,11 @@ fun SignInContent(
     onChangeEmail: () -> Unit,
 ) {
     when (state) {
-        is SignInState.CodeSent -> Backdrop({ CalmShapes() }) { CodeStep(state, nowMillis, onVerify, onResend, onChangeEmail) }
-        is SignInState.EnterEmail -> Backdrop({ WelcomeShapes() }) { EmailStep(state, onGoogle, onSendCode) }
+        is SignInState.CodeSent -> {
+            val scroll = rememberScrollState()
+            Backdrop({ CornerSun(scroll) }) { CodeStep(state, nowMillis, scroll, onVerify, onResend, onChangeEmail) }
+        }
+        is SignInState.EnterEmail -> Backdrop({ }) { EmailStep(state, onGoogle, onSendCode) }
         SignInState.SignedIn -> Unit
     }
 }
@@ -100,7 +104,9 @@ private fun EmailStep(state: SignInState.EnterEmail, onGoogle: () -> Unit, onSen
     var email by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+            // The shapes belong to the picture: the words start below them and they move together.
             Box(Modifier.fillMaxWidth().padding(top = JarDims.screenTop), contentAlignment = Alignment.Center) {
+                WelcomeShapes()
                 JarArt(level = 0.12f, tag = stringResource(Res.string.jar_tag, Openings.start.toLocalDateTime(Openings.zone).year), description = stringResource(Res.string.app_title), modifier = Modifier.width(JarDims.heroJar))
             }
             Text(stringResource(Res.string.app_title), style = Jar.type.hero)
@@ -116,7 +122,7 @@ private fun EmailStep(state: SignInState.EnterEmail, onGoogle: () -> Unit, onSen
                 )
             }
         }
-        PrimaryButton(stringResource(Res.string.signin_google), onGoogle, icon = { GoogleMark(Jar.colors.paper) })
+        PrimaryButton(stringResource(Res.string.signin_google), onGoogle, icon = { GoogleMark(it) })
         GlassButton(
             stringResource(if (asking) Res.string.signin_email_send else Res.string.signin_email_cta),
             { if (asking) onSendCode(email) else asking = true },
@@ -127,14 +133,14 @@ private fun EmailStep(state: SignInState.EnterEmail, onGoogle: () -> Unit, onSen
 }
 
 @Composable
-private fun CodeStep(state: SignInState.CodeSent, nowMillis: Long, onVerify: (String) -> Unit, onResend: () -> Unit, onChangeEmail: () -> Unit) {
+private fun CodeStep(state: SignInState.CodeSent, nowMillis: Long, scroll: ScrollState, onVerify: (String) -> Unit, onResend: () -> Unit, onChangeEmail: () -> Unit) {
     var code by remember(state.email) { mutableStateOf("") }
     // A failed try clears the boxes so the user can type again; the email stays.
     LaunchedEffect(state.error) { if (state.error != null) code = "" }
     val wait = ((state.resendAvailableAtMillis - nowMillis + 999) / 1000).coerceAtLeast(0)
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-            AccentHeading(stringResource(Res.string.code_title_prefix), stringResource(Res.string.code_title_accent), Modifier.padding(top = JarDims.screenTop))
+        Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+            AccentHeading(stringResource(Res.string.code_title_prefix), stringResource(Res.string.code_title_accent), Modifier.padding(top = JarDims.screenTop, end = 64.dp))
             Text(stringResource(Res.string.code_sent_to, state.email), style = Jar.type.body)
             Column(Modifier.glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
                 CodeBoxes(code, { code = it; if (it.length == CODE_LENGTH) onVerify(it) }, stringResource(Res.string.code_boxes_description), error = state.error != null, onDone = { onVerify(code) })

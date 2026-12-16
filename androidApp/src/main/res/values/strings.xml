@@ -9,6 +9,7 @@
     <string name="update_failed">Couldn\'t update. Download it from the website instead.</string>
     <string name="update_dismiss">Not now</string>
     <string name="check_build">Check build</string>
+    <string name="copied">Copied</string>
     <string name="photo_add">Add a photo</string>
     <string name="photo_change">Change photo</string>
     <string name="photo_failed">Couldn\'t use that photo. Try another.</string>

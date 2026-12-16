@@ -4,8 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SwipeToDismissBox
@@ -16,17 +19,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.jar.note.DropResult
 import app.jar.note.EditableNote
 import app.jar.note.NoteDraft
-import app.jar.ui.components.SectionLabel
-import app.jar.ui.theme.CardShape
+import app.jar.ui.components.ActionChip
+import app.jar.ui.components.BottomSheet
+import app.jar.ui.components.GlassButton
+import app.jar.ui.components.GroupLabel
+import app.jar.ui.components.TextAction
+import app.jar.ui.label
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
-import app.jar.ui.theme.glass
+import app.jar.ui.theme.RowShape
+import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
@@ -37,9 +48,18 @@ private fun Duration.sealing(): String =
     if (inWholeHours > 0) stringResource(Res.string.note_sealing_hours, inWholeHours.toInt())
     else stringResource(Res.string.note_sealing_min, inWholeMinutes.toInt().coerceAtLeast(1))
 
+/** Which note it is, for its author: its first words on one line, or what it holds when there are none. */
+@Composable
+private fun firstWords(body: String?, link: String?, place: String?, photo: Boolean): String =
+    listOf(body, link?.substringAfter("://"), place).firstOrNull { !it.isNullOrBlank() }?.trim()?.replace(Regex("\\s+"), " ")
+        ?: stringResource(if (photo) Res.string.note_row_photo else Res.string.note_row_voice)
+
+@Composable
+private fun NoteDraft.firstWords() = firstWords(body, linkUrl, placeName, photoFile != null)
+
 /**
- * The author's own notes still inside their 24 hours, with the time left. Tap to edit, swipe (or the "Delete note" action) to delete.
- * Only the time is shown: a note's words are never drawn on this screen.
+ * The author's own notes still inside their 24 hours: which one it is, with the time left. Swiping one away deletes it too.
+ * Only these are ever drawn on this screen: a sealed note's words are not.
  */
 @Composable
 fun EditableNotes(
@@ -49,15 +69,15 @@ fun EditableNotes(
     val open = notes.filter { it.sealsAt > now }
     if (open.isEmpty() && drafts.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
-        SectionLabel(stringResource(Res.string.editable_title))
+        GroupLabel(stringResource(Res.string.editable_title))
         drafts.forEach { d ->
             key(d.id) {
                 Column(
-                    Modifier.fillMaxWidth().glass(CardShape, lift = false).defaultMinSize(minHeight = JarDims.touch)
-                        .clickable(role = Role.Button) { onEditDraft(d) }.semantics(mergeDescendants = true) {}.padding(JarDims.panePad),
+                    Modifier.fillMaxWidth().paperCard().defaultMinSize(minHeight = JarDims.touch)
+                        .clickable(role = Role.Button) { onEditDraft(d) }.semantics(mergeDescendants = true) {}.padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    Text(stringResource(Res.string.draft_waiting), style = Theme.type.title)
-                    Text(stringResource(Res.string.draft_edit_hint), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+                    Text(d.firstWords(), style = Theme.type.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(Res.string.draft_waiting), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
                 }
             }
         }
@@ -69,23 +89,71 @@ fun EditableNotes(
                 SwipeToDismissBox(
                     swipe,
                     backgroundContent = {
-                        Box(Modifier.fillMaxWidth().background(Theme.colors.terracotta, CardShape).padding(horizontal = JarDims.gap), contentAlignment = Alignment.CenterEnd) {
+                        // Only while it is being swiped: at rest its colour would show at the row's corners.
+                        if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(Modifier.fillMaxSize().background(Theme.colors.terracotta, RowShape).padding(horizontal = JarDims.gap), contentAlignment = Alignment.CenterEnd) {
                             Text(delete, style = Theme.type.body.copy(color = Theme.colors.ink))
                         }
                     },
                     enableDismissFromStartToEnd = false,
                 ) {
-                    Column(
-                        Modifier.fillMaxWidth().glass(CardShape, lift = false).defaultMinSize(minHeight = JarDims.touch)
-                            .clickable(role = Role.Button) { onEdit(n) }
-                            .semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(n); true }) }
-                            .padding(JarDims.panePad),
-                    ) {
-                        Text(left, style = Theme.type.title)
-                        Text(stringResource(Res.string.note_edit_hint), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+                    NoteRow(firstWords(n.body, n.linkUrl, n.placeName, n.photoPath != null), left) {
+                        ActionChip(stringResource(Res.string.note_edit), { onEdit(n) }, description = stringResource(Res.string.note_edit_desc))
+                        ActionChip(stringResource(Res.string.note_delete_short), { onDelete(n) }, description = delete, color = Theme.colors.terracottaText)
                     }
                 }
             }
         }
     }
+}
+
+/** A note's first [words] on one line and what there is to know [about] it, which comes first on Home; its small controls are below when large text leaves no room beside them. */
+@Composable
+private fun NoteRow(words: String, about: String, aboutFirst: Boolean = false, controls: @Composable () -> Unit) {
+    val texts = @Composable { modifier: Modifier ->
+        Column(modifier.padding(end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+            val first = Theme.type.body.copy(fontWeight = FontWeight.SemiBold)
+            val second = Theme.type.small.copy(color = Theme.colors.inkMuted)
+            if (aboutFirst) Text(about, style = first)
+            Text(words, style = if (aboutFirst) second else first, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!aboutFirst) Text(about, style = second)
+        }
+    }
+    val card = Modifier.fillMaxWidth().paperCard().padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)
+    val chips = @Composable { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { controls() } }
+    if (LocalDensity.current.fontScale > 1.2f) Column(card) { texts(Modifier); chips() }
+    else Row(card, verticalAlignment = Alignment.CenterVertically) { texts(Modifier.weight(1f)); chips() }
+}
+
+/** Keeps a refused note's words, or lets them go. */
+@Composable
+private fun RefusedControls(d: NoteDraft, onCopy: (String) -> Unit, onDelete: (NoteDraft) -> Unit) {
+    val words = listOfNotNull(d.body.ifBlank { null }, d.linkUrl, d.placeName).joinToString("\n")
+    if (words.isNotEmpty()) ActionChip(stringResource(Res.string.refused_copy), { onCopy(words) })
+    ActionChip(stringResource(Res.string.note_delete_short), { onDelete(d) }, description = stringResource(Res.string.note_delete), color = Theme.colors.terracottaText)
+}
+
+/** On Home: a note the server would not take, whose jar is not there to show it any more. */
+@Composable
+fun RefusedOnHome(d: NoteDraft, onCopy: (String) -> Unit, onDelete: (NoteDraft) -> Unit) =
+    NoteRow(d.firstWords(), stringResource(Res.string.refused_jar, d.jarName ?: d.kind.label()), aboutFirst = true) { RefusedControls(d, onCopy, onDelete) }
+
+/** Notes the server would not take: which, why, and a way to keep the words or let them go. */
+@Composable
+fun RefusedNotes(notes: List<NoteDraft>, onCopy: (String) -> Unit, onDelete: (NoteDraft) -> Unit) {
+    if (notes.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
+        GroupLabel(stringResource(Res.string.refused_title))
+        notes.forEach { d ->
+            NoteRow(d.firstWords(), stringResource(if (d.failed == DropResult.NotMember) Res.string.refused_not_member else Res.string.refused_invalid)) { RefusedControls(d, onCopy, onDelete) }
+        }
+    }
+}
+
+/** Asks first: no server has this note, so there is nothing to bring back. */
+@Composable
+fun BoxScope.DeleteRefused(onDelete: () -> Unit, onClose: () -> Unit) = BottomSheet(onClose) {
+    Text(stringResource(Res.string.refused_delete_title), style = Theme.type.title)
+    Text(stringResource(Res.string.refused_delete_body), style = Theme.type.body)
+    GlassButton(stringResource(Res.string.note_delete), onDelete)
+    TextAction(stringResource(Res.string.jar_cancel), onClose, Modifier.align(Alignment.CenterHorizontally))
 }

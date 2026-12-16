@@ -1,7 +1,7 @@
 -- pgTAP: circles, jars, the seal, media. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(264);
+select plan(358);
 
 -- jar_start() is redefined so every case works on any date; the transaction rolls it back.
 create or replace function public.jar_start() returns timestamptz language sql as $$ select '2000-01-01'::timestamptz $$;
@@ -78,12 +78,25 @@ select is((select reminder_weekday from public.circles where id = (select id fro
 select tt.login('a0000000-0000-0000-0000-000000000001');
 create temp table jc as select * from public.create_jar((select id from circ), 'beauty', 'circle');
 create temp table jp as select * from public.create_jar((select id from circ), 'beauty', 'private');
-select is((select id from public.create_jar((select id from circ), 'beauty', 'circle')), (select id from jc), 'one jar per kind and visibility: same id again');
-select isnt((select id from jp), (select id from jc), 'one jar per kind and visibility: private and circle Beauty coexist');
+create temp table jc2 as select * from public.create_jar((select id from circ), 'beauty', 'circle', '  Sunset club ');
+select isnt((select id from jc2), (select id from jc), 'create_jar: a second jar of the same kind is a new jar');
+select is((select array_agg(name order by name) from public.jars where circle_id = (select id from circ) and kind_key = 'beauty' and visibility = 'circle'), array['Sunset club', null], 'create_jar: two same-kind jars in one group, told apart by name (trimmed)');
+select is((select name from public.create_jar((select id from circ), 'beauty', 'circle', '   ')), null, 'create_jar: a blank name is no name');
+select is((select name from public.create_jar((select id from circ), 'beauty', 'circle', repeat('x', 40))), repeat('x', 40), 'create_jar: 40 characters fit');
+select throws_ok($$ select public.create_jar((select id from circ), 'beauty', 'circle', repeat('x', 41)) $$, 'P0001', 'invalid_name', 'create_jar: 41 characters refused');
+select throws_ok($$ select public.create_jar(null, 'beauty', 'private', repeat('x', 41)) $$, 'P0001', 'invalid_name', 'create_jar: 41 characters refused for a personal jar too');
+select is((select circle_id from jp), null, 'create_jar: three arguments still work, and a personal jar ignores the group sent with it');
+select throws_ok($$ select public.create_jar(null, 'beauty', 'circle') $$, 'P0001', 'not_member', 'create_jar: a group jar needs a group');
+select isnt((select id from jp), (select id from jc), 'create_jar: private and circle Beauty coexist');
 select throws_ok($$ select public.create_jar((select id from circ), 'beauty', 'duo') $$, 'P0001', 'invalid_visibility', 'create_jar: duo is not allowed here');
 select tt.login('a0000000-0000-0000-0000-000000000004');
 select throws_ok($$ select public.create_jar((select id from circ), 'lessons', 'circle') $$, 'P0001', 'not_member', 'create_jar: members only');
 select is((select count(*) from public.jars), 0::bigint, 'jars: outsider sees none');
+-- a personal jar, started with no group at all
+create temp table jdan as select * from public.create_jar(p_circle_id => null, p_kind => 'beauty', p_visibility => 'private', p_name => ' Dan''s own ');
+select is((select name from public.jars where id = (select id from jdan)), 'Dan''s own', 'personal: needs no group, takes a name, and its maker reads it');
+select is((select count(*) from public.jar_members where jar_id = (select id from jdan) and user_id = 'a0000000-0000-0000-0000-000000000004'), 1::bigint, 'personal: the maker is its one member');
+select public.leave_jar((select id from jdan));
 
 -- duo: circle friend -----------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000001');
@@ -93,6 +106,9 @@ select is((select count(*) from public.jar_members where jar_id = (select id fro
 select tt.login('a0000000-0000-0000-0000-000000000001');
 select throws_ok($$ select public.create_duo('firsts', 'a0000000-0000-0000-0000-000000000004') $$, 'P0001', 'not_a_circle_mate', 'create_duo: friend sharing no circle is refused');
 select throws_ok($$ select public.create_duo('firsts', 'a0000000-0000-0000-0000-000000000001') $$, 'P0001', 'not_a_circle_mate', 'create_duo: not with yourself');
+select is((select name from public.create_duo('firsts', 'a0000000-0000-0000-0000-000000000002', ' Us two ')), 'Us two', 'create_duo: with a friend and a name');
+select is((select name from public.create_duo(p_kind => 'firsts', p_name => 'Someday')), 'Someday', 'create_duo: a name without a friend');
+select throws_ok($$ select public.create_duo('firsts', null, repeat('x', 41)) $$, 'P0001', 'invalid_name', 'create_duo: 41 characters refused');
 
 -- duo: invite code ---------------------------------------------------------------
 create temp table jd as select * from public.create_duo('lessons');
@@ -191,6 +207,15 @@ select throws_ok($$ insert into public.notes (id, jar_id, author_id, created_at,
 -- private stays private: a circle-mate gets nothing from a private jar
 select tt.login('a0000000-0000-0000-0000-000000000002');
 select is((select count(*) from public.notes where jar_id = (select id from jp)), 0::bigint, 'private stays private: mate gets 0 rows (fresh, sealed and opened)');
+select is((select count(*) from public.jars where id = (select id from jp) or visibility = 'private'), 0::bigint, 'personal: a mate gets no row from jars');
+select is((select count(*) from public.jar_members where jar_id = (select id from jp)), 0::bigint, 'personal: nor from jar_members');
+select is((select count(*) from public.my_jars() where id = (select id from jp) or visibility = 'private'), 0::bigint, 'personal: nor from my_jars');
+select throws_ok($$ select * from public.jar_summary((select id from jp)) $$, 'P0001', 'not_member', 'personal: jar_summary is not_member');
+select throws_ok($$ select * from public.jar_streaks((select id from jp)) $$, 'P0001', 'not_member', 'personal: jar_streaks is not_member');
+select throws_ok($$ select public.leave_jar((select id from jp)) $$, 'P0001', 'not_member', 'personal: leave_jar is not_member');
+select throws_ok($$ select public.rename_jar((select id from jp), 'Peek') $$, 'P0001', 'not_member', 'personal: rename_jar is not_member');
+select is(tt.d('f0000000-0000-0000-0000-000000000053', (select id from jp), 'peek'), 'not_member', 'personal: drop_note is not_member');
+select ok(not public.is_jar_member((select id from jp), 'a0000000-0000-0000-0000-000000000001'), 'personal: is_jar_member does not tell a mate whose it is');
 -- shared sealed until opening
 select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000001','f0000000-0000-0000-0000-000000000002')), 0::bigint, 'shared sealed until opening: circle-mate gets 0 for fresh and 25h-old');
 select is((select count(*) from public.notes where id in ('f0000000-0000-0000-0000-000000000003','f0000000-0000-0000-0000-000000000041')), 2::bigint, 'shared sealed until opening: circle-mate reads opened notes');
@@ -212,11 +237,14 @@ select tt.login('a0000000-0000-0000-0000-000000000002');
 select tt.d('f0000000-0000-0000-0000-000000000033', (select id from jd), 'bob d');
 select is((select count(*) from public.jar_streaks((select id from jd)) where dropped_this_week), 2::bigint, 'streaks show counts only: both people in a duo');
 select is((select count(*) from public.jar_streaks((select id from jc))), 3::bigint, 'streaks show counts only: one row per circle member');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from jc)) order by 1 $$, $$ values ('Alice', 7), ('Bob', 0), ('Cara', 0) $$, 'streaks: notes counts each person''s notes still sealed in the jar');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from jd)) order by 1 $$, $$ values ('Alice', 2), ('Bob', 1) $$, 'streaks: and in a duo');
 select is((select dropped_this_week from public.jar_streaks((select id from jc)) where display_name = 'Alice'), true, 'streaks: Alice dropped this week');
 select is((select dropped_this_week from public.jar_streaks((select id from jc)) where display_name = 'Bob'), false, 'streaks: Bob did not');
-select is((select total_notes from public.jar_summary((select id from jp))), 0::int, 'summary: private jar total shows only your own notes');
+
 select tt.login('a0000000-0000-0000-0000-000000000001');
-select is((select my_notes from public.jar_summary((select id from jp))), 3::int, 'summary: my_notes');
+select is((select my_notes from public.jar_summary((select id from jp))), 2::int, 'summary: my_notes');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from jp)) $$, $$ values ('Alice', 2) $$, 'streaks: a personal jar lists only its maker');
 select ok((select my_weeks between 2 and 3 from public.jar_summary((select id from jp))), 'summary: my_weeks counts distinct weeks');
 select ok((select dropped_this_week from public.jar_summary((select id from jc))), 'summary: dropped_this_week');
 select is((select next_opening from public.jar_summary((select id from jc))), public.jar_next_opening(now()), 'summary: next_opening');
@@ -308,6 +336,7 @@ reset role;
 select is((select count(*) from public.notes where author_id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: notes');
 select is((select count(*) from public.circle_members where user_id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: memberships');
 select is((select count(*) from public.profiles where id = 'a0000000-0000-0000-0000-000000000005'), 0::bigint, 'delete_account cascades: profile');
+select is((select count(*) from public.jars where id = (select id from je)), 0::bigint, 'delete_account: their personal jar goes too, its name included');
 select is((select count(*) from public.circles where id = (select id from circ2)), 1::bigint, 'delete_account: the circle survives its creator');
 select is((select count(*) from storage.objects where name like 'a0000000-0000-0000-0000-000000000005/%'), 1::bigint, 'delete_account: the orphaned file is still there');
 select tt.login('a0000000-0000-0000-0000-000000000001');
@@ -371,26 +400,142 @@ create temp table mpb2 as select * from public.create_jar((select id from cm), '
 select is((select count(*) from public.my_jars() where id = (select id from mpa)), 0::bigint, 'my_jars: another member''s private jar is hidden');
 select is((select count(*) from public.my_jars() where id = (select id from mpb2)), 1::bigint, 'my_jars: my own private jar is listed');
 select tt.login('a0000000-0000-0000-0000-000000000003');
-select is(tt.d('c1000000-0000-0000-0000-000000000002', (select id from mpa), 'mine here'), 'dropped', 'manage: cara drops in alice''s private jar');
-select is((select count(*) from public.my_jars() where id = (select id from mpa)), 1::bigint, 'my_jars: a private jar with my note is listed');
-select tt.login('a0000000-0000-0000-0000-000000000002');
-select is((select count(*) from public.my_jars() where id = (select id from mpa)), 0::bigint, 'jar_starts: bob never started alice''s private kind, still hidden');
-select tt.login('a0000000-0000-0000-0000-000000000003');
-select is((select id from public.create_jar((select id from cm), 'songs', 'private')), (select id from mpa), 'jar_starts: cara starts the shared private row');
-select tt.login('a0000000-0000-0000-0000-000000000002');
-select is((select count(*) from public.my_jars() where id = (select id from mpa)), 0::bigint, 'jar_starts: a third member who never started it still does not see it');
-select tt.login('a0000000-0000-0000-0000-000000000003');
-select throws_ok($$ select * from public.jar_starts $$, '42501', null, 'jar_starts: no client access');
+select is(tt.d('c1000000-0000-0000-0000-000000000002', (select id from mpa), 'mine here'), 'not_member', 'personal: cara cannot drop in alice''s');
+create temp table mpc as select * from public.create_jar((select id from cm), 'songs', 'private', 'Cara songs');
+select isnt((select id from mpc), (select id from mpa), 'personal: cara''s songs is a jar of her own');
+select is(tt.d('c1000000-0000-0000-0000-000000000002', (select id from mpc), 'mine here'), 'dropped', 'personal: cara drops in hers');
+select results_eq($$ select name, circle_id, circle_name, member_count, dropped_count, leave_deletes from public.my_jars() where visibility = 'private' $$,
+  $$ values ('Cara songs', null::uuid, null::text, 1, 1, true) $$, 'my_jars: a personal jar has its name, no group, one member, and leaving deletes it');
 
--- a private jar started (no note) by a second user is listed for them
+-- starting a jar is safe to retry: the app makes the id and sends the same one again
 select tt.login('a0000000-0000-0000-0000-000000000001');
-create temp table mpq as select * from public.create_jar((select id from cm), 'letters', 'private');
-select tt.login('a0000000-0000-0000-0000-000000000003');
-select is((select count(*) from public.my_jars() where id = (select id from mpq)), 0::bigint, 'jar_starts: cara has not started alice''s letters yet');
-select is((select id from public.create_jar((select id from cm), 'letters', 'private')), (select id from mpq), 'jar_starts: create_jar returns the existing private row');
-select is((select count(*) from public.my_jars() where id = (select id from mpq)), 1::bigint, 'jar_starts: and it is listed for cara with no note');
+create temp table rc as select * from public.create_circle('Retry');
 select tt.login('a0000000-0000-0000-0000-000000000002');
-select is((select count(*) from public.my_jars() where id = (select id from mpq)), 0::bigint, 'jar_starts: bob, who never started it, does not see it');
+select public.join_circle((select code from rc));
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select public.join_circle((select code from rc));
+create temp table r1 as select * from public.create_jar((select id from rc), 'beauty', 'circle', 'First', 'd2000000-0000-0000-0000-000000000001');
+select is((select id from r1), 'd2000000-0000-0000-0000-000000000001'::uuid, 'retry: the new jar gets the id the app sent');
+select results_eq($$ select * from public.create_jar((select id from rc), 'beauty', 'circle', 'First', 'd2000000-0000-0000-0000-000000000001') $$, $$ select * from r1 $$, 'retry: a group jar asked for again is the same row');
+select results_eq($$ select * from public.create_jar((select id from rc), 'beauty', 'circle', 'Other', 'd2000000-0000-0000-0000-000000000001') $$, $$ select * from r1 $$, 'retry: and a different name does not change it');
+create temp table r2 as select * from public.create_jar(null, 'songs', 'private', 'Mine', 'd2000000-0000-0000-0000-000000000002');
+select results_eq($$ select * from public.create_jar(null, 'songs', 'private', 'Mine', 'd2000000-0000-0000-0000-000000000002') $$, $$ select * from r2 $$, 'retry: a personal jar');
+create temp table r3 as select * from public.create_duo('songs', null, 'Ours', 'd2000000-0000-0000-0000-000000000003');
+select is((select id from r3), 'd2000000-0000-0000-0000-000000000003'::uuid, 'retry: a duo gets the id too');
+select results_eq($$ select * from public.create_duo('songs', null, 'Ours', 'd2000000-0000-0000-0000-000000000003') $$, $$ select * from r3 $$, 'retry: a duo with no friend keeps its code and one seat');
+create temp table r4 as select * from public.create_duo('songs', 'a0000000-0000-0000-0000-000000000002', 'Us', 'd2000000-0000-0000-0000-000000000004');
+select results_eq($$ select * from public.create_duo('songs', 'a0000000-0000-0000-0000-000000000002', 'Us', 'd2000000-0000-0000-0000-000000000004') $$, $$ select * from r4 $$, 'retry: a duo with a friend keeps its code and two seats');
+select is((select count(*) from public.my_jars() where id in ('d2000000-0000-0000-0000-000000000001', 'd2000000-0000-0000-0000-000000000002', 'd2000000-0000-0000-0000-000000000003', 'd2000000-0000-0000-0000-000000000004')), 4::bigint, 'retry: one jar each');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select count(*) from public.my_jars() where name = 'Us'), 1::bigint, 'retry: the picked friend gets one duo');
+select is(public.join_jar((select code from r3)), 'joined', 'retry: bob joins the open duo');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is((select seats_taken from public.create_duo('songs', null, 'Ours', 'd2000000-0000-0000-0000-000000000003')), 2, 'retry: a late repeat after the friend joined gives the jar as it is now');
+reset role;
+select results_eq($$ select right(jar_id::text, 1), count(*) from public.jar_members where jar_id in ('d2000000-0000-0000-0000-000000000001', 'd2000000-0000-0000-0000-000000000002', 'd2000000-0000-0000-0000-000000000003', 'd2000000-0000-0000-0000-000000000004') group by 1 order by 1 $$,
+  $$ values ('2', 1::bigint), ('3', 2::bigint), ('4', 2::bigint) $$, 'retry: no second member rows');
+-- someone else's id: refused in the same words whether it is a group jar, a personal jar or a duo, and whether or not they are in it
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select throws_ok($$ select public.create_jar((select id from rc), 'beauty', 'circle', null, 'd2000000-0000-0000-0000-000000000001') $$, 'P0001', 'invalid_id', 'retry: a group mate''s jar is refused');
+select throws_ok($$ select public.create_jar(null, 'songs', 'private', null, 'd2000000-0000-0000-0000-000000000002') $$, 'P0001', 'invalid_id', 'retry: a personal jar of someone else is refused');
+select throws_ok($$ select public.create_duo('songs', null, null, 'd2000000-0000-0000-0000-000000000002') $$, 'P0001', 'invalid_id', 'retry: and through create_duo');
+select throws_ok($$ select public.create_duo('songs', null, null, 'd2000000-0000-0000-0000-000000000004') $$, 'P0001', 'invalid_id', 'retry: a duo they are in but did not make is refused');
+-- left it
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select public.leave_jar('d2000000-0000-0000-0000-000000000001');
+select throws_ok($$ select public.create_jar((select id from rc), 'beauty', 'circle', 'First', 'd2000000-0000-0000-0000-000000000001') $$, 'P0001', 'invalid_id', 'retry: a jar the caller left is not handed back');
+select public.leave_jar('d2000000-0000-0000-0000-000000000004');
+select throws_ok($$ select public.create_duo('songs', 'a0000000-0000-0000-0000-000000000002', 'Us', 'd2000000-0000-0000-0000-000000000004') $$, 'P0001', 'invalid_id', 'retry: nor a duo they left');
+-- removed from the group
+create temp table r5 as select * from public.create_jar((select id from rc), 'beauty', 'circle', 'Last', 'd2000000-0000-0000-0000-000000000005');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select public.remove_circle_member((select id from rc), 'a0000000-0000-0000-0000-000000000003');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select throws_ok($$ select public.create_jar((select id from rc), 'beauty', 'circle', 'Last', 'd2000000-0000-0000-0000-000000000005') $$, 'P0001', 'not_member', 'retry: someone removed from the group is not_member');
+select throws_ok($$ select public.create_jar(null, 'beauty', 'private', 'Last', 'd2000000-0000-0000-0000-000000000005') $$, 'P0001', 'invalid_id', 'retry: and cannot reach it by asking for a personal jar');
+select throws_ok($$ select public.create_jar(null, 'beauty', 'private', repeat('x', 41), 'd2000000-0000-0000-0000-000000000002') $$, 'P0001', 'invalid_name', 'retry: the name is still checked');
+
+-- counts mean the notes still sealed in the jar
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table kc as select * from public.create_circle('Counts');
+create temp table kg as select * from public.create_jar((select id from kc), 'lessons', 'circle', 'Counted');
+create temp table kp as select * from public.create_jar(null, 'lessons', 'private', 'Counted mine');
+create temp table kd as select * from public.create_duo('lessons', null, 'Counted two');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select public.join_circle((select code from kc));
+select public.join_jar((select code from kd));
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select public.join_circle((select code from kc));
+select set_config('role', 'postgres', true);
+insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values
+  ('c3000000-0000-0000-0000-000000000001', (select id from kg), 'a0000000-0000-0000-0000-000000000001', now() - interval '60 days', now() - interval '1 day', 'x'),
+  ('c3000000-0000-0000-0000-000000000002', (select id from kg), 'a0000000-0000-0000-0000-000000000001', now() - interval '40 days', now() - interval '1 day', 'x'),
+  ('c3000000-0000-0000-0000-000000000003', (select id from kg), 'a0000000-0000-0000-0000-000000000001', now() - interval '2 days', now() + interval '6 days', 'x'),
+  ('c3000000-0000-0000-0000-000000000004', (select id from kg), 'a0000000-0000-0000-0000-000000000002', now() - interval '40 days', now() - interval '1 day', 'x'),
+  ('c3000000-0000-0000-0000-000000000005', (select id from kg), 'a0000000-0000-0000-0000-000000000002', now() - interval '2 days', now() + interval '6 days', 'x'),
+  ('c3000000-0000-0000-0000-000000000006', (select id from kg), 'a0000000-0000-0000-0000-000000000002', now() - interval '2 days', now() + interval '6 days', 'x'),
+  ('c3000000-0000-0000-0000-000000000011', (select id from kd), 'a0000000-0000-0000-0000-000000000001', now() - interval '40 days', now() - interval '1 day', 'x'),
+  ('c3000000-0000-0000-0000-000000000012', (select id from kd), 'a0000000-0000-0000-0000-000000000002', now() - interval '40 days', now() - interval '1 day', 'x'),
+  ('c3000000-0000-0000-0000-000000000013', (select id from kd), 'a0000000-0000-0000-0000-000000000002', now() - interval '2 days', now() + interval '6 days', 'x'),
+  ('c3000000-0000-0000-0000-000000000021', (select id from kp), 'a0000000-0000-0000-0000-000000000001', now() - interval '40 days', now() - interval '1 day', 'x'),
+  ('c3000000-0000-0000-0000-000000000022', (select id from kp), 'a0000000-0000-0000-0000-000000000001', now() - interval '2 days', now() + interval '6 days', 'x');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select results_eq($$ select my_notes, total_notes, my_weeks, dropped_this_week from public.jar_summary((select id from kg)) $$, $$ values (1, 3, 3, true) $$, 'counts: a group jar counts only sealed notes; my_weeks still counts every week');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from kg)) order by 1 $$, $$ values ('Alice', 1), ('Bob', 2), ('Cara', 0) $$, 'counts: and so does each person''s row');
+select results_eq($$ select my_notes, total_notes from public.jar_summary((select id from kd)) $$, $$ values (0, 1) $$, 'counts: a duo');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from kd)) order by 1 $$, $$ values ('Alice', 0), ('Bob', 1) $$, 'counts: each person in a duo');
+select results_eq($$ select my_notes, total_notes from public.jar_summary((select id from kp)) $$, $$ values (1, 1) $$, 'counts: a personal jar');
+select results_eq($$ select name, sealed_count from public.my_jars() where name like 'Counted%' order by name $$, $$ values ('Counted', 3), ('Counted mine', 1), ('Counted two', 1) $$, 'sealed_count: everyone''s in a group jar and a duo, mine in a personal one');
+select is_empty($$ select m.id from public.my_jars() m, lateral public.jar_summary(m.id) s where m.sealed_count is distinct from s.total_notes $$, 'sealed_count: the same number as jar_summary in every jar, for the maker');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is_empty($$ select m.id from public.my_jars() m, lateral public.jar_summary(m.id) s where m.sealed_count is distinct from s.total_notes $$, 'sealed_count: the same number as jar_summary in every jar, for another member');
+-- someone leaves: their sealed notes are still inside for the others
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select public.leave_jar((select id from kg));
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select results_eq($$ select my_notes, total_notes from public.jar_summary((select id from kg)) $$, $$ values (1, 3) $$, 'counts: a leaver''s sealed notes are still inside');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from kg)) order by 1 $$, $$ values ('Alice', 1), ('Cara', 0) $$, 'counts: but the leaver has no row');
+select is((select sealed_count from public.my_jars() where id = (select id from kg)), 3, 'sealed_count: includes a leaver''s sealed notes');
+-- the opening
+select set_config('role', 'postgres', true);
+update public.notes set opens_at = now() where jar_id in (select id from kg union select id from kd union select id from kp) and opens_at > now();
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select results_eq($$ select my_notes, total_notes, my_weeks, dropped_this_week from public.jar_summary((select id from kg)) $$, $$ values (0, 0, 3, true) $$, 'counts: at the opening nothing is sealed inside, the leaver''s notes included');
+select is((select sum(notes) from public.jar_streaks((select id from kg))), 0::bigint, 'counts: at the opening every person''s row is 0');
+select is((select total_notes from public.jar_summary((select id from kd))), 0, 'counts: at the opening a duo is 0');
+select is((select total_notes from public.jar_summary((select id from kp))), 0, 'counts: at the opening a personal jar is 0');
+select is((select opened_count from public.my_jars() where id = (select id from kg)), 3, 'counts: Home''s opened count is unchanged by this');
+select results_eq($$ select name, sealed_count from public.my_jars() where name like 'Counted%' order by name $$, $$ values ('Counted', 0), ('Counted mine', 0), ('Counted two', 0) $$, 'sealed_count: 0 everywhere at the opening');
+select is_empty($$ select m.id from public.my_jars() m, lateral public.jar_summary(m.id) s where m.sealed_count is distinct from s.total_notes $$, 'sealed_count: the same number as jar_summary in every jar, at the opening');
+select is(tt.d('c3000000-0000-0000-0000-000000000031', (select id from kg), 'for next time'), 'dropped', 'counts: a note added after the opening');
+select results_eq($$ select my_notes, total_notes from public.jar_summary((select id from kg)) $$, $$ values (1, 1) $$, 'counts: is inside');
+select results_eq($$ select display_name, notes from public.jar_streaks((select id from kg)) order by 1 $$, $$ values ('Alice', 1), ('Cara', 0) $$, 'counts: and on its writer''s row');
+select results_eq($$ select name, sealed_count from public.my_jars() where name like 'Counted%' order by name $$, $$ values ('Counted', 1), ('Counted mine', 0), ('Counted two', 0) $$, 'sealed_count: a note added after the opening counts');
+select is_empty($$ select m.id from public.my_jars() m, lateral public.jar_summary(m.id) s where m.sealed_count is distinct from s.total_notes $$, 'sealed_count: the same number as jar_summary in every jar, after the opening');
+
+-- editing stops at 24 hours or at the opening, whichever comes first. 41 and 43 have opened, 42 has not; all are an hour old.
+select set_config('role', 'postgres', true);
+insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values
+  ('c3000000-0000-0000-0000-000000000041', (select id from kg), 'a0000000-0000-0000-0000-000000000001', now() - interval '1 hour', now(), 'read by all'),
+  ('c3000000-0000-0000-0000-000000000042', (select id from kg), 'a0000000-0000-0000-0000-000000000001', now() - interval '1 hour', now() + interval '1 day', 'still mine'),
+  ('c3000000-0000-0000-0000-000000000043', (select id from kg), 'a0000000-0000-0000-0000-000000000002', now() - interval '1 hour', now(), 'by a leaver');
+insert into storage.objects (bucket_id, name) values
+  ('voice', 'a0000000-0000-0000-0000-000000000001/c3000000-0000-0000-0000-000000000041/voice.m4a'), ('voice', 'a0000000-0000-0000-0000-000000000001/c3000000-0000-0000-0000-000000000042/voice.m4a');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select count(*) from public.notes where id = 'c3000000-0000-0000-0000-000000000041'), 1::bigint, 'edit: the author reads the note that has opened');
+select is(tt.changed($$ update public.notes set body = 'rewritten' where id = 'c3000000-0000-0000-0000-000000000041' $$), 0::bigint, 'edit: but cannot change it, an hour old or not');
+select is(tt.changed($$ update public.notes set body = 'better' where id = 'c3000000-0000-0000-0000-000000000042' $$), 1::bigint, 'edit: an hour old and not opened can be changed');
+select is(tt.changed($$ update storage.objects set metadata = '{}' where name like '%/c3000000-0000-0000-0000-000000000041/%' $$), 0::bigint, 'edit: the opened note''s recording cannot be overwritten');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000001/c3000000-0000-0000-0000-000000000041/photo.jpg') $$, '42501', null, 'edit: nor a file added to it');
+select throws_ok($$ update storage.objects set name = 'a0000000-0000-0000-0000-000000000001/c3000000-0000-0000-0000-000000000041/photo.jpg' where name like '%/c3000000-0000-0000-0000-000000000042/%' $$, '42501', null, 'edit: nor another file moved onto it');
+select is(tt.changed($$ update storage.objects set metadata = '{}' where name like '%/c3000000-0000-0000-0000-000000000042/%' $$), 1::bigint, 'edit: the unopened note''s recording can be overwritten');
+select lives_ok($$ insert into storage.objects (bucket_id, name) values ('photos', 'a0000000-0000-0000-0000-000000000001/c3000000-0000-0000-0000-000000000042/photo.jpg') $$, 'edit: and a file added');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select throws_ok($$ insert into storage.objects (bucket_id, name) values ('voice', 'a0000000-0000-0000-0000-000000000002/c3000000-0000-0000-0000-000000000043/voice.m4a') $$, '42501', null, 'edit: someone who left the jar cannot change their opened note''s files either');
+-- deleting is as before: a delete waiting in the undo window at the opening still goes through
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is(tt.changed($$ delete from storage.objects where name like '%/c3000000-0000-0000-0000-000000000041/%' $$), 1::bigint, 'delete: an opened note''s file, within 24 hours');
+select is(tt.changed($$ delete from public.notes where id = 'c3000000-0000-0000-0000-000000000041' $$), 1::bigint, 'delete: and the note');
 
 -- rolling 7-day waiting rule
 select tt.login('a0000000-0000-0000-0000-000000000001');
@@ -416,7 +561,34 @@ select is((select dropped_this_week from public.jar_streaks((select id from mb))
 select tt.login('a0000000-0000-0000-0000-000000000001');
 select is((select my_last_note from public.my_jars() where id = (select id from mb)), null, 'my_jars: no note means null my_last_note');
 select is((select dropped_count from public.my_jars() where id = (select id from mb)), 1, 'my_jars: dropped_count counts members with a recent note');
-select is((select dropped_count from public.my_jars() where id = (select id from mpa)), 0, 'my_jars: private dropped_count ignores others');
+select is((select dropped_count from public.my_jars() where id = (select id from mpa)), 0, 'my_jars: an empty personal jar has dropped_count 0');
+
+-- my_jars: opened_at / opened_count (own jars, so later cases are untouched)
+select tt.login('a0000000-0000-0000-0000-000000000001');
+create temp table oj as select * from public.create_jar((select id from cm), 'worries', 'circle');
+create temp table op as select * from public.create_jar((select id from cm), 'places', 'private');
+create temp table os as select * from public.create_jar((select id from cm), 'firsts', 'circle');
+select set_config('role', 'postgres', true);
+insert into public.notes (id, jar_id, author_id, created_at, opens_at, body) values
+  ('c1000000-0000-0000-0000-0000000000b0', (select id from oj), 'a0000000-0000-0000-0000-000000000002', now() - interval '10 days', now() - interval '3 days', 'old'),
+  ('c1000000-0000-0000-0000-0000000000b1', (select id from oj), 'a0000000-0000-0000-0000-000000000002', now() - interval '9 days', now() - interval '2 days', 'new a'),
+  ('c1000000-0000-0000-0000-0000000000b2', (select id from oj), 'a0000000-0000-0000-0000-000000000003', now() - interval '9 days', now() - interval '2 days', 'new b'),
+  ('c1000000-0000-0000-0000-0000000000b3', (select id from op), 'a0000000-0000-0000-0000-000000000001', now() - interval '9 days', now() - interval '2 days', 'mine'),
+  ('c1000000-0000-0000-0000-0000000000b5', (select id from os), 'a0000000-0000-0000-0000-000000000002', now() - interval '1 day', now() + interval '6 days', 'sealed');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select opened_count from public.my_jars() where id = (select id from oj)), 2, 'opened: counts the latest opening, for the author');
+select is((select opened_at from public.my_jars() where id = (select id from oj)), now() - interval '2 days', 'opened: opened_at is the latest past opens_at');
+select tt.login('a0000000-0000-0000-0000-000000000002');
+select is((select opened_count from public.my_jars() where id = (select id from oj)), 2, 'opened: a circle-mate sees the same count');
+select tt.login('a0000000-0000-0000-0000-000000000001');
+select is((select opened_count from public.my_jars() where id = (select id from op)), 1, 'opened: a personal jar counts its notes');
+select is((select opened_count from public.my_jars() where id = (select id from os)), 0, 'opened: only sealed notes means 0');
+select is((select opened_at from public.my_jars() where id = (select id from os)), null, 'opened: only sealed notes means null opened_at');
+select set_config('role', 'postgres', true);
+select ok(not has_function_privilege('anon', 'public.my_jars()', 'execute') and has_function_privilege('authenticated', 'public.my_jars()', 'execute'), 'opened: my_jars grants kept');
+select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'my_jars'), 1::bigint, 'my_jars: one signature');
+select is((select proargnames from pg_proc where oid = 'public.my_jars()'::regprocedure), array['id', 'circle_id', 'circle_name', 'kind_key', 'visibility', 'name', 'code', 'created_by', 'member_count', 'dropped_count',
+  'my_dropped', 'next_opening', 'partner_name', 'my_last_note', 'leave_deletes', 'opened_at', 'opened_count', 'sealed_count'], 'my_jars: the columns in their order, sealed_count last');
 
 -- a leaver who wrote notes
 select tt.login('a0000000-0000-0000-0000-000000000002');
@@ -441,8 +613,16 @@ select is((select count(*) from public.my_jars() where id = (select id from mj))
 select is((select count(*) from public.notes where jar_id = (select id from mj)), 0::bigint, 'leave_jar: its notes are unreadable');
 select throws_ok(format('select public.leave_jar(%L)', (select id from mj)), 'P0001', 'not_member', 'leave_jar: leaving twice is not_member');
 select throws_ok($$ select * from public.jar_leaves $$, '42501', null, 'jar_leaves: no client access');
-select is((select id from public.create_jar((select id from cm), 'lessons', 'circle')), (select id from mj), 'create_jar: same kind brings the jar back');
-select ok(public.is_jar_member((select id from mj), 'a0000000-0000-0000-0000-000000000002'), 'create_jar: member again');
+select isnt((select id from public.create_jar((select id from cm), 'lessons', 'circle')), (select id from mj), 'create_jar: the same kind again is a new jar');
+select ok(not public.is_jar_member((select id from mj), 'a0000000-0000-0000-0000-000000000002'), 'create_jar: and the one left stays left');
+
+-- leaving a personal jar deletes it
+create temp table mpl as select * from public.create_jar(null, 'letters', 'private', 'Short');
+select is(tt.d('c1000000-0000-0000-0000-000000000041', (select id from mpl), 'gone soon'), 'dropped', 'personal leave: bob drops a note');
+select lives_ok(format('select public.leave_jar(%L)', (select id from mpl)), 'personal leave: bob leaves');
+select set_config('role', 'postgres', true);
+select is((select count(*) from public.jars where id = (select id from mpl)), 0::bigint, 'personal leave: the jar is deleted');
+select is((select count(*) from public.notes where id = 'c1000000-0000-0000-0000-000000000041'), 0::bigint, 'personal leave: with its notes');
 
 -- duo leave
 select tt.login('a0000000-0000-0000-0000-000000000001');
@@ -455,6 +635,8 @@ select public.leave_jar((select id from md));
 select is((select count(*) from public.jars where id = (select id from md)), 0::bigint, 'leave_jar: the duo is gone for the leaver');
 select is((select count(*) from public.notes where id = 'c1000000-0000-0000-0000-000000000021'), 0::bigint, 'leave_jar: a duo leaver cannot read her own notes');
 select ok(public.has_left_jar((select id from md), 'a0000000-0000-0000-0000-000000000001'), 'leave_jar: duo leave is recorded');
+select tt.login('a0000000-0000-0000-0000-000000000006');
+select ok(not public.has_left_jar((select id from md), 'a0000000-0000-0000-0000-000000000001'), 'has_left_jar: answers only about yourself');
 select tt.login('a0000000-0000-0000-0000-000000000006');
 select is(public.join_jar((select code from md)), 'full', 'join_jar: a leaver''s seat is not given to a stranger');
 select tt.login('a0000000-0000-0000-0000-000000000002');
@@ -530,17 +712,23 @@ select tt.login('a0000000-0000-0000-0000-000000000006');
 select is(public.join_circle((select code from oldcode2)), 'not_found', 'remove_circle_member: the old code no longer joins');
 select tt.login('a0000000-0000-0000-0000-000000000001');
 select ok(not public.is_circle_member((select id from cm), 'a0000000-0000-0000-0000-000000000003'), 'remove_circle_member: cara is out');
+select tt.login('a0000000-0000-0000-0000-000000000003');
+select is((select count(*) from public.my_jars() where id = (select id from mpc)), 1::bigint, 'remove_circle_member: cara keeps her personal jar');
 select set_config('role', 'postgres', true);
-select is((select count(*) from public.notes where jar_id = (select id from mpa) and author_id = 'a0000000-0000-0000-0000-000000000003'), 1::bigint, 'remove_circle_member: a removed member''s notes stay');
+select is((select count(*) from public.notes where jar_id = (select id from mb) and author_id = 'a0000000-0000-0000-0000-000000000003'), 1::bigint, 'remove_circle_member: a removed member''s notes stay');
 select tt.login('a0000000-0000-0000-0000-000000000001');
-select throws_ok(format('select public.rename_jar(%L, %L)', (select id from mpa), 'Mine'), 'P0001', 'private_jar', 'rename_jar: a private jar cannot be renamed');
+select lives_ok(format('select public.rename_jar(%L, %L)', (select id from mpa), 'Mine'), 'rename_jar: the maker renames a personal jar');
+select is((select name from public.my_jars() where id = (select id from mpa)), 'Mine', 'rename_jar: and sees the new name');
 create temp table cgone as select * from public.create_circle('Gone maker');
 select public.leave_circle((select id from cgone));
 select throws_ok(format('select public.rename_circle(%L, %L)', (select id from cgone), 'Back'), 'P0001', 'not_member', 'maker-only: a maker who left the circle is not_member');
 create temp table cempty as select * from public.create_circle('Empty one');
 select public.create_jar((select id from cempty), 'beauty', 'circle');
+create temp table mpe as select * from public.create_jar((select id from cempty), 'beauty', 'private');
+select is(tt.d('c1000000-0000-0000-0000-000000000042', (select id from mpe), 'mine'), 'dropped', 'delete_circle: a personal note does not count as the group''s');
 select lives_ok(format('select public.delete_circle(%L)', (select id from cempty)), 'delete_circle: an empty circle is deleted');
 select is((select count(*) from public.circles where id = (select id from cempty)), 0::bigint, 'delete_circle: gone');
+select is((select count(*) from public.my_jars() where id = (select id from mpe)), 1::bigint, 'delete_circle: a personal jar outlives the group');
 
 -- no anon access
 select set_config('role', 'postgres', true);
@@ -548,6 +736,11 @@ select is((select count(*) from unnest(array['public.my_jars()', 'public.leave_j
   'public.remove_circle_member(uuid,uuid)', 'public.new_circle_code(uuid)', 'public.delete_circle(uuid)']) f where has_function_privilege('anon', f, 'execute')), 0::bigint, 'manage: anon cannot execute any new function');
 select is((select count(*) from unnest(array['public.my_jars()', 'public.leave_jar(uuid)', 'public.rename_jar(uuid,text)', 'public.rename_circle(uuid,text)',
   'public.remove_circle_member(uuid,uuid)', 'public.new_circle_code(uuid)', 'public.delete_circle(uuid)']) f where has_function_privilege('authenticated', f, 'execute')), 7::bigint, 'manage: authenticated can execute them all');
+select is((select array_agg(p.oid::regprocedure::text order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('create_jar', 'create_duo', 'jar_streaks')
+  and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')),
+  array['create_duo(text,uuid,text,uuid)', 'create_jar(uuid,text,text,text,uuid)', 'jar_streaks(uuid)'], 'names: one signature each, for signed-in users only');
+select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('create_jar', 'create_duo', 'jar_streaks')), 3::bigint, 'names: no old signature is left for PostgREST to see');
+select ok(not has_function_privilege('authenticated', 'public.clean_jar_name(text)', 'execute') and not has_function_privilege('anon', 'public.clean_jar_name(text)', 'execute'), 'names: the name helper is internal');
 
 -- misc -----------------------------------------------------------------------------------------------
 select tt.login('a0000000-0000-0000-0000-000000000002');

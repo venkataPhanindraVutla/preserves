@@ -24,6 +24,8 @@ class Motion(val reduce: Boolean) {
     /** The note lifts [LIFT_DP] before it falls, squashes [SQUASH] on landing, then settles. */
     val noteDrop: FiniteAnimationSpec<Float> = if (reduce) snap() else tween(durationMillis = 300, easing = slowInOut)
     val jarFill: FiniteAnimationSpec<Float> = if (reduce) snap() else tween(durationMillis = 300, easing = slowInOut)
+    /** A note unfolding onto the reader's paper. */
+    val unfold: FiniteAnimationSpec<Float> = if (reduce) snap() else tween(durationMillis = 300, easing = slowInOut)
     val seal: FiniteAnimationSpec<Float> = if (reduce) snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
 
     companion object {

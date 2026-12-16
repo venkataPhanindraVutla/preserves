@@ -33,5 +33,6 @@ class Backend(val auth: app.jar.account.AuthRepository, val circles: app.jar.cir
 
 fun createBackend(url: String, anonKey: String, scope: kotlinx.coroutines.CoroutineScope, store: app.jar.account.KeyValueStore): Backend {
     val client = createSupabase(url, anonKey)
-    return Backend(app.jar.account.SupabaseAuthRepository(client, scope), app.jar.circle.SupabaseCircleRepository(client), app.jar.jar.SupabaseJarRepository(client), app.jar.note.SupabaseNoteRepository(client), app.jar.app.UpdateCheck(io.ktor.client.HttpClient(), store, kotlin.time.Clock.System))
+    val auth = app.jar.account.SupabaseAuthRepository(client, scope)
+    return Backend(auth, app.jar.circle.SupabaseCircleRepository(client, auth::ready), app.jar.jar.SupabaseJarRepository(client, auth::ready), app.jar.note.SupabaseNoteRepository(client, ready = auth::ready), app.jar.app.UpdateCheck(io.ktor.client.HttpClient(), store, kotlin.time.Clock.System))
 }

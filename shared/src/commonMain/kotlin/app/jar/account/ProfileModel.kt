@@ -21,13 +21,17 @@ class ProfileModel(
     /** Wiped once the account is deleted, after [cancelUpload] stops any upload in flight. */
     private val drafts: DraftStore? = null,
     private val cancelUpload: () -> Unit = {},
+    /** Runs with each profile the server has taken, so everything else that shows it follows. */
+    private val onSaved: (Profile) -> Unit = {},
+    /** The last requests as this person. */
+    private val beforeSignOut: suspend () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(ProfileState(cached))
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
     init {
         scope.launch {
-            try { _state.value = _state.value.copy(profile = repo.myProfile()) } catch (e: CancellationException) { throw e } catch (_: Exception) { /* keep the cached one */ }
+            try { val p = repo.myProfile(); _state.value = _state.value.copy(profile = p) } catch (e: CancellationException) { throw e } catch (_: Exception) { /* keep the cached one */ }
         }
     }
 
@@ -41,6 +45,7 @@ class ProfileModel(
             try {
                 val p = Profile(id, clean, avatar)
                 repo.updateProfile(p)
+                onSaved(p)
                 _state.value = ProfileState(p, saved = true)
                 onDone()
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
@@ -49,7 +54,7 @@ class ProfileModel(
         }
     }
 
-    fun signOut() = run { scope.launch { runCatching { repo.signOut() }.onFailure { fail(it) } } }
+    fun signOut() = run { scope.launch { runCatching { beforeSignOut(); repo.signOut() }.onFailure { fail(it) } } }
 
     fun deleteAccount() = run {
         scope.launch {

@@ -38,4 +38,15 @@ class ManifestTest {
         val posted = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.single()
         assertEquals(R.drawable.ic_notify, posted.smallIcon.resId)
     }
+
+    private fun windowColour(): Int {
+        val themed = android.view.ContextThemeWrapper(context, context.packageManager.getActivityInfo(ComponentName(context, MainActivity::class.java), 0).themeResource)
+        val values = themed.obtainStyledAttributes(intArrayOf(android.R.attr.windowBackground, android.R.attr.windowSplashScreenBackground))
+        return values.getColor(0, 0).also { assertEquals(it, values.getColor(1, 0), "the splash and the window differ"); values.recycle() }
+    }
+
+    // Compose draws a moment after the window: these stop a white flash.
+    @Test fun theWindowIsTheLightGroundBeforeComposeDraws() = assertEquals(0xFFF1E8D6.toInt(), windowColour())
+
+    @Test @Config(qualifiers = "night") fun theWindowIsTheDarkGroundInTheDarkTheme() = assertEquals(0xFF1E1915.toInt(), windowColour())
 }

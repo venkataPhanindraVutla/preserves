@@ -27,7 +27,7 @@ import jar.shared.generated.resources.Jost_Variable
 import jar.shared.generated.resources.Res
 import org.jetbrains.compose.resources.Font
 
-/** Tokens from docs/design/THEME.md. Teal is for shapes and icons only; [tealText] is the one that passes contrast on text. */
+/** Tokens from docs/design/THEME.md. Teal and terracotta are for shapes and icons only; [tealText] and [terracottaText] are the ones that pass contrast on text. */
 @Immutable
 data class JarColors(
     val ground: Color,
@@ -36,6 +36,7 @@ data class JarColors(
     val inkMuted: Color,
     val teal: Color,
     val tealText: Color,
+    val terracottaText: Color,
     val mustard: Color,
     val terracotta: Color,
     val olive: Color,
@@ -84,14 +85,14 @@ val DarkArt = LightArt.dimmed(0.22f)
 
 val LightColors = JarColors(
     ground = Color(0xFFF1E8D6), paper = Color(0xFFFFF8EC), ink = Color(0xFF2B2420), inkMuted = Color(0xFF5E5249),
-    teal = Color(0xFF2F7F7A), tealText = Color(0xFF1F5C58), mustard = Color(0xFFE3A83B), terracotta = Color(0xFFD9643A), olive = Color(0xFF8A8F4A),
+    teal = Color(0xFF2F7F7A), tealText = Color(0xFF1F5C58), mustard = Color(0xFFE3A83B), terracotta = Color(0xFFD9643A), terracottaText = Color(0xFFB5492A), olive = Color(0xFF8A8F4A),
     glassEdge = Color.White.copy(alpha = 0.75f), glassFillHigh = Color.White.copy(alpha = 0.66f), glassFillLow = Color.White.copy(alpha = 0.20f), art = LightArt,
     dark = false,
 )
 
 val DarkColors = JarColors(
     ground = Color(0xFF1E1915), paper = Color(0xFF2A231E), ink = Color(0xFFF3EAD8), inkMuted = Color(0xFFBFB2A0),
-    teal = Color(0xFF4FA39D), tealText = Color(0xFF4FA39D), mustard = Color(0xFFE8B451), terracotta = Color(0xFFE07A52), olive = Color(0xFFA3A862),
+    teal = Color(0xFF4FA39D), tealText = Color(0xFF4FA39D), mustard = Color(0xFFE8B451), terracotta = Color(0xFFE07A52), terracottaText = Color(0xFFE07A52), olive = Color(0xFFA3A862),
     glassEdge = Color(0xFFF3EAD8).copy(alpha = 0.22f), glassFillHigh = Color(0xFF2A231E).copy(alpha = 0.66f), glassFillLow = Color(0xFF2A231E).copy(alpha = 0.20f), art = DarkArt,
     dark = true,
 )
@@ -125,11 +126,15 @@ data class JarType(
     val note: TextStyle,
 )
 
-/** Fixed sizes: touch target 48, primary button 58, screen padding 24, radii pane 24 / card 26. */
+/** Fixed sizes: touch target 48, primary button 52, screen padding 24 (20 on the list screens), radii pane 24 / card 26 / row 18. */
 object JarDims {
     val touch = 48.dp
-    val button = 58.dp
+    /** Drawn heights; a chip and a round button sit in a [touch] target. */
+    val button = 52.dp
+    val chip = 34.dp
+    val round = 44.dp
     val screenPad = 24.dp
+    val listPad = 20.dp
     val pane = 24.dp
     val card = 26.dp
     val gap = 16.dp
@@ -137,8 +142,6 @@ object JarDims {
     val tight = 8.dp
     val screenTop = 40.dp
     val heroJar = 220.dp
-    /** The streak row's avatar circle. */
-    val avatar = 36.dp
 }
 
 private val LocalColors = compositionLocalOf { LightColors }
