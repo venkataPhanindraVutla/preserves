@@ -4,6 +4,7 @@ import app.jar.account.Msg
 import io.github.jan.supabase.auth.exception.TokenExpiredException
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -38,7 +39,9 @@ private class FakeNotes(private val onUpload: () -> Unit = {}, private val onDro
         return onDrop(dropped.size, d)
     }
     override suspend fun editable(jarId: String) = emptyList<EditableNote>()
-    override suspend fun update(n: EditableNote) = true
+    val updates = mutableListOf<EditableNote>()
+    var sealed = false
+    override suspend fun update(n: EditableNote): Boolean { updates += n; return !sealed }
     override suspend fun delete(n: EditableNote) {}
     override suspend fun removeMedia(bucket: String, path: String) {}
     override suspend fun opened(jarId: String, openedAt: Instant) = emptyList<OpenedNote>()
@@ -50,6 +53,57 @@ private fun draft(id: String, photo: String? = null) =
     NoteDraft(id, "j1", JarKind.Beauty, Instant.parse("2027-01-02T03:04:05Z"), body = "hi", photoFile = photo)
 
 class DraftUploaderTest {
+    @AfterTest fun closeIt() { OpenDraft.id = null }
+
+    /** The old words never go while the person is changing them. */
+    @Test
+    fun theOneOpenInTheComposerWaits() = runTest {
+        val store = FakeStore(listOf(draft("a"), draft("b")))
+        val notes = FakeNotes { _, _ -> DropResult.Dropped }
+        OpenDraft.id = "a"
+        assertEquals(1, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(listOf("b"), notes.dropped); assertEquals(setOf("a"), store.drafts.keys)
+        OpenDraft.id = null
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(listOf("b", "a"), notes.dropped)
+    }
+
+    /** The server took the first try but its answer was lost, and the words were changed here since. */
+    @Test
+    fun aChangeToOneTheServerAlreadyHasIsMadeThere() = runTest {
+        val store = FakeStore(listOf(draft("a", photo = "a/gone.jpg").copy(body = "new words", edited = true)))
+        val notes = FakeNotes { _, _ -> DropResult.AlreadyDropped }
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(listOf("new words" to "u1/a/photo.jpg"), notes.updates.map { it.body to it.photoPath })
+        assertTrue(store.drafts.isEmpty())
+    }
+
+    @Test
+    fun aChangeThatCameTooLateIsKeptToCopy() = runTest {
+        val store = FakeStore(listOf(draft("a").copy(body = "new words", edited = true)))
+        val notes = FakeNotes { _, _ -> DropResult.AlreadyDropped }.apply { sealed = true }
+        DraftUploader(store, notes).uploadAll("u1")
+        assertEquals("new words" to DropResult.Invalid, store.drafts.getValue("a").let { it.body to it.failed })
+    }
+
+    /** Its photo and voice are still needed by the person changing it. */
+    @Test
+    fun oneOpenedWhileItWasOnItsWayStaysOnThePhone() = runTest {
+        val store = FakeStore(listOf(draft("a", photo = "a/photo.jpg")), mutableMapOf("a/photo.jpg" to ByteArray(1)))
+        val notes = FakeNotes { _, _ -> OpenDraft.id = "a"; DropResult.Dropped }
+        assertEquals(1, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(setOf("a"), store.drafts.keys); assertEquals(setOf("a/photo.jpg"), store.files.keys)
+    }
+
+    @Test
+    fun aChangeKeptWhileTheOldWordsWereOnTheirWayGoesNext() = runTest {
+        val store = FakeStore(listOf(draft("a")))
+        val notes = FakeNotes { n, d -> if (n == 1) { store.drafts["a"] = d.copy(body = "new words", edited = true); DropResult.Dropped } else DropResult.AlreadyDropped }
+        assertEquals(1, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(0, DraftUploader(store, notes).uploadAll("u1"))
+        assertEquals(listOf<String?>("new words"), notes.updates.map { it.body })
+    }
+
     @Test
     fun retryAfterTimeoutMakesOneNote() = runTest {
         val store = FakeStore(listOf(draft("a")))

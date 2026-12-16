@@ -84,15 +84,17 @@ fun rememberVoicePick(store: FileDraftStore, mediaId: String, file: String?, onF
     var playing by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<Int?>(null) }
+    // A name of its own: the voice that was there stays until this is kept.
+    var name by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose(session::release) }
 
     fun finish() {
         recording = false
-        if (session.stop()) onFile("$mediaId/voice.m4a") else { notice = R.string.voice_failed }
+        if (session.stop()) onFile("$mediaId/$name") else { notice = R.string.voice_failed }
     }
     fun record() {
-        notice = null; seconds = 0; playing = false
-        if (session.start(store.folder(mediaId).resolve("voice.m4a"), ::finish)) recording = true else notice = R.string.voice_failed
+        notice = null; seconds = 0; playing = false; name = "voice-${System.currentTimeMillis()}.m4a"
+        if (session.start(store.folder(mediaId).resolve(name), ::finish)) recording = true else notice = R.string.voice_failed
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) record() else notice = R.string.voice_denied }
     LaunchedEffect(recording) { while (recording) { delay(1000); seconds++ } }

@@ -31,6 +31,7 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
         stoppedOffline = false
         val todo = store.mine(me).filter { it.failed == null }
         for ((i, d) in todo.withIndex()) {
+            if (d.id == OpenDraft.id) { left++; continue }
             var refused = false
             val result = try {
                 // A missing file is gone for good: drop without it. A refused upload still goes on to drop, which may
@@ -52,7 +53,10 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
                 val voice = upload(d.voiceFile, "voice", "voice.m4a")
                 // Gone while its media uploaded: its note was deleted, and this old copy would put it back.
                 if (store.all().none { it.id == d.id }) continue
-                notes.drop(d, photo, voice)
+                if (d.id == OpenDraft.id) { left++; continue }
+                val r = notes.drop(d, photo, voice)
+                // There already, perhaps with the words from before they were changed here.
+                if (r == DropResult.AlreadyDropped && d.edited && !change(me, d)) DropResult.Invalid else r
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -60,6 +64,8 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
                 left++
                 continue
             }
+            // Changed, or opened to be changed, while it was on its way: what is here then goes next time.
+            if (d.id == OpenDraft.id || store.all().any { it.id == d.id && it != d }) { left++; continue }
             when (result) {
                 DropResult.AlreadyDropped -> store.remove(d.id)
                 DropResult.Dropped -> if (refused) left++ else store.remove(d.id)
@@ -69,4 +75,12 @@ class DraftUploader(private val store: DraftStore, private val notes: NoteReposi
         }
         return left
     }
+
+    /** False when it has sealed there meanwhile. A file that is not on the phone any more went up with the first try. */
+    private suspend fun change(me: String, d: NoteDraft) = notes.update(
+        EditableNote(
+            d.id, d.jarId, d.writtenAt, d.body.ifBlank { null }, d.linkUrl, d.placeName, d.lat, d.lng,
+            d.photoFile?.let { "$me/${d.id}/photo.jpg" }, d.voiceFile?.let { "$me/${d.id}/voice.m4a" },
+        ),
+    )
 }

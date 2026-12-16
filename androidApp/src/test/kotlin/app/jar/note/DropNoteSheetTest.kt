@@ -13,7 +13,11 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -131,6 +135,29 @@ class DropNoteSheetTest {
         rule.runOnIdle { back!!() }
         rule.onNodeWithText("Where was it?").assertDoesNotExist()
         assertEquals(Triple("Goa", 1.0, 2.0), m.state.value.draft.let { Triple(it.placeName, it.lat, it.lng) })
+    }
+
+    /** Nothing written goes without asking, whichever way it is closed. */
+    @Test
+    fun closingAsksOnlyWhenSomethingWouldBeLost() {
+        val m = model(); show(m)
+        rule.onNodeWithContentDescription("Close").performClick(); assertEquals(listOf("close false"), taps)
+        taps.clear(); assertEquals(null, back)
+        rule.onNodeWithContentDescription("Your memory").performTextInput("my words"); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.onNodeWithText("Close without keeping it?").assertExists(); assertEquals(emptyList(), taps)
+        click("Stay here"); rule.onNodeWithText("my words").assertExists()
+        rule.onNodeWithContentDescription("Close").performClick(); click("Close anyway"); assertEquals(listOf("close false"), taps)
+    }
+
+    @Test
+    fun touchesOnThePlacePageStayThere() {
+        val m = model(); show(m, jars = others); click("Place")
+        val page = rule.onNodeWithText("Where was it?").fetchSemanticsNode().boundsInRoot
+        rule.onRoot().performTouchInput { for (x in listOf(0.5f, 0.7f, 0.9f)) for (dy in 0..60 step 10) click(Offset(width * x, page.top + dy)); for (dy in 1..40) click(Offset(width / 2f, height - dy.toFloat())) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Where was it?").assertExists(); rule.onNodeWithText("This goes in").assertDoesNotExist()
+        assertEquals(null, m.state.value.problem); assertTrue(drafts.saved.isEmpty())
     }
 
     @Test

@@ -12,6 +12,8 @@ interface NoteEditor {
     val mediaId: String
     /** True while the draft folder must outlive the sheet (the note was saved to the store). */
     val keepMedia: Boolean
+    /** Something was added or changed that closing now would lose. */
+    val unkept: Boolean
     fun setBody(v: String)
     fun setLink(v: String?)
     fun setPlace(name: String?, lat: Double?, lng: Double?)

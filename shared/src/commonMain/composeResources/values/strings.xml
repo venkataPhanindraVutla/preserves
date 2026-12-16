@@ -113,6 +113,10 @@
     <string name="sheet_circle_delete_body">Its empty jars go too.</string>
     <string name="sheet_circle_delete_confirm">Delete group</string>
     <string name="sheet_circle_save">Save</string>
+    <string name="sheet_leave_title">Close without keeping it?</string>
+    <string name="sheet_leave_body">What you added here will be gone.</string>
+    <string name="sheet_leave">Close anyway</string>
+    <string name="sheet_leave_stay">Stay here</string>
     <string name="sheet_start">Start a group</string>
     <string name="sheet_join">Join with a code</string>
     <string name="circle_remove_desc">Remove %1$s</string>

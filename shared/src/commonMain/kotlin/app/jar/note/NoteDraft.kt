@@ -1,5 +1,6 @@
 package app.jar.note
 
+import kotlin.concurrent.Volatile
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
@@ -22,7 +23,15 @@ data class NoteDraft(
     val authorId: String? = null,
     /** Its jar's name, for when the note can't be added and the jar is gone by then. */
     val jarName: String? = null,
-)
+    /** Changed while it was waiting: an earlier try may have reached the server with the old words, which then have to be changed there. */
+    val edited: Boolean = false,
+) {
+    /** What the person put in it, whichever jar it is for. */
+    internal val content get() = listOf(body, linkUrl, placeName, lat, lng, photoFile, voiceFile)
+}
+
+/** The waiting memory open in the composer, which is not sent from under the person changing it. */
+object OpenDraft { @Volatile var id: String? = null }
 
 enum class DraftProblem { Empty, TooLong, BadLink, NeedsPlace }
 

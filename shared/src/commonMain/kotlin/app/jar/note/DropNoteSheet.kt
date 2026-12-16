@@ -3,6 +3,7 @@ package app.jar.note
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,18 +87,18 @@ import app.jar.ui.components.PathIcon
 import app.jar.ui.components.PrimaryButton
 import app.jar.ui.components.Print
 import app.jar.ui.components.Said
+import app.jar.ui.components.SoftButton
+import app.jar.ui.components.TextAction
 import app.jar.ui.openingDate
 import app.jar.ui.text
 import app.jar.ui.theme.Jar
-import app.jar.ui.title
-import app.jar.ui.who
 import app.jar.ui.theme.JarDims
-import app.jar.ui.title
-import app.jar.ui.who
 import app.jar.ui.theme.LightColors
 import app.jar.ui.theme.RowShape
 import app.jar.ui.theme.lifted
 import app.jar.ui.theme.paperCard
+import app.jar.ui.title
+import app.jar.ui.who
 import jar.shared.generated.resources.Res
 import jar.shared.generated.resources.back
 import jar.shared.generated.resources.photo_added
@@ -115,6 +117,10 @@ import jar.shared.generated.resources.prompt_prefix
 import jar.shared.generated.resources.sheet_close
 import jar.shared.generated.resources.sheet_connect_to_edit
 import jar.shared.generated.resources.sheet_counter
+import jar.shared.generated.resources.sheet_leave
+import jar.shared.generated.resources.sheet_leave_body
+import jar.shared.generated.resources.sheet_leave_stay
+import jar.shared.generated.resources.sheet_leave_title
 import jar.shared.generated.resources.sheet_link_label
 import jar.shared.generated.resources.sheet_map_hint
 import jar.shared.generated.resources.sheet_place_label
@@ -177,11 +183,17 @@ fun DropNoteSheet(
     var singing by remember { mutableStateOf(d.linkUrl != null) }
     var placing by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
-    backHandler(choosing) { choosing = false }
+    var leaving by remember { mutableStateOf(false) }
     val blocked = editing && offline
     val photo = media.photo(d.photoFile, editor::attachPhoto)
     val voice = media.voice(d.voiceFile, editor::attachVoice)
     val focus = LocalFocusManager.current
+    val unkept = !state.saving && !sealing && (editor.unkept || voice.seconds != null)
+    /** Nothing written is thrown away without asking. */
+    fun close() { if (unkept) { focus.clearFocus(); leaving = true } else onClose(false) }
+    backHandler(unkept) { close() }
+    backHandler(choosing) { choosing = false }
+    backHandler(leaving) { leaving = false }
     val songFocus = remember { FocusRequester() }
     // Only when it was just asked for, not for one that was there.
     var ask by remember { mutableStateOf(false) }
@@ -189,9 +201,9 @@ fun DropNoteSheet(
 
     Box(Modifier.fillMaxSize()) {
         Backdrop {
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().semantics { if (placing || choosing) hideFromAccessibility() }) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().semantics { if (placing || choosing || leaving) hideFromAccessibility() }) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = JarDims.tight).padding(top = JarDims.tight), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    IconTap(ICON_CLOSE, stringResource(Res.string.sheet_close), { onClose(false) })
+                    IconTap(ICON_CLOSE, stringResource(Res.string.sheet_close), ::close)
                     GoesTo(goes, if (jars.size > 1 && !editing) ({ focus.clearFocus(); choosing = true }) else null)
                 }
                 Column(
@@ -238,6 +250,12 @@ fun DropNoteSheet(
                 }
             }
             if (choosing) JarChoice(jars, goes.jarId, now, { onMove(it); choosing = false }) { choosing = false }
+            if (leaving) BottomSheet({ leaving = false }) {
+                Text(stringResource(Res.string.sheet_leave_title), Modifier.semantics { heading() }, style = Jar.type.title)
+                Text(stringResource(Res.string.sheet_leave_body), style = Jar.type.body)
+                SoftButton(stringResource(Res.string.sheet_leave), { onClose(false) })
+                TextAction(stringResource(Res.string.sheet_leave_stay), { leaving = false }, Modifier.align(Alignment.CenterHorizontally))
+            }
         }
         if (placing) PlacePage(d, media, backHandler, { placing = false }) { name, lat, lng -> editor.setPlace(name, lat, lng); placing = false }
         if (sealing) SealAnimation({ onClose(true) })
@@ -380,7 +398,8 @@ private fun PlacePage(d: NoteDraft, media: NoteMedia, backHandler: @Composable (
     var name by remember { mutableStateOf(d.placeName.orEmpty()) }
     var at by remember { mutableStateOf(if (d.lat != null && d.lng != null) d.lat to d.lng else null) }
     var missing by remember { mutableStateOf(false) }
-    Backdrop {
+    // Swallow touches so nothing reaches the memory underneath.
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) { Backdrop {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(JarDims.tight), verticalAlignment = Alignment.CenterVertically) {
                 IconTap(ICON_BACK, stringResource(Res.string.back), onClose)
@@ -395,5 +414,5 @@ private fun PlacePage(d: NoteDraft, media: NoteMedia, backHandler: @Composable (
                 PrimaryButton(stringResource(Res.string.place_done), { if (spot != null && name.isNotBlank()) onDone(name.trim(), spot.first, spot.second) else missing = true }, dim = spot == null || name.isBlank())
             }
         }
-    }
+    } }
 }

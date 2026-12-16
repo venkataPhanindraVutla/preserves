@@ -357,10 +357,9 @@ reset role;
 create or replace function public.jar_next_opening(p_at timestamptz) returns timestamptz
 language sql stable security definer set search_path = public as $$
   select min(t) from (
-    select make_timestamp(y, m, d, 20, 0, 0) at time zone 'Asia/Kolkata' as t
-    from generate_series(extract(year from p_at at time zone 'Asia/Kolkata')::int - 1,
-                         extract(year from p_at at time zone 'Asia/Kolkata')::int + 1) as y,
-         (values (6, 30), (12, 31)) as v(m, d)
+    select make_timestamp(y, 12, 31, 20, 0, 0) at time zone 'Asia/Kolkata' as t
+    from generate_series(extract(year from p_at at time zone 'Asia/Kolkata')::int,
+                         extract(year from p_at at time zone 'Asia/Kolkata')::int + 1) as y
   ) c where t > p_at
 $$;
 

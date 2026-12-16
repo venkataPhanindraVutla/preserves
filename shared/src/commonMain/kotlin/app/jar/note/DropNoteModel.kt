@@ -28,16 +28,20 @@ class DropNoteModel(
     private val enqueueUpload: () -> Unit,
     private val clock: Clock,
     private val author: String,
-    initial: NoteDraft? = null,
+    /** The waiting memory being changed, null for a new one. */
+    val initial: NoteDraft? = null,
+    /** What was written before Android closed the app. */
+    written: NoteDraft? = null,
 ) : NoteEditor {
     @OptIn(ExperimentalUuidApi::class)
     private val _state = MutableStateFlow(
-        DropNoteState(initial ?: NoteDraft(Uuid.random().toString(), jar.id, jar.kind, clock.now()), signed = jar.visibility.isShared),
+        DropNoteState(written ?: initial ?: NoteDraft(Uuid.random().toString(), jar.id, jar.kind, clock.now()), signed = jar.visibility.isShared),
     )
     override val state: StateFlow<DropNoteState> = _state.asStateFlow()
     // A draft being edited stays in the store whatever happens to the sheet.
     private val editingDraft = initial != null
     override val keepMedia get() = editingDraft || _state.value.saved
+    override val unkept get() = _state.value.let { !it.saved && it.draft.content != (initial ?: NoteDraft("", "", jar.kind, it.draft.writtenAt)).content }
     override val mediaId get() = _state.value.draft.id
 
     private fun edit(f: (NoteDraft) -> NoteDraft) { _state.value = _state.value.let { it.copy(draft = f(it.draft), problem = null) } }
@@ -60,7 +64,7 @@ class DropNoteModel(
     override suspend fun submit(): Boolean {
         if (_state.value.saving) return false
         // An edited draft keeps the time it was first written.
-        val d = _state.value.draft.let { if (editingDraft) it else it.copy(writtenAt = clock.now()) }.copy(authorId = author, jarName = jar.name)
+        val d = _state.value.draft.let { if (editingDraft) it.copy(edited = true) else it.copy(writtenAt = clock.now()) }.copy(authorId = author, jarName = jar.name)
         d.problem()?.let { _state.value = _state.value.copy(problem = it); return false }
         _state.value = _state.value.copy(draft = d, saving = true, problem = null, error = null)
         try {

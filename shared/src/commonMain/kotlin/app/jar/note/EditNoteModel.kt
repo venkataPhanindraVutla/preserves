@@ -17,20 +17,19 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class EditNoteModel(
     private val jar: Jar,
-    private val note: EditableNote,
+    val note: EditableNote,
     private val store: DraftStore,
     private val notes: NoteRepository,
     private val clock: Clock = Clock.System,
+    /** What was written before Android closed the app. */
+    written: NoteDraft? = null,
 ) : NoteEditor {
-    private val _state = MutableStateFlow(
-        DropNoteState(
-            NoteDraft(
-                note.id, jar.id, jar.kind, note.createdAt, note.body.orEmpty(), note.linkUrl, note.placeName, note.lat, note.lng,
-                note.photoPath, note.voicePath,
-            ),
-            signed = jar.visibility.isShared,
-        ),
+    private val before = NoteDraft(
+        note.id, jar.id, jar.kind, note.createdAt, note.body.orEmpty(), note.linkUrl, note.placeName, note.lat, note.lng,
+        note.photoPath, note.voicePath,
     )
+    private val _state = MutableStateFlow(DropNoteState(written ?: before, signed = jar.visibility.isShared))
+    override val unkept get() = _state.value.draft.content != before.content
     override val state: StateFlow<DropNoteState> = _state.asStateFlow()
     // Not the note's id: a draft of the same note may still be waiting in the store.
     override val keepMedia = false

@@ -95,7 +95,8 @@ class GroupsAndJarsInAppTest {
         var gate: CompletableDeferred<Unit>? = null
         private fun <T> up(v: T) = if (down) lost() else v
         override suspend fun duos() = up(home.filter { it.visibility == Visibility.Duo }.map { it.toJar() })
-        override suspend fun mine() = up(home)
+        var mineDown = false
+        override suspend fun mine() = if (mineDown) lost() else up(home)
         var past = emptyList<Opening>()
         override suspend fun openings() = up(past)
         override suspend fun jar(id: String): Jar = if (refuses) error("no rows") else up(home.first { it.id == id }.toJar())
@@ -305,7 +306,7 @@ class GroupsAndJarsInAppTest {
         rule.onNodeWithContentDescription("Your memory").performTextInput("my words"); rule.waitForIdle()
         jars.home = emptyList(); resume(); yes("my words")
         rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
-        yes("You're no longer in Letters.")
+        click("Close anyway"); yes("You're no longer in Letters.")
     }
 
     @Test
@@ -627,6 +628,23 @@ class GroupsAndJarsInAppTest {
         jars.home = listOf(duo.copy(name = "Us")); jars.past = listOf(Opening("d1", ny2024, 2)); launch("d1"); yes("Add a memory")
         graph!!.showOpened.value = true; rule.waitForIdle()
         yes("Years you've opened", "2024"); back(); yes("Your jars")
+    }
+
+    /** 8 pm on the day, in the middle of a sentence. */
+    @Test
+    fun aTappedNotificationWaitsForTheMemoryBeingWritten() {
+        jars.home = listOf(duo.copy(name = "Us")); jars.past = listOf(Opening("d1", ny2024, 2)); launch("d1")
+        click("Add a memory"); rule.onNodeWithContentDescription("Your memory").performTextInput("half a sent")
+        graph!!.showOpened.value = true; rule.waitForIdle()
+        yes("half a sent"); no("Years you've opened")
+        back(); click("Close anyway"); yes("Years you've opened")
+    }
+
+    @Test
+    fun theJarsNotBeingThereIsNotNothingOpened() {
+        jars.past = listOf(Opening("d1", ny2024, 2)); jars.mineDown = true; launch(); click("Opened")
+        no("Nothing has opened yet"); yes("Couldn't load what you've opened. $noSignal")
+        jars.home = listOf(duo.copy(name = "Us")); jars.mineDown = false; click("Try again"); yes("2024", "Us")
     }
 
     @Test

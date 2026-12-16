@@ -42,6 +42,9 @@ language sql stable security definer set search_path = public as $$
   ) c where t > p_at
 $$;
 
+-- None yet. A memory added after the 2026 opening but before this ran would be waiting for a June that no longer comes.
+update public.notes set opens_at = public.jar_next_opening(now()) where opens_at = '2027-06-30 20:00+05:30';
+
 -- Every opening with notes I may read. It runs as the caller, so the notes_read policy is its whole rule.
 create function public.my_openings() returns table (jar_id uuid, opened_at timestamptz, notes int)
 language sql stable security invoker set search_path = public as $$

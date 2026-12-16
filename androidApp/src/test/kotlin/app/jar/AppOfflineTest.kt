@@ -352,6 +352,7 @@ class AppOfflineTest {
         rule.onNodeWithText("my typed words").assertExists()
         rule.onNodeWithText("Open your memories").assertDoesNotExist()
         rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
+        click("Close anyway")
         rule.onNodeWithText("Open your memories").assertExists()
     }
 
@@ -644,6 +645,17 @@ class StartJarInAppTest {
     fun aGroupJustStartedDoesNotReplaceAPick() {
         launch(); click("Make your first jar"); name("Goa"); click("Just for me"); startAGroup(); back()
         rule.onNodeWithText("Just for me").assertIsSelected()
+    }
+
+    /** The photo picker is another app, and Android may close this one behind it. */
+    @Test
+    fun aMemoryBeingWrittenSurvivesTheAppBeingClosed() {
+        jars.list = listOf(app.jar.jar.HomeJar("d1", null, null, JarKind.Beauty, Visibility.Private, "Diary", null, "u1", memberCount = 1, droppedCount = 0, myDropped = false, nextOpening = kotlin.time.Instant.fromEpochSeconds(1_900_000_000)))
+        launch()
+        click("What made you smile today?")
+        rule.onNodeWithContentDescription("Your memory").performTextInput("my words"); rule.waitForIdle()
+        restore.emulateSavedInstanceStateRestore(); rule.waitForIdle()
+        there("my words"); back(); there("Close without keeping it?")
     }
 
     @Test

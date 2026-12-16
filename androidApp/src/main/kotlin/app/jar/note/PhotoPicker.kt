@@ -6,7 +6,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -27,19 +26,19 @@ fun rememberPhotoPick(store: FileDraftStore, mediaId: String, file: String?, onF
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
-    // Another photo takes the same file's place, so the name alone does not say it changed.
-    var picks by remember { mutableIntStateOf(0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            // A name of its own: the photo that was there stays until this is kept.
+            val name = "photo-${System.currentTimeMillis()}.jpg"
             val ok = withContext(Dispatchers.IO) {
-                runCatching { writeScaledJpeg(resolver, uri, store.folder(mediaId).resolve("photo.jpg")) }.getOrDefault(false)
+                runCatching { writeScaledJpeg(resolver, uri, store.folder(mediaId).resolve(name)) }.getOrDefault(false)
             }
             failed = !ok
-            if (ok) { picks++; onFile("$mediaId/photo.jpg") }
+            if (ok) onFile("$mediaId/$name")
         }
     }
-    val preview by produceState<ImageBitmap?>(null, file, picks) {
+    val preview by produceState<ImageBitmap?>(null, file) {
         value = file?.let { withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(store.file(it).path, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap() }.getOrNull() } }
     }
     return PhotoPick(preview, if (failed) stringResource(R.string.photo_failed) else null) { failed = false; launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
