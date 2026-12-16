@@ -156,7 +156,8 @@ private val JAR = 92.dp
 
 @Composable
 private fun OpenedJar(jar: HomeJar, o: Opening, onOpen: () -> Unit) = Column(
-    Modifier.fillMaxWidth().clip(RowShape).clickable(onClickLabel = stringResource(Res.string.home_open_jar, jar.title()), role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp),
+    // The room below keeps the rounded corners off the last line.
+    Modifier.fillMaxWidth().clip(RowShape).clickable(onClickLabel = stringResource(Res.string.home_open_jar, jar.title()), role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) {}.padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     JarPicture(o.notes, jarLook(jar.id), "", Modifier.width(JAR))
