@@ -4,65 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>You're invited · Preserves</title>
-<meta name="description" content="A friend invited you to fill a Preserves jar together. It's sealed till the next opening night.">
-<meta property="og:title" content="You're invited to a Preserves jar">
-<meta property="og:description" content="Write notes now, read them together on opening night. Tap to join.">
+<title>You're invited · Emoria</title>
+<meta name="description" content="A friend invited you to keep a jar together. It opens on 31 December.">
+<meta property="og:title" content="You're invited to keep a jar together">
+<meta property="og:description" content="Fill it with little memories and open it together on 31 December. Tap to join.">
+<meta property="og:image" content="https://venkataphanindravutla.github.io/preserves/assets/jar-3.webp">
 <meta property="og:url" content="https://venkataphanindravutla.github.io/preserves/p/">
 <meta property="og:type" content="website">
-<link rel="icon" href="../assets/jar.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../assets/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
-<div class="page">
 <main id="main" class="invite">
-<div class="shape sun olive" aria-hidden="true" style="left:-70px;top:150px;width:240px;height:240px"></div>
-<div class="shape sun teal" aria-hidden="true" style="right:-60px;top:220px;width:220px;height:220px"></div>
-
-<header class="brand"><a class="wordmark" href="../">Preserves</a></header>
-
-<div class="who">
-<div class="avatar" id="initial" aria-hidden="true">P</div>
-<h1 id="title">You're invited to a <span class="serif">jar</span></h1>
+<a class="wordmark" href="../">emoria</a>
+<img src="../assets/jar-1.webp" width="300" height="390" alt="">
+<h1 id="title">You're invited to a <em>jar</em></h1>
 <p class="lead" id="broken" hidden>Ask your friend to send it again.</p>
-</div>
 
-<div class="jar-row"><div class="jar" style="--w:120px"><img src="../assets/jar.svg#low" width="220" height="290" alt=""><span class="tag" id="tag" aria-hidden="true"></span></div></div>
-
-<div class="card glass" id="steps">
-<div class="step"><b>1</b><span>Have Preserves? Tap <b>Open in Preserves</b>.</span></div>
-<div class="step"><b>2</b><span>No app yet? Download it, then type this code:</span></div>
+<div class="steps" id="steps">
+<p>Have Emoria? Tap <b>Open in Emoria</b>.</p>
+<p>No app yet? Download it, then type this code:</p>
 <div class="code"><span id="code"></span><button type="button" id="copy">Copy</button></div>
 </div>
 
 <div class="foot">
-<a class="pill ink" id="open" href="#">Open in Preserves</a>
-<a class="pill line" id="get" href="https://github.com/venkataPhanindraVutla/preserves/releases/latest/download/preserves.apk">Don't have it? Download Preserves</a>
-<p class="small" id="sealed">Sealed till 30 June, 8 pm. iPhone isn't supported yet.</p>
+<a class="pill main" id="open" href="#">Open in Emoria</a>
+<a class="pill" id="get" href="https://github.com/venkataPhanindraVutla/preserves/releases/latest/download/preserves.apk">Download for Android</a>
+<p class="small">You fill it together, and it opens on 31&nbsp;December, 8&nbsp;pm. iPhone isn't supported yet.</p>
 </div>
 </main>
-
 <footer class="site-foot invite-foot">
-<span>Preserves is open source under the MIT license · <a href="https://github.com/venkataPhanindraVutla/preserves">View the code</a></span>
-<span><a href="../privacy.html">Privacy</a> · <a href="../install.html">Install</a> · <a href="../how-it-works.html">How it works</a></span>
+<span>Emoria is open source under the MIT license. <a href="https://github.com/venkataPhanindraVutla/preserves">View the code</a></span>
+<span><a href="../how-it-works.html">How it works</a> · <a href="../install.html">Install</a> · <a href="../privacy.html">Privacy</a></span>
 </footer>
-</div>
 <script>
-// ?j=CODE&from=…&kind=… (duo jar) or ?c=CODE&from=…&name=… (circle), as the app shares them.
+// ?j=CODE&from=… (a jar for two) or ?c=CODE&from=…&name=… (a group), as the app shares them; Preserves 1.2.0 adds &kind=…, which says nothing any more.
 // Every value from the link is untrusted: it reaches the page only through textContent.
 (function () {
-  var KINDS = Object.assign(Object.create(null), { beauty: "Beauty", worries: "Worries", firsts: "Firsts", lessons: "Lessons", letters: "Letters", songs: "Songs", places: "Places", out_of_context: "Out of context" }); // no prototype: ?kind=constructor must read as no kind
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
   // Like the app: drop control characters, trim, keep 40 characters.
   function hint(k) { return Array.from((q.get(k) || "").replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim()).slice(0, 40).join(""); }
   function say(lead, accent, tail) {
-    var t = $("title"), s = document.createElement("span");
+    var t = $("title"), s = document.createElement("em");
     t.textContent = lead;
-    s.className = "serif";
     s.textContent = accent;
     t.appendChild(s);
     if (tail) t.appendChild(document.createTextNode(tail));
@@ -75,40 +64,28 @@
   if (!/^[A-Z0-9]{4,12}$/.test(code)) {
     say("This invite link looks ", "broken", ".");
     $("broken").hidden = false;
-    $("initial").hidden = true;
     $("steps").hidden = true;
     $("open").hidden = true;
   } else {
     var from = hint("from"), who = from || "A friend";
-    $("initial").textContent = Array.from(who)[0].toUpperCase();
-    var name = "", kind;
+    var name = "";
     if (circle) {
       name = hint("name");
       say(who + " invited you to ", name || "a group");
-      $("tag").textContent = name || "Group";
     } else {
-      kind = KINDS[q.get("kind")];
-      say(who + " wants to fill " + (kind ? (/^[AEIOU]/.test(kind) ? "an " : "a ") + kind + " " : "a ") + "jar ", "with you");
-      $("tag").textContent = "You & " + (from || "a friend");
+      say(who + " wants to keep a jar ", "with you");
     }
     $("code").textContent = code;
     // Pass the cleaned hints on, so the app's join screen can name who invited you.
     var qs = [];
     if (from) qs.push("from=" + encodeURIComponent(from));
-    if (circle ? name : kind) qs.push(circle ? "name=" + encodeURIComponent(name) : "kind=" + encodeURIComponent(q.get("kind")));
+    if (name) qs.push("name=" + encodeURIComponent(name));
     $("open").href = "app.jar://" + (circle ? "join/" : "duo/") + code + (qs.length ? "?" + qs.join("&") : "");
     $("copy").addEventListener("click", function () {
       var b = $("copy"), done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () {});
     });
   }
-
-  // The next opening, as the app counts it: 30 June or 31 December at 20:00 IST (UTC+5:30), never before notes start on 15 Dec 2026 (the test run).
-  var after = Math.max(Date.now(), Date.UTC(2026, 11, 14, 18, 30)), y = new Date(after + 19800000).getUTCFullYear(), day = "";
-  [y, y + 1].forEach(function (yr) {
-    [[5, 30, "30 June"], [11, 31, "31 December"]].forEach(function (o) { if (!day && Date.UTC(yr, o[0], o[1], 14, 30) > after) day = o[2]; });
-  });
-  $("sealed").textContent = "Sealed till " + day + ", 8 pm. iPhone isn't supported yet.";
 })();
 </script>
 </body>

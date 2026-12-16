@@ -1,5 +1,7 @@
 # Release 1 phone check
 
+> Written for Preserves, up to version 1.2.0. Emoria has other screens and words, and opens only on 31 December.
+
 Do every row on the **release APK** (R8 build), not a debug build. Fill the Result column with PASS, FAIL or a short note.
 
 ## Prerequisites

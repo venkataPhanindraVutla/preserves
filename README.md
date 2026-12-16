@@ -1,10 +1,12 @@
-# Preserves
+# Emoria
 
-**Write it now. Read it together later.**
+**Every feeling deserves to be cherished.**
 
-Drop a note into a jar you share with a few friends whenever something is worth keeping: a worry, a song, a place, a thing you didn't say out loud. Nobody can read it yet. On 30 June and 31 December at 8 pm, the jar opens and you all read it together.
+A little home for everything this year meant. Put a memory in a jar whenever something is worth keeping: a few words, a photo, a voice, a song, a place. A jar can be just for you, for two, or for a group of friends. After a day a memory is sealed, even from you. On 31 December at 8 pm, Indian time, the jars open and you read them together.
 
-Most of what we tell friends scrolls away in a chat. A jar slows that down: you write when it happens, then you wait. No feed, no likes, no strangers, only the people you invited.
+No feed, no likes, no streaks, only the people you invited. What you've opened stays yours to read, year by year.
+
+Emoria was called Preserves until version 1.2.0, so the repository, the links and the app's file still carry that name.
 
 ## Get it
 
@@ -29,7 +31,7 @@ cp local.properties.example local.properties   # git-ignored; fill it in
 
 ## Run your own
 
-Preserves needs a backend. [`docs/OWNER-SETUP.md`](docs/OWNER-SETUP.md) walks through your own Supabase project, email codes, Google sign-in and a signing key. Migrations are in [`supabase/`](supabase), the website in [`site/`](site), and releases are described in [`docs/RELEASE.md`](docs/RELEASE.md).
+Emoria needs a backend. [`docs/OWNER-SETUP.md`](docs/OWNER-SETUP.md) walks through your own Supabase project, email codes, Google sign-in and a signing key. Migrations are in [`supabase/`](supabase), the website in [`site/`](site), and releases are described in [`docs/RELEASE.md`](docs/RELEASE.md).
 
 ## Contributing and security
 
