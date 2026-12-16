@@ -46,7 +46,7 @@ class ManifestTest {
     }
 
     // Compose draws a moment after the window: these stop a white flash.
-    @Test fun theWindowIsTheLightGroundBeforeComposeDraws() = assertEquals(0xFFF1E8D6.toInt(), windowColour())
+    @Test fun theWindowIsTheLightGroundBeforeComposeDraws() = assertEquals(0xFFFDEDDD.toInt(), windowColour())
 
-    @Test @Config(qualifiers = "night") fun theWindowIsTheDarkGroundInTheDarkTheme() = assertEquals(0xFF1E1915.toInt(), windowColour())
+    @Test @Config(qualifiers = "night") fun theWindowIsTheDarkGroundInTheDarkTheme() = assertEquals(0xFF41211A.toInt(), windowColour())
 }

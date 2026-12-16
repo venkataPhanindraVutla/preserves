@@ -125,6 +125,8 @@ class FakeJars : JarRepository {
     /** Holds [mine] until completed, to test a slow network. */
     var mineGate: CompletableDeferred<Unit>? = null
     override suspend fun mine(): List<HomeJar> { mineGate?.await(); return offline?.let { throw it } ?: homeJars }
+    var past = listOf<app.jar.jar.Opening>()
+    override suspend fun openings() = offline?.let { throw it } ?: past
     override suspend fun leave(jarId: String) { leftJars += jarId; homeJars = homeJars.filter { it.id != jarId } }
     override suspend fun rename(jarId: String, name: String?) {
         renamed += jarId to name

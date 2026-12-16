@@ -94,7 +94,7 @@ if [ $DRY -eq 1 ]; then
   echo "gradle.properties restored to appVersion=$OLD. A real run would:"
   echo "  1. ask you to write release notes, then commit 'release: $VERSION'"
   echo "  2. git tag v$VERSION; git push origin main v$VERSION"
-  echo "  3. gh release create v$VERSION build/release/preserves.apk --title 'Preserves $VERSION' --notes-file <notes>"
+  echo "  3. gh release create v$VERSION build/release/preserves.apk --title 'Emoria $VERSION' --notes-file <notes>"
   exit 0
 fi
 
@@ -107,8 +107,8 @@ git add gradle.properties
 git diff --cached --quiet || git commit -m "release: $VERSION"
 git tag "v$VERSION"
 git push origin main "v$VERSION"
-gh release create "v$VERSION" build/release/preserves.apk --repo "$REPO" --title "Preserves $VERSION" --notes-file "$NOTES" || {
+gh release create "v$VERSION" build/release/preserves.apk --repo "$REPO" --title "Emoria $VERSION" --notes-file "$NOTES" || {
   echo "The tag is pushed but the release was not created. Re-run:" >&2
-  echo "  gh release create v$VERSION build/release/preserves.apk --repo $REPO --title 'Preserves $VERSION' --notes-file $NOTES" >&2
+  echo "  gh release create v$VERSION build/release/preserves.apk --repo $REPO --title 'Emoria $VERSION' --notes-file $NOTES" >&2
   exit 1; }
 echo "Released v$VERSION: https://github.com/$REPO/releases/tag/v$VERSION"

@@ -2,15 +2,17 @@ package app.jar.jar
 
 import app.jar.note.NoteRepository
 import app.jar.note.OpenedNote
+import kotlin.random.Random
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.random.Random
-import kotlin.time.Instant
 
 sealed interface OpenedState {
     data object Loading : OpenedState
@@ -20,12 +22,12 @@ sealed interface OpenedState {
 }
 
 /** One person in "Who wrote": [authorId] is null for everyone without a name, counted together. */
-data class Writer(val authorId: String?, val name: String?, val isMe: Boolean, val count: Int)
+data class Writer(val authorId: String?, val name: String?, val isMe: Boolean, val count: Int, val avatar: String? = null)
 
 /** Most notes first, then by name; me by id (my name may be missing too), everyone nameless last as one. */
 fun writers(notes: List<OpenedNote>, me: String): List<Writer> {
     val (named, nameless) = notes.partition { it.authorName != null || it.authorId == me }
-    val people = named.groupBy { it.authorId }.map { (id, list) -> Writer(id, list.first().authorName, id == me, list.size) }
+    val people = named.groupBy { it.authorId }.map { (id, list) -> Writer(id, list.first().authorName, id == me, list.size, list.first().authorAvatar) }
     val strangers = if (nameless.isEmpty()) emptyList() else listOf(Writer(null, null, false, nameless.size))
     return people.sortedWith(compareByDescending<Writer> { it.count }.thenBy { it.name.orEmpty().lowercase() }) + strangers
 }

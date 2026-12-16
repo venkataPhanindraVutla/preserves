@@ -14,8 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 
 /** The Android pickers for one note's draft folder. */
 fun androidNoteMedia(store: FileDraftStore, mediaId: String) = NoteMedia(
-    photo = { file, onFile, m -> PhotoAttachment(store, mediaId, file, onFile, m) },
-    voice = { file, onFile, m -> VoiceAttachment(store, mediaId, file, onFile, m) },
+    photo = { file, onFile -> rememberPhotoPick(store, mediaId, file, onFile) },
+    voice = { file, onFile -> rememberVoicePick(store, mediaId, file, onFile) },
     place = { lat, lng, onMove, m -> PlacePicker(lat, lng, onMove, m) },
 )
 

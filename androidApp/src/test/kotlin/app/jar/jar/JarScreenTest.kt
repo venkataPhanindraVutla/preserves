@@ -63,14 +63,14 @@ class JarScreenTest {
     fun noContentOfSealedNotesShown() {
         val mine = EditableNote("n1", "j1", now - 25.hours, body = "dear diary, my secret")
         show(JarState(private, summary = summary, now = now, editable = listOf(mine)))
-        rule.onNodeWithText("12 notes inside").assertExists()
+        rule.onNodeWithText("Just you · 12 memories").assertExists()
         rule.onNodeWithText("dear diary", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun dropDisabledBeforeStart() {
         show(JarState(private, summary = summary, now = Openings.start - 1.hours, notStarted = true))
-        rule.onNodeWithText("Add a note").assertIsNotEnabled()
+        rule.onNodeWithText("Add a memory").assertIsNotEnabled()
     }
 
     @Test
@@ -96,36 +96,21 @@ class JarScreenTest {
         val refused = NoteDraft("d1", "j1", JarKind.Letters, now, "not taken", failed = DropResult.Invalid)
         show(JarState(private, summary = summary, now = now, editable = rows, refused = listOf(refused, refused.copy(id = "d2", body = " ", voiceFile = "v")), drafts = listOf(refused.copy(id = "d3", body = "on its way", failed = null))))
         there("Photo", "open.spotify.com/track/1", "Marine Drive", "not taken", "on its way", "Waiting to upload · Tap to edit")
-        assertEquals(2, rule.onAllNodesWithText("Voice note").fetchSemanticsNodes().size)
+        assertEquals(2, rule.onAllNodesWithText("Voice").fetchSemanticsNodes().size)
         assertEquals(5, rule.onAllNodesWithText("Sealing in 3 h").fetchSemanticsNodes().size)
-        assertEquals(2, rule.onAllNodesWithText("The jar couldn't take this note.").fetchSemanticsNodes().size)
+        assertEquals(2, rule.onAllNodesWithText("The jar couldn't take this memory.").fetchSemanticsNodes().size)
         val words = rule.onNodeWithText("The whole house smelled of rain", substring = true).fetchSemanticsNode()
         val text = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { words.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(it) }.single()
         assertEquals(1, text.lineCount)
     }
 
     @Test
-    fun levelFollowsTotalForSharedAndMineForPrivate() {
-        assertEquals(12 / 27f, jarLevel(private, summary))
-        assertEquals(13 / 27f, jarLevel(private.copy(visibility = Visibility.Circle), summary.copy(totalNotes = 13)))
-        assertEquals(1f, jarLevel(private.copy(visibility = Visibility.Duo), summary))
-    }
-
-    @Test
-    fun kindPromptsMatchSpec() {
-        val spec = mapOf(
-            JarKind.Beauty to "Something beautiful that happened", JarKind.Worries to "What's weighing on you?",
-            JarKind.Firsts to "A first time this week", JarKind.Lessons to "One thing you learned",
-            JarKind.Letters to "Write to your future\u00a0self", JarKind.Songs to "The song of your week",
-            JarKind.Places to "Where were you?", JarKind.OutOfContext to "Something someone said, out of context",
-        )
-        var kind by mutableStateOf(JarKind.Beauty)
-        rule.setContent { JarTheme { JarContent(JarState(private.copy(kind = kind), now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}) } }
-        spec.forEach { (k, text) ->
-            kind = k
-            rule.waitForIdle()
-            rule.onNodeWithText(text).assertExists()
-        }
+    fun aPersonalJarCountsMineAndASharedOneEveryones() {
+        var shown by mutableStateOf(private)
+        rule.setContent { JarTheme { JarContent(JarState(shown, summary = summary.copy(myNotes = 12, totalNotes = 13), now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}, circle = gang.takeIf { shown.circleId != null }) } }
+        there("Just you · 12 memories")
+        shown = circleJar; rule.waitForIdle()
+        there("The Gang · 13 memories")
     }
 
     private val circleJar = Jar("j3", "c1", JarKind.Beauty, Visibility.Circle, createdBy = "u2")
@@ -146,7 +131,7 @@ class JarScreenTest {
     fun addANoteCallsOnDrop() {
         var dropped = false
         rule.setContent { JarTheme { JarContent(JarState(private, summary = summary, now = now), "u1", "Asha", {}, { dropped = true }, {}, {}, {}, {}) } }
-        rule.onNodeWithText("Add a note").performClick()
+        rule.onNodeWithText("Add a memory").performClick()
         assertTrue(dropped)
     }
 
@@ -197,7 +182,7 @@ class JarScreenTest {
         showJar(Jar("j9", null, JarKind.Beauty, Visibility.Duo, code = "ABC123", createdBy = "u1", memberCount = 1, leaveDeletes = true))
         rule.onNodeWithText("Leave").assertDoesNotExist()
         rule.onNodeWithText("Delete").performScrollTo().performClick()
-        rule.onNodeWithText("Only you are in it. The jar and its notes go for good.").assertExists()
+        rule.onNodeWithText("Only you are in it. The jar and everything in it go for good.").assertExists()
     }
 
     private val me = Member("u1", "Asha", "🦊")
@@ -235,48 +220,48 @@ class JarScreenTest {
     fun duoLeaveSaysJarGoesWhenReadersAreJustMe() {
         duoLeave(listOf(me), chip = "Delete")
         rule.onNodeWithText("Delete this jar?").assertExists()
-        rule.onNodeWithText("Only you are in it. The jar and its notes go for good.").assertExists()
+        rule.onNodeWithText("Only you are in it. The jar and everything in it go for good.").assertExists()
     }
 
     @Test
     fun duoLeaveSaysNotesStayWhenFriendIsIn() {
         duoLeave(listOf(me, friend))
-        rule.onNodeWithText("Your sealed notes stay for the others to read on 31 December.").assertExists()
+        rule.onNodeWithText("Your sealed memories stay for the others to read on 31 December.").assertExists()
     }
 
     @Test
     fun duoLeaveIsCautiousWhileReadersLoad() {
         duoLeave(emptyList())
-        rule.onNodeWithText("If you're the only one in it, the jar and its notes go for good.").assertExists()
+        rule.onNodeWithText("If you're the only one in it, the jar and everything in it go for good.").assertExists()
     }
 
     @Test
     fun leaveConfirmationCopyDependsOnVisibility() {
         showJar(circleJar)
         rule.onNodeWithText("Leave").performScrollTo().performClick()
-        rule.onNodeWithText("Your sealed notes stay for the others to read on 31 December.").assertExists()
+        rule.onNodeWithText("Your sealed memories stay for the others to read on 31 December.").assertExists()
     }
 
     @Test
     fun aPersonalJarNeverListsPeople() {
         jar(loaded(private, 3, Streak("u1", "Asha", "", true, 3), Streak("u2", "Priya", "", true, 1)).copy(summary = summary.copy(myNotes = 3, totalNotes = 4)), circle = null)
-        there("3 notes inside")
-        gone("You", "Priya", "4 notes inside", "People who left")
+        there("Just you · 3 memories")
+        gone("You", "Priya", "People who left")
     }
 
     @Test
     fun aJarThatHasOpenedBeforeIsNotWaitingForItsFirstNote() {
         rule.setContent { JarTheme { JarContent(loaded(circleJar, 0, Streak("u1", "Asha", "", false, 0)).copy(now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}, circle = gang, openedBefore = true) } }
-        there("No notes inside", "No notes")
-        gone("No notes inside yet", "No notes yet", "Sealed until it opens")
+        there("The Gang · Nothing inside", "Nothing")
+        gone("Nothing yet")
     }
 
     @Test
     fun aNoteStillMineHasItsOwnEditAndDelete() {
         val note = EditableNote("n1", "j1", now - 21.hours)
         rule.setContent { JarTheme { JarContent(JarState(private, summary = summary, now = now, editable = listOf(note)), "u1", "Asha", {}, {}, { taps += "edit ${it.id}" }, { taps += "delete ${it.id}" }, {}, {}) } }
-        rule.onNodeWithContentDescription("Edit note").performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Delete note").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Edit memory").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Delete memory").performScrollTo().performClick()
         assertEquals(listOf("edit n1", "delete n1"), taps)
     }
 
@@ -288,7 +273,7 @@ class JarScreenTest {
         there("Sealing in 2 h")
         at = now + 2.hours; rule.waitForIdle()
         rule.onNodeWithText("Sealing in", substring = true).assertDoesNotExist()
-        rule.onNodeWithContentDescription("Edit note").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Edit memory").assertDoesNotExist()
     }
 
     @Test
@@ -300,7 +285,7 @@ class JarScreenTest {
         rule.setContent { JarTheme { JarContent(shown, "u1", "Asha", {}, {}, {}, {}, {}, {}, circle = gang) } }
         rule.mainClock.advanceTimeBy(500)
         shown = loaded(circleJar, 6, *five.toTypedArray()).copy(now = now); rule.mainClock.advanceTimeBy(200)
-        val art = rule.onNodeWithContentDescription("A sealed glass jar holding 6 notes")
+        val art = rule.onNodeWithContentDescription("A sealed glass jar holding 6 memories")
         fun pixels() = art.captureToImage().toPixelMap().buffer.toList()
         val first = pixels()
         rule.mainClock.advanceTimeBy(400)
@@ -326,7 +311,7 @@ class JarScreenTest {
         rule.onNodeWithText("Leave").assertDoesNotExist()
         rule.onNodeWithText("Delete").performScrollTo().performClick()
         rule.onNodeWithText("Delete this jar?").assertExists()
-        rule.onNodeWithText("Only you are in it. The jar and its notes go for good.").assertExists()
+        rule.onNodeWithText("Only you are in it. The jar and everything in it go for good.").assertExists()
         rule.onNodeWithText("Delete jar").performClick()
         assertTrue(left)
     }
@@ -337,7 +322,7 @@ class JarScreenTest {
         val circle = app.jar.circle.Circle("c1", "The Gang", "Q4M8T2", 7, kotlinx.datetime.LocalTime(18, 0))
         rule.setContent { JarTheme { JarContent(JarState(circleJar, summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, { shared = it }, circle = circle) } }
         rule.onNodeWithText("Invite").performScrollTo().performClick()
-        assertEquals("Join The Gang on Preserves. Our jars open on 31 December, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?c=Q4M8T2&from=Asha&name=The%20Gang", shared)
+        assertEquals("Join The Gang on Emoria. Our jars open on 31 December, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?c=Q4M8T2&from=Asha&name=The%20Gang", shared)
     }
 
     private val longName = "The very long weekend in Goa with us all" // 40, the most a name can be
@@ -361,38 +346,44 @@ class JarScreenTest {
     private fun gone(vararg texts: String) = texts.forEach { rule.onNodeWithText(it).assertDoesNotExist() }
     private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
 
+    /** A jar from before Emoria with no name shows the kind it was. */
     @Test
-    fun theTitleIsTheNameElseTheKind() {
+    fun theTitleIsTheNameElseItsOldKind() {
         var name by mutableStateOf<String?>("Goa trip")
         rule.setContent { JarTheme { JarContent(JarState(circleJar.copy(name = name), now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}, circle = gang) } }
         rule.onAllNodes(heading).onFirst().assertTextEquals("Goa trip")
-        there("Beauty · The Gang · opens 31 December, 8 pm")
+        there("The Gang"); gone("Beauty")
         name = null
         rule.waitForIdle()
         rule.onAllNodes(heading).onFirst().assertTextEquals("Beauty")
-        there("The Gang · opens 31 December, 8 pm")
     }
 
     @Test
     fun theLineUnderTheTitleSaysWhoItIsWith() {
         var shown by mutableStateOf(JarState(private.copy(name = "Mine"), now = now))
         rule.setContent { JarTheme { JarContent(shown, "u1", "Asha", {}, {}, {}, {}, {}, {}) } }
-        there("Beauty · just me · opens 31 December, 8 pm")
-        shown = JarState(private, now = now); rule.waitForIdle()
-        there("Just me · opens 31 December, 8 pm")
+        there("Just you")
         shown = JarState(waiting.copy(name = "Letters to us"), now = now); rule.waitForIdle()
-        there("Letters · one friend · opens 31 December, 8 pm")
+        there("For two")
         shown = JarState(waiting.copy(memberCount = 2), readers = listOf(me, friend), now = now); rule.waitForIdle()
-        there("With Bo · opens 31 December, 8 pm")
-        // A group not read yet is left out, not shown as the kind twice.
-        shown = JarState(circleJar, now = now); rule.waitForIdle()
-        there("Opens 31 December, 8 pm")
+        there("With Bo")
+    }
+
+    @Test
+    fun whatOpenedBeforeCanBeReadFromTheJar() {
+        var read = 0
+        var onRead by mutableStateOf<(() -> Unit)?>(null)
+        rule.setContent { JarTheme { JarContent(JarState(private, summary = summary, now = now), "u1", "Asha", {}, {}, {}, {}, {}, {}, openedBefore = true, onReadPast = onRead) } }
+        gone("Read what opened")
+        onRead = { read++ }; rule.waitForIdle()
+        rule.onNodeWithText("Read what opened").performScrollTo().performClick()
+        assertEquals(1, read)
     }
 
     @Test
     fun theCardCountsEachPersonsNotesMeFirst() {
         jar(loaded(circleJar, 10, *five.toTypedArray()))
-        there("10 notes inside", "Sealed until it opens", "3 notes", "4 notes", "2 notes", "1 note", "No notes yet")
+        there("The Gang · 10 memories", "Sealed until 31 December, 8 pm", "3 memories", "4 memories", "2 memories", "1 memory", "Nothing yet")
         gone("Asha")
         val order = listOf("You", "Priya", "Rohan", "Kiran", "Sana")
         assertEquals(order, order.sortedBy(::top))
@@ -401,7 +392,7 @@ class JarScreenTest {
     @Test
     fun notesByPeopleWhoLeftMakeTheNumbersAddUp() {
         jar(loaded(circleJar, 15, *five.toTypedArray()))
-        there("15 notes inside", "People who left", "5 notes")
+        there("The Gang · 15 memories", "People who left", "5 memories")
         // Unclipped: both may be below the fold.
         val (left, sana) = listOf("People who left", "Sana").map { rule.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertTrue(left > sana)
@@ -416,24 +407,24 @@ class JarScreenTest {
     @Test
     fun myFirstNoteInAGroupOfOneReadsPlainly() {
         jar(loaded(circleJar, 1, Streak("u1", "Asha", "", true, 1)))
-        there("1 note inside", "You", "1 note")
+        there("The Gang · 1 memory", "You", "1 memory")
         rule.onNodeWithText("of 1", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun anEmptyPersonalJarSaysItIsEmptyAndListsNobody() {
         jar(loaded(private, 0), circle = null)
-        there("No notes inside yet", "Sealed until it opens")
-        gone("You", "No notes yet", "Invite")
+        there("Just you · Nothing inside yet", "Sealed until 31 December, 8 pm")
+        gone("You", "Nothing yet", "Invite")
     }
 
     @Test
     fun waitingForAFriendIsOneLineOfSmallTextWithItsInvite() {
         jar(loaded(waiting, 1, Streak("u1", "Asha", "", true, 1)))
-        there("Your friend hasn't joined. Code K7M2QP", "You can start before they join", "Your friend", "Not joined yet", "You", "1 note")
-        gone("Waiting for your friend", "Invite again", "Sealed until it opens")
+        there("Your friend hasn't joined. Code K7M2QP", "Your friend", "Not joined yet", "You", "1 memory")
+        gone("Waiting for your friend", "Invite again")
         rule.onNodeWithText("Invite").performScrollTo().performClick()
-        assertEquals(listOf("Fill a Letters jar with me. It's sealed till 31 December, 8 pm, then we read each other's notes. https://venkataphanindravutla.github.io/preserves/p/?j=K7M2QP&from=Asha&kind=letters"), taps)
+        assertEquals(listOf("I started a jar for the two of us on Emoria. We fill it with little memories and open it together on 31 December, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?j=K7M2QP&from=Asha"), taps)
     }
 
     @Test
@@ -445,14 +436,14 @@ class JarScreenTest {
             out.single().layoutInput.let { it.text.text to maxOf(it.style.fontSize.value, it.text.spanStyles.maxOfOrNull { s -> s.item.fontSize.takeIf { z -> z.isSp }?.value ?: 0f } ?: 0f) }
         }
         assertTrue(sizes.size > 8, "only ${sizes.size} texts were measured")
-        assertEquals(emptyList(), sizes.filter { it.second > 30f })
+        assertEquals(listOf("Letters to us"), sizes.filter { it.second > 20f }.map { it.first })
         assertEquals(14f, sizes.first { it.first.startsWith("Your friend hasn't joined") }.second)
     }
 
     @Test
     fun aFriendWhoJustJoinedIsNotWaitedForThoughHomeStillSaysSo() {
         jar(loaded(waiting, 2, Streak("u1", "Asha", "", true, 1), Streak("u2", "Bo", "", true, 1)))
-        there("With Bo · opens 31 December, 8 pm", "Sealed until it opens")
+        there("With Bo · 2 memories")
         gone("Not joined yet", "Invite")
     }
 
@@ -468,7 +459,7 @@ class JarScreenTest {
     fun theFriendHomeKnowsIsNamedBeforeTheJarLoads() {
         rule.mainClock.autoAdvance = false // placeholders breathe without end
         jar(JarState(waiting.copy(memberCount = 2)), partner = "Priya")
-        there("With Priya · opens 31 December, 8 pm")
+        there("With Priya")
         gone("Not joined yet", "Invite")
     }
 
@@ -492,24 +483,24 @@ class JarScreenTest {
         jar(loaded(circleJar.copy(createdBy = "u1"), 10, *five.toTypedArray()))
         listOf("Invite", "Rename", "Leave").forEach { rule.onNodeWithText(it).assertHeightIsEqualTo(48.dp) }
         assertEquals(1, listOf("Invite", "Rename", "Leave").map(::top).toSet().size)
-        rule.onNodeWithText("Add a note").assertHeightIsEqualTo(52.dp)
+        rule.onNodeWithText("Add a memory").assertHeightIsEqualTo(52.dp)
     }
 
     @Test
     fun whileLoadingWhatIsKnownShowsAndTheRestIsPlaceholders() {
         rule.mainClock.autoAdvance = false // placeholders breathe without end
         jar(JarState(circleJar.copy(name = "Late night worries", createdBy = "u1")))
-        there("Late night worries", "Beauty · The Gang · opens 31 December, 8 pm", "Invite", "Rename", "Leave", "Add a note")
+        there("Late night worries", "The Gang", "Invite", "Rename", "Leave", "Add a memory")
         rule.onNodeWithContentDescription("A sealed glass jar").assertExists()
-        rule.onNodeWithContentDescription("Loading who has added notes").assertExists()
-        gone("No notes inside yet", "Sealed until it opens", "Try again")
+        rule.onNodeWithContentDescription("Loading who has added memories").assertExists()
+        gone("The Gang · Nothing inside yet", "Try again")
     }
 
     @Test
     fun aFailedFirstLoadSaysSoAndTriesAgain() {
         jar(JarState(circleJar.copy(name = "Late night worries"), loadError = Notice(Msg.NO_SIGNAL)))
-        rule.onNodeWithContentDescription("Loading who has added notes").assertDoesNotExist()
-        there("Late night worries", "No signal. Try again when you're back online.", "Add a note")
+        rule.onNodeWithContentDescription("Loading who has added memories").assertDoesNotExist()
+        there("Late night worries", "No signal. Try again when you're back online.", "Add a memory")
         rule.onNodeWithText("Try again").performScrollTo().performClick()
         assertEquals(listOf("retry"), taps)
     }
@@ -517,13 +508,7 @@ class JarScreenTest {
     @Test
     fun aLaterFailureKeepsTheCountsThatWereLoaded() {
         jar(loaded(circleJar, 10, *five.toTypedArray()).copy(loadError = Notice(Msg.NO_SIGNAL)))
-        there("10 notes inside", "No signal. Try again when you're back online.", "Try again")
-    }
-
-    @Test
-    fun aLettersJarWithAFriendAsksForALetterToThem() {
-        jar(loaded(waiting, 1, Streak("u1", "Asha", "", true, 1)))
-        there("Something you'd write to them")
+        there("The Gang · 10 memories", "No signal. Try again when you're back online.", "Try again")
     }
 
     private fun lines(text: String): TextLayoutResult {
@@ -538,7 +523,7 @@ class JarScreenTest {
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.5f)
     fun aFortyLetterNameIsNotCutAtLargeText() {
         jar(loaded(circleJar.copy(name = longName), 10, *five.toTypedArray()), circle = gang.copy(name = "Sunday Gang of old school friends"))
-        listOf(longName, "Beauty · Sunday Gang of old school friends · opens 31 December, 8 pm", "Sealed until it opens", "No notes yet", "Add a note").forEach(::assertNotCut)
+        listOf(longName, "Sunday Gang of old school friends · 10 memories", "Sealed until 31 December, 8 pm", "Nothing yet", "Add a memory").forEach(::assertNotCut)
     }
 
     @Test
@@ -547,7 +532,7 @@ class JarScreenTest {
     fun everythingStaysReachableAtTheLargestText() {
         jar(loaded(waiting.copy(name = longName), 1, Streak("u1", "Asha", "", true, 1)))
         listOf("Rename", "Delete", "Invite", "Not joined yet").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
-        rule.onNodeWithText("Add a note").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Add a memory").assertIsDisplayed().performClick()
         rule.onNodeWithText("Rename").performScrollTo().performClick()
         rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed().performClick()

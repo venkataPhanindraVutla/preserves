@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity() {
     private val invite = MutableStateFlow<Invite?>(null)
     private val openJar = MutableStateFlow<String?>(null)
+    private val showOpened = MutableStateFlow(false)
     private lateinit var updateFlow: UpdateFlow
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
             copy = ::copy,
             invite = invite,
             openJar = openJar,
+            showOpened = showOpened,
             onRemindersChanged = { scheduleReminders(it) },
             afterDrop = ::askToNotify,
             deletes = (application as JarApp).deletes,
@@ -89,7 +91,8 @@ class MainActivity : ComponentActivity() {
             backend.auth.awaitLoaded()
             backend.auth.signedInUserId.collect {
                 UploadDraftsWorker.signedIn(applicationContext, it)
-                if (it == null) ReminderScheduler.cancelAll(applicationContext) else scheduleReminders()
+                if (it == null) ReminderScheduler.cancelAll(applicationContext)
+                else { ReminderScheduler.opening(applicationContext, Clock.System.now()); scheduleReminders() }
             }
         }
         ApkInstaller.onResult = updateFlow::installResult
@@ -142,6 +145,7 @@ class MainActivity : ComponentActivity() {
 
     private fun takeInvite(intent: Intent?) {
         intent?.getStringExtra(EXTRA_JAR_ID)?.let { openJar.value = it }
+        if (intent?.getBooleanExtra(EXTRA_OPENED, false) == true) showOpened.value = true
         intent?.data?.toString()?.let(::parseInvite)?.let { invite.value = it }
     }
 
@@ -168,5 +172,5 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 
-    companion object { const val EXTRA_JAR_ID = "jarId"; const val INSTALL_PAGE = "https://venkataphanindravutla.github.io/preserves/install.html" }
+    companion object { const val EXTRA_JAR_ID = "jarId"; const val EXTRA_OPENED = "opened"; const val INSTALL_PAGE = "https://venkataphanindravutla.github.io/preserves/install.html" }
 }

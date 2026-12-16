@@ -1,21 +1,18 @@
 package app.jar.jar
 
 import androidx.compose.runtime.Composable
-import app.jar.note.JarKind
-import app.jar.seal.Openings
-import app.jar.ui.label
 import app.jar.ui.openingDate
 import jar.shared.generated.resources.Res
 import jar.shared.generated.resources.circle_share
 import jar.shared.generated.resources.share_duo
-import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
-/** An app link someone shared. [from], [name] and [kind] are display-only hints: a jar or circle is invisible until you are in it. */
+/** An app link someone shared. [from] and [name] are display-only hints: a jar or circle is invisible until you are in it. */
 sealed interface Invite {
     val code: String
     @kotlinx.serialization.Serializable data class Circle(override val code: String, val from: String? = null, val name: String? = null) : Invite
-    @kotlinx.serialization.Serializable data class Duo(override val code: String, val from: String? = null, val kind: JarKind? = null) : Invite
+    @kotlinx.serialization.Serializable data class Duo(override val code: String, val from: String? = null) : Invite
 }
 
 /** The one invite base: `?j=CODE` for a duo jar, `?c=CODE` for a circle. The static page there shows the code and an Open button to people without the app. */
@@ -57,7 +54,7 @@ fun parseInvite(link: String): Invite? {
     if (code.isEmpty()) return null
     fun hint(key: String) = args[key]?.filter { !it.isISOControl() }?.trim()?.take(MAX_FROM)?.ifEmpty { null }
     return if (circle) Invite.Circle(code, hint("from"), hint("name"))
-    else Invite.Duo(code, hint("from"), JarKind.entries.firstOrNull { it.key == args["kind"] })
+    else Invite.Duo(code, hint("from"))
 }
 
 fun circleLink(code: String) = "${INVITE_BASE}?c=$code"
@@ -68,16 +65,16 @@ fun circleShareLink(circle: app.jar.circle.Circle, fromName: String) =
 
 /** [Jar.inviteLink] plus the display-only hints. */
 fun duoShareLink(jar: Jar, fromName: String): String? =
-    jar.inviteLink?.let { "$it&from=${percentEncode(fromName.trim().take(MAX_FROM))}&kind=${jar.kind.key}" }
+    jar.inviteLink?.let { "$it&from=${percentEncode(fromName.trim().take(MAX_FROM))}" }
 
 /** The message that goes with a duo link; the date is the first opening after [now] (or after the start), never a past one. */
 @Composable
 fun duoShareText(jar: Jar, myName: String, now: Instant): String =
-    stringResource(Res.string.share_duo, jar.kind.label(), openingDate(maxOf(now, Openings.start)), duoShareLink(jar, myName).orEmpty())
+    stringResource(Res.string.share_duo, openingDate(), duoShareLink(jar, myName).orEmpty())
 
 @Composable
 fun circleShareText(circle: app.jar.circle.Circle, myName: String, now: Instant): String =
-    stringResource(Res.string.circle_share, circle.name, openingDate(maxOf(now, Openings.start)), circleShareLink(circle, myName))
+    stringResource(Res.string.circle_share, circle.name, openingDate(), circleShareLink(circle, myName))
 
 private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 

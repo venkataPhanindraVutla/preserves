@@ -8,8 +8,6 @@ import android.media.MediaRecorder
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -18,16 +16,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import app.jar.R
-import app.jar.ui.components.GlassButton
-import app.jar.ui.components.TextAction
-import app.jar.ui.theme.Jar
-import kotlinx.coroutines.delay
 import java.io.File
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 const val VOICE_MAX_SECONDS = 30
 
@@ -80,9 +75,9 @@ class VoiceSession(private val context: Context) {
     }
 }
 
-/** Voice note: record up to 30 s, play it back, or remove it. The microphone is asked for only when Record is tapped. */
+/** Records up to 30 s, and plays it back. The microphone is asked for only when recording is tapped. */
 @Composable
-fun VoiceAttachment(store: FileDraftStore, mediaId: String, file: String?, onFile: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun rememberVoicePick(store: FileDraftStore, mediaId: String, file: String?, onFile: (String?) -> Unit): VoicePick {
     val context = LocalContext.current
     val session = remember { VoiceSession(context) }
     var recording by remember { mutableStateOf(false) }
@@ -103,20 +98,15 @@ fun VoiceAttachment(store: FileDraftStore, mediaId: String, file: String?, onFil
     LaunchedEffect(recording) { while (recording) { delay(1000); seconds++ } }
 
     val local = file?.let { runCatching { store.file(it) }.getOrNull() }?.takeIf { it.exists() }
-    Column(modifier) {
-        when {
-            recording -> GlassButton(stringResource(R.string.voice_stop, seconds), ::finish)
-            file == null -> GlassButton(stringResource(R.string.voice_record), {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) record()
-                else ask.launch(Manifest.permission.RECORD_AUDIO)
-            })
-            else -> {
-                if (local != null) GlassButton(stringResource(if (playing) R.string.voice_pause else R.string.voice_play), {
-                    if (playing) { session.release(); playing = false } else playing = session.play(local) { playing = false }
-                }) else Text(stringResource(R.string.voice_added), style = Jar.type.body)
-                TextAction(stringResource(R.string.attach_remove_voice), { session.release(); playing = false; onFile(null) })
+    return VoicePick(
+        seconds = if (recording) seconds else null, playing = playing, problem = notice?.let { stringResource(it) },
+        record = {
+            when {
+                recording -> finish()
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> record()
+                else -> ask.launch(Manifest.permission.RECORD_AUDIO)
             }
-        }
-        notice?.let { Text(stringResource(it), style = Jar.type.small) }
-    }
+        },
+        hear = local?.let { { if (playing) { session.release(); playing = false } else playing = session.play(it) { playing = false } } },
+    )
 }

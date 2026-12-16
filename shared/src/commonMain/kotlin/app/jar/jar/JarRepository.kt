@@ -1,15 +1,16 @@
 package app.jar.jar
 
 import app.jar.circle.Member
+import app.jar.circle.NotMaker
 import app.jar.circle.UserIdRow
 import app.jar.circle.profilesOf
 import app.jar.note.JarKind
 import app.jar.note.Visibility
-import app.jar.circle.NotMaker
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -30,6 +31,8 @@ interface JarRepository {
     suspend fun streaks(jarId: String): List<Streak>
     /** Every jar I am in, for Home. */
     suspend fun mine(): List<HomeJar>
+    /** Every opening there has been of the jars I am in, newest first. */
+    suspend fun openings(): List<Opening>
     suspend fun leave(jarId: String)
     /** Maker only; null or blank clears the name. */
     suspend fun rename(jarId: String, name: String?)
@@ -81,6 +84,8 @@ class SupabaseJarRepository(private val supabase: SupabaseClient, private val re
         db().rpc("jar_streaks", buildJsonObject { put("p_jar_id", jarId) }).decodeList<Streak>()
 
     override suspend fun mine() = db().rpc("my_jars").decodeList<HomeJar>()
+
+    override suspend fun openings() = db().rpc("my_openings").decodeList<Opening>().sortedByDescending { it.openedAt }
 
     override suspend fun leave(jarId: String) {
         db().rpc("leave_jar", buildJsonObject { put("p_jar", jarId) })

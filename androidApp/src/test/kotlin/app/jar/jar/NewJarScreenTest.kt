@@ -90,17 +90,24 @@ class NewJarScreenTest {
     @Config(qualifiers = "w360dp-h400dp")
     fun tappingTheUnreadyButtonLeadsToWhatIsMissing() {
         show()
-        rule.onNodeWithText("Out of context").performScrollTo()
+        rule.onNodeWithText("Just for me").performScrollTo()
         rule.onNodeWithText("Name").assertIsNotDisplayed()
         rule.onNodeWithText("Name it and pick who it is with").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Name").assertIsDisplayed()
         name("Goa")
-        rule.onNodeWithText("Out of context").performScrollTo()
+        rule.onNodeWithText("Just for me").performScrollTo()
         rule.onNodeWithText("Pick who it is with").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Who is it with?").assertIsDisplayed()
         rule.onNodeWithText("Sunday Gang").assertIsDisplayed()
         rule.onNode(hasSetTextAction()).assertIsNotFocused()
         assertEquals(emptyList(), jars.created)
+    }
+
+    /** Any jar holds anything, so there is nothing to choose. */
+    @Test
+    fun itNeverAsksWhatGoesIn() {
+        show()
+        listOf("What goes in?", "Beauty", "Songs").forEach { rule.onNodeWithText(it).assertDoesNotExist() }
     }
 
     @Test
@@ -114,7 +121,7 @@ class NewJarScreenTest {
     @Test
     fun everyChipIsAtLeast48Wide() {
         people.membersOf = mapOf("c1" to listOf(me, priya.copy(displayName = "Al")))
-        show(); pick("One friend")
+        show(); pick("For two")
         rule.onNodeWithText("Al").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
 
@@ -127,8 +134,8 @@ class NewJarScreenTest {
         rule.onNodeWithText("2 people. Anyone in the group can start a jar.").assertExists()
         rule.onNodeWithText("College").assertIsNotSelected()
         rule.onNodeWithText("Only you so far").assertExists()
-        rule.onNodeWithText("One friend").assertIsNotSelected()
-        rule.onNodeWithText("Just me").assertIsNotSelected()
+        rule.onNodeWithText("For two").assertIsNotSelected()
+        rule.onNodeWithText("Just for me").assertIsNotSelected()
         rule.onNodeWithText("Start a group").assertDoesNotExist()
     }
 
@@ -136,16 +143,16 @@ class NewJarScreenTest {
     fun theGroupItWasOpenedFromIsPicked() {
         show(start = college)
         rule.onNodeWithText("College").assertIsSelected()
-        name("Exams"); pick("Songs")
+        name("Exams")
         rule.onNodeWithText("Start Exams").performClick(); rule.waitForIdle()
-        assertEquals(listOf("c2/songs/circle/Exams"), jars.created)
+        assertEquals(listOf("c2/beauty/circle/Exams"), jars.created)
     }
 
     @Test
     fun oneFriendShowsGroupMatesAndSendALink() {
         show()
         rule.onNodeWithText("Send a link").assertDoesNotExist()
-        pick("One friend")
+        pick("For two")
         rule.onNodeWithText("Send a link").assertIsSelected()
         name("Us")
         rule.onNodeWithText("Priya").performScrollTo().performClick()
@@ -157,7 +164,7 @@ class NewJarScreenTest {
     @Test
     fun justMeSendsNoGroup() {
         show(start = gang)
-        pick("Just me"); name("Diary")
+        pick("Just for me"); name("Diary")
         rule.onNodeWithText("Start Diary").performClick(); rule.waitForIdle()
         assertEquals(listOf("null/beauty/private/Diary"), jars.created)
     }
@@ -167,20 +174,20 @@ class NewJarScreenTest {
         show()
         rule.onNodeWithText("until 31 December", substring = true).assertDoesNotExist() // nobody is picked yet
         pick("Sunday Gang")
-        rule.onNodeWithText("Everyone signs their notes. Nobody reads them until 31 December, 8 pm.").assertExists()
-        pick("One friend")
-        rule.onNodeWithText("You both sign your notes. Neither of you reads them until 31 December, 8 pm.").assertExists()
-        pick("Just me")
-        rule.onNodeWithText("Only you read these notes, and not before 31 December, 8 pm.").assertExists()
+        rule.onNodeWithText("Everyone signs what they add. Nobody reads it until 31 December, 8 pm.").assertExists()
+        pick("For two")
+        rule.onNodeWithText("You both sign what you add. Neither of you reads it until 31 December, 8 pm.").assertExists()
+        pick("Just for me")
+        rule.onNodeWithText("Only you ever read it, and not before 31 December, 8 pm.").assertExists()
     }
 
     @Test
     fun withNoGroupsThereAreTwoChoicesAndASmallLinkToStartOne() {
         show(groups = emptyList())
-        rule.onNodeWithText("One friend").assertIsNotSelected()
-        rule.onNodeWithText("You send them a link").assertExists()
+        rule.onNodeWithText("For two").assertIsNotSelected()
+        rule.onNodeWithText("You and one person. You send them a link").assertExists()
         rule.onNodeWithText("Send a link").assertDoesNotExist()
-        rule.onNodeWithText("Just me").assertExists()
+        rule.onNodeWithText("Just for me").assertExists()
         pick("Start a group")
         assertEquals(1, groupsStarted)
     }
@@ -210,7 +217,7 @@ class NewJarScreenTest {
     fun everyChoiceStaysReachableAtTheLargestText() {
         show(bars = 36)
         name(longName)
-        listOf("Sunday Gang", "College", "One friend", "Just me", "Beauty", "Out of context").forEach {
+        listOf("Sunday Gang", "College", "For two", "Just for me").forEach {
             rule.onNodeWithText(it).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
             rule.onNodeWithText(it).assertIsSelected()
             assertNotCut(it)

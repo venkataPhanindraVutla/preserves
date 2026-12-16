@@ -30,18 +30,38 @@ import app.jar.note.EditableNote
 import app.jar.note.NoteDraft
 import app.jar.ui.components.ActionChip
 import app.jar.ui.components.BottomSheet
-import app.jar.ui.components.GlassButton
 import app.jar.ui.components.GroupLabel
+import app.jar.ui.components.SoftButton
 import app.jar.ui.components.TextAction
 import app.jar.ui.label
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
+import app.jar.ui.theme.LightColors
 import app.jar.ui.theme.RowShape
 import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.draft_waiting
+import jar.shared.generated.resources.editable_title
+import jar.shared.generated.resources.jar_cancel
+import jar.shared.generated.resources.note_delete
+import jar.shared.generated.resources.note_delete_short
+import jar.shared.generated.resources.note_edit
+import jar.shared.generated.resources.note_edit_desc
+import jar.shared.generated.resources.note_row_photo
+import jar.shared.generated.resources.note_row_voice
+import jar.shared.generated.resources.note_sealing_hours
+import jar.shared.generated.resources.note_sealing_min
+import jar.shared.generated.resources.refused_copy
+import jar.shared.generated.resources.refused_delete_body
+import jar.shared.generated.resources.refused_delete_title
+import jar.shared.generated.resources.refused_invalid
+import jar.shared.generated.resources.refused_jar
+import jar.shared.generated.resources.refused_not_member
+import jar.shared.generated.resources.refused_title
 import kotlin.time.Duration
 import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 private fun Duration.sealing(): String =
@@ -90,15 +110,15 @@ fun EditableNotes(
                     swipe,
                     backgroundContent = {
                         // Only while it is being swiped: at rest its colour would show at the row's corners.
-                        if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(Modifier.fillMaxSize().background(Theme.colors.terracotta, RowShape).padding(horizontal = JarDims.gap), contentAlignment = Alignment.CenterEnd) {
-                            Text(delete, style = Theme.type.body.copy(color = Theme.colors.ink))
+                        if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(Modifier.fillMaxSize().background(Theme.colors.rose, RowShape).padding(horizontal = JarDims.gap), contentAlignment = Alignment.CenterEnd) {
+                            Text(delete, style = Theme.type.body.copy(color = LightColors.ink))
                         }
                     },
                     enableDismissFromStartToEnd = false,
                 ) {
                     NoteRow(firstWords(n.body, n.linkUrl, n.placeName, n.photoPath != null), left) {
                         ActionChip(stringResource(Res.string.note_edit), { onEdit(n) }, description = stringResource(Res.string.note_edit_desc))
-                        ActionChip(stringResource(Res.string.note_delete_short), { onDelete(n) }, description = delete, color = Theme.colors.terracottaText)
+                        ActionChip(stringResource(Res.string.note_delete_short), { onDelete(n) }, description = delete, color = Theme.colors.danger)
                     }
                 }
             }
@@ -129,7 +149,7 @@ private fun NoteRow(words: String, about: String, aboutFirst: Boolean = false, c
 private fun RefusedControls(d: NoteDraft, onCopy: (String) -> Unit, onDelete: (NoteDraft) -> Unit) {
     val words = listOfNotNull(d.body.ifBlank { null }, d.linkUrl, d.placeName).joinToString("\n")
     if (words.isNotEmpty()) ActionChip(stringResource(Res.string.refused_copy), { onCopy(words) })
-    ActionChip(stringResource(Res.string.note_delete_short), { onDelete(d) }, description = stringResource(Res.string.note_delete), color = Theme.colors.terracottaText)
+    ActionChip(stringResource(Res.string.note_delete_short), { onDelete(d) }, description = stringResource(Res.string.note_delete), color = Theme.colors.danger)
 }
 
 /** On Home: a note the server would not take, whose jar is not there to show it any more. */
@@ -154,6 +174,6 @@ fun RefusedNotes(notes: List<NoteDraft>, onCopy: (String) -> Unit, onDelete: (No
 fun BoxScope.DeleteRefused(onDelete: () -> Unit, onClose: () -> Unit) = BottomSheet(onClose) {
     Text(stringResource(Res.string.refused_delete_title), style = Theme.type.title)
     Text(stringResource(Res.string.refused_delete_body), style = Theme.type.body)
-    GlassButton(stringResource(Res.string.note_delete), onDelete)
+    SoftButton(stringResource(Res.string.note_delete), onDelete)
     TextAction(stringResource(Res.string.jar_cancel), onClose, Modifier.align(Alignment.CenterHorizontally))
 }

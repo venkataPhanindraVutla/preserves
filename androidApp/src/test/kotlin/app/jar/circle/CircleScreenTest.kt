@@ -64,7 +64,7 @@ class CircleScreenTest {
             CircleContent(
                 circle, state, home, me, "Asha", now, notice, leaving, deleting,
                 onBack = { taps += "back" }, onShare = { taps += it }, onCopy = { taps += "copy $it" }, onOpenJar = { taps += "open $it" },
-                onDrop = { taps += "note ${it.id}" }, onNewJar = { taps += "new" }, onReminder = { d, t -> taps += "remind $d $t" },
+                onNewJar = { taps += "new" }, onReminder = { d, t -> taps += "remind $d $t" },
                 onRemove = { taps += "remove ${it.userId}" }, onRename = { taps += "rename $it" }, onNewCode = { taps += "code" },
                 onDelete = { taps += "delete" }, onLeave = { taps += "leave" }, onRetry = { taps += "retry" }, backHandler = backHandler,
             )
@@ -79,7 +79,7 @@ class CircleScreenTest {
     fun theInviteBesideThePeopleSendsTheGroupLink() {
         show()
         tap("Invite")
-        assertEquals(listOf("Join Sunday Gang on Preserves. Our jars open on 31 December, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?c=K7M2QX&from=Asha&name=Sunday%20Gang"), taps)
+        assertEquals(listOf("Join Sunday Gang on Emoria. Our jars open on 31 December, 8 pm. https://venkataphanindravutla.github.io/preserves/p/?c=K7M2QX&from=Asha&name=Sunday%20Gang"), taps)
     }
 
     @Test
@@ -112,20 +112,20 @@ class CircleScreenTest {
     }
 
     @Test
-    fun eachOfTheGroupsJarsSaysItsNameKindAndWeekAndCanBeOpenedOrAddedTo() {
-        show(home = home(jar("a", "Late night worries"), jar("b", null, dropped = 1), jar("z", "Other", circle = "c2"), jar("p", "My own", circle = null)))
-        there("Jars in this group", "Late night worries", "Worries · 3 of 5 added this week", "Worries", "1 of 5 added this week")
+    fun eachOfTheGroupsJarsSaysItsNameAndWhatIsInsideAndOpens() {
+        show(home = home(jar("a", "Late night talks").copy(sealedCount = 3), jar("b", null).copy(sealedCount = 0), jar("z", "Other", circle = "c2"), jar("p", "My own", circle = null)))
+        there("Jars in this group", "Late night talks", "3 memories", "Nothing inside yet")
+        there("Worries") // one from before Emoria, never named
         gone("Other", "My own")
-        rule.onNodeWithContentDescription("Add a note to Late night worries").performScrollTo().performClick()
-        tap("Late night worries")
-        assertEquals(listOf("note a", "open a"), taps)
+        tap("Late night talks")
+        assertEquals(listOf("open a"), taps)
     }
 
     @Test
-    fun aloneInAGroupNothingReadsZeroOfOne() {
-        show(CircleState(listOf(asha), loaded = true), home(jar("a", null, members = 1, dropped = 0), jar("b", "Goa", members = 1, dropped = 1, mine = true)))
-        there("You", "Invite", "Waiting for your note", "Worries · Added this week")
-        rule.onNodeWithText("of 1", substring = true).assertDoesNotExist()
+    fun nothingSaysWhoHasNotAdded() {
+        show(home = home(jar("a", "Goa", members = 5, dropped = 1).copy(sealedCount = 1)))
+        there("1 memory")
+        listOf("of 5", "this week", "aiting").forEach { rule.onNodeWithText(it, substring = true).assertDoesNotExist() }
     }
 
     @Test
@@ -231,9 +231,9 @@ class CircleScreenTest {
     }
 
     @Test
-    fun anOpenedJarSaysHowManyNotesThereAreToRead() {
+    fun anOpenedJarSaysHowMuchThereIsToRead() {
         show(home = home(jar("a", "Late night worries").copy(openedAt = now - 1.hours, openedCount = 4)))
-        there("Worries · Opened · 4 notes to read")
+        there("Open now · 4 memories")
     }
 
     @Test
@@ -245,7 +245,7 @@ class CircleScreenTest {
     @Test
     fun aRefusedDeleteSaysWhy() {
         show(notice = Notice(Msg.GROUP_HAS_NOTES))
-        there("Its jars hold notes, so it can't be deleted.", "Leave group")
+        there("Its jars hold memories, so it can't be deleted.", "Leave group")
     }
 
     @Test
@@ -292,7 +292,7 @@ class CircleScreenTest {
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.5f)
     fun longNamesAreNotCutAtLargeText() {
         show(crowd, home(jar("a", longName)), circle = gang.copy(name = longName.reversed()))
-        listOf(longName, longName.reversed(), "Worries · 3 of 5 added this week", "Priya", "Meera", "Sundays, 6 pm", "Start a jar for this group").forEach(::assertNotCut)
+        listOf(longName, longName.reversed(), "3 memories", "Priya", "Meera", "Sundays, 6 pm", "Start a jar for this group").forEach(::assertNotCut)
     }
 
     @Test

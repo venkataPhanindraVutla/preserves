@@ -46,6 +46,7 @@ class StubJars : JarRepository {
     override suspend fun summary(jarId: String) = error("unused")
     override suspend fun streaks(jarId: String) = emptyList<Streak>()
     override suspend fun mine() = emptyList<app.jar.jar.HomeJar>()
+    override suspend fun openings() = emptyList<app.jar.jar.Opening>()
     override suspend fun leave(jarId: String) {}
     override suspend fun rename(jarId: String, name: String?) {}
 }

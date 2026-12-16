@@ -2,10 +2,10 @@ package app.jar.jar
 
 import app.jar.note.JarKind
 import app.jar.note.Visibility
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class Jar(
@@ -72,6 +72,10 @@ data class HomeJar(
 ) {
     fun toJar() = Jar(id, circleId, kind, visibility, code, name, createdBy, memberCount, leaveDeletes)
 }
+
+/** One past opening of a jar, with how many of its memories I can read; a jar has one for each year it opened. */
+@Serializable
+data class Opening(@SerialName("jar_id") val jarId: String, @SerialName("opened_at") val openedAt: Instant, val notes: Int)
 
 /** A jar counts as opened for a week after its latest opening. */
 fun HomeJar.isOpened(now: Instant): Boolean =

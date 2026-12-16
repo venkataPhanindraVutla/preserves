@@ -12,7 +12,7 @@ class InviteTest {
     @Test fun circleLinkParses() = assertEquals(Invite.Circle("AB12CD"), parseInvite("app.jar://join/ab12cd"))
 
     @Test fun duoLinkWithHints() =
-        assertEquals(Invite.Duo("ABC123", "Priya Rao", JarKind.Beauty), parseInvite("app.jar://duo/abc123?from=Priya%20Rao&kind=beauty"))
+        assertEquals(Invite.Duo("ABC123", "Priya Rao"), parseInvite("app.jar://duo/abc123?from=Priya%20Rao&kind=beauty"))
 
     @Test fun duoLinkWithoutHintsIsGeneric() = assertEquals(Invite.Duo("ABC123"), parseInvite("app.jar://duo/ABC123"))
 
@@ -45,15 +45,16 @@ class InviteTest {
         assertEquals(Invite.Circle("X7K2Q9"), parseInvite("app.jar://join/X7K2Q9"))
     }
 
-    @Test fun unknownKindIsDropped() = assertNull((parseInvite("app.jar://duo/ABC123?kind=nope") as Invite.Duo).kind)
+    /** Links shared before Emoria name what went in. */
+    @Test fun aKindInAnOlderLinkIsIgnored() = assertEquals(Invite.Duo("ABC123"), parseInvite("app.jar://duo/ABC123?kind=nope"))
 
     @Test fun shareLinkRoundTrips() {
         val jar = Jar("j", null, JarKind.Songs, Visibility.Duo, code = "ABC123")
-        assertEquals(Invite.Duo("ABC123", "Zoë & Sam", JarKind.Songs), parseInvite(duoShareLink(jar, "Zoë & Sam")!!))
+        assertEquals(Invite.Duo("ABC123", "Zoë & Sam"), parseInvite(duoShareLink(jar, "Zoë & Sam")!!))
     }
 
     @Test fun httpsDuoLinkWithHints() =
-        assertEquals(Invite.Duo("X7K2Q9", "Priya", JarKind.Worries), parseInvite("$B/preserves/p/?j=X7K2Q9&from=Priya&kind=worries"))
+        assertEquals(Invite.Duo("X7K2Q9", "Priya"), parseInvite("$B/preserves/p/?j=X7K2Q9&from=Priya&kind=worries"))
 
     @Test fun httpsHostIsCaseInsensitive() = assertEquals(Invite.Duo("X7K2Q9"), parseInvite("HTTPS://VenkataPhanindraVutla.GitHub.io/preserves/p/?j=x7k2q9"))
 
@@ -70,7 +71,7 @@ class InviteTest {
 
     @Test fun openButtonLinksKeepTheirHints() {
         assertEquals(Invite.Circle("AB12CD", "Priya", "Sunday Gang"), parseInvite("app.jar://join/AB12CD?from=Priya&name=Sunday%20Gang"))
-        assertEquals(Invite.Duo("AB12CD", "Priya", JarKind.Songs), parseInvite("app.jar://duo/AB12CD?from=Priya&kind=songs"))
+        assertEquals(Invite.Duo("AB12CD", "Priya"), parseInvite("app.jar://duo/AB12CD?from=Priya&kind=songs"))
     }
 
     @Test fun linksUseTheProjectSiteBase() {

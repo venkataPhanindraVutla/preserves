@@ -60,7 +60,6 @@ class HomeScreenTest {
     @get:Rule val rule = createComposeRule()
     private val now = Openings.start + 2.days + 12.hours
     private val taps = mutableListOf<String>()
-    private val shared = mutableListOf<String>()
 
     private fun jar(dropped: Boolean, last: kotlin.time.Instant? = null, id: String = "j1", kind: JarKind = JarKind.Worries, name: String? = null) = HomeJar(
         id, "c1", "Sunday Gang", kind, Visibility.Circle, name, memberCount = 5, droppedCount = 3,
@@ -87,94 +86,67 @@ class HomeScreenTest {
     @androidx.compose.runtime.Composable
     private fun Home(state: HomeState, at: kotlin.time.Instant = now, focusJar: String? = null, onFocused: () -> Unit = {}) = JarTheme {
         HomeContent(
-            state, at, "Venkat", onGroups = { taps += "groups" }, onProfile = { taps += "profile" }, onOpenJar = { taps += "open $it" },
-            onDrop = { taps += "note ${it.id}" }, onNewJar = { taps += "new" }, onHaveCode = { taps += "code" },
-            onShare = { shared += it }, onRetry = { taps += "retry" }, focusJar = focusJar, onFocused = onFocused,
+            state, at, "Venkat", "🐼", onTab = { taps += it.name }, onOpenJar = { taps += "open $it" }, onAdd = { taps += "add" },
+            onNewJar = { taps += "new" }, onHaveCode = { taps += "code" }, onRetry = { taps += "retry" }, focusJar = focusJar, onFocused = onFocused,
         )
     }
 
     private fun bring(text: String) { rule.onNode(hasScrollAction()).performScrollToNode(hasText(text)) }
 
+    /** Jars stand two to a shelf, with no order that says which one is behind. */
     @Test
     @Config(qualifiers = "w393dp-h873dp")
-    fun sectionsShowInOrderEachJarUnderItsOwn() {
-        show(loaded(
-            jar(false, id = "a", name = "Late night worries"), jar(true, now - 30.hours, id = "b", name = "Songs for the drive"),
-            duo(1, name = "Letters to us"), jar(false, id = "c", name = "Last year").opened(),
-        ))
-        val order = listOf(
-            "Open now", "Last year", "Waiting for your note", "Late night worries", "Added this week", "Songs for the drive", "Nobody joined yet", "Letters to us",
-        )
-        assertEquals(order, order.sortedBy { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top })
+    fun jarsStandSideBySideOnShelves() {
+        show(loaded(jar(false, id = "a", name = "Goa"), jar(true, now, id = "b", name = "Little joys"), duo(2, name = "Us")))
+        val (goa, joys, us) = listOf("Goa", "Little joys", "Us").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot }
+        assertEquals(goa.top, joys.top); assertTrue(goa.right <= joys.left); assertTrue(us.top >= goa.bottom)
     }
 
-    @Test
-    fun aSectionWithNoJarsIsNotShown() {
-        show(loaded(jar(true, now - 30.hours)))
-        rule.onNodeWithText("Added this week").assertExists()
-        listOf("Open now", "Waiting for your note", "Nobody joined yet").forEach { rule.onNodeWithText(it).assertDoesNotExist() }
-    }
-
-    @Test
-    fun everyJarIsARowWithItsNameAndOwnAddButton() {
-        show(loaded(jar(false, id = "a", name = "Late"), jar(false, id = "b", name = "Goa trip", kind = JarKind.Places)))
-        rule.onNodeWithText("Late").assertExists()
-        rule.onNodeWithText("Worries · Sunday Gang").assertExists()
-        rule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Add a note to Goa trip"))
-        rule.onNodeWithContentDescription("Add a note to Goa trip").performClick()
-        rule.onNodeWithText("Goa trip").performClick()
-        assertEquals(listOf("note b", "open b"), taps)
-        rule.onNodeWithText("Your jars").assertExists()
-    }
-
-    @Test
-    fun theOwnersTwoUnnamedJarsTellThemselvesApart() {
-        show(loaded(mine(false), duo(1).copy(kind = JarKind.Worries)))
-        rule.onNodeWithText("Just me").assert(hasText("Worries")).assert(hasText("Waiting for your note"))
-        rule.onNodeWithText("One friend").assert(hasText("Worries")).assert(hasText("Send the invite again"))
-    }
-
-    /** The row with one jar in it, by what it says. */
-    private fun rowSays(jar: HomeJar, who: String, status: String) {
+    /** What is in it and with whom. Nothing about who has not added, or since when. */
+    private fun jarSays(jar: HomeJar, title: String, vararg says: String) {
         show(loaded(jar))
-        rule.onNodeWithText(who).assert(hasText(status))
-        rule.onNodeWithText(" of 1", substring = true).assertDoesNotExist()
+        rule.onNodeWithText(title).let { n -> says.forEach { n.assert(hasText(it)) } }
+        listOf(" of 5", "this week", "ago", "Waiting", "aiting for").forEach { rule.onNodeWithText(it, substring = true).assertDoesNotExist() }
     }
 
-    @Test fun aGroupJarCountsWhoAdded() = rowSays(jar(false, name = "Goa"), "Worries · Sunday Gang", "3 of 5 added this week")
-    @Test fun aGroupOfOneWaits() = rowSays(jar(false, name = "Goa").copy(memberCount = 1, droppedCount = 0), "Worries · Sunday Gang", "Waiting for your note")
-    @Test fun aGroupOfOneSaysWhenIAdded() = rowSays(jar(true, now - 30.hours, name = "Goa").copy(memberCount = 1, droppedCount = 1), "Worries · Sunday Gang", "Your note: yesterday")
-    @Test fun aDuoSaysTheFriendAdded() = rowSays(duo(2, name = "Goa").copy(droppedCount = 1), "Letters · with Priya", "Priya added this week")
-    @Test fun aDuoWhereOnlyIAddedSaysWhen() = rowSays(duo(2, name = "Goa").copy(droppedCount = 1, myDropped = true, myLastNote = now), "Letters · with Priya", "Your note: today")
-    @Test fun aDuoWhereNobodyAddedWaits() = rowSays(duo(2), "With Priya", "Waiting for your note")
-    @Test fun aPersonalJarSaysWhenIAdded() = rowSays(mine(true, now - 30.hours, "Diary"), "Worries · just me", "Your note: yesterday")
-    @Test fun aPersonalJarLongAgoStillSaysWhen() = rowSays(mine(false, now - 9.days, "Diary"), "Worries · just me", "Your note: 9 days ago")
-    @Test fun aDuoWhoseFriendIsGoneIsNotInvitedAgain() = rowSays(duo(2, name = "Goa").copy(partnerName = null), "Letters · one friend", "Waiting for your note")
+    @Test fun aGroupJarNamesItsGroupAndCounts() = jarSays(jar(false, name = "Goa").copy(sealedCount = 12), "Goa", "Sunday Gang · 12")
+    @Test fun anEmptyJarSaysSo() = jarSays(jar(false, name = "Goa").copy(sealedCount = 0), "Goa", "Sunday Gang · Nothing inside yet")
+    @Test fun aJarForTwoNamesTheFriend() = jarSays(duo(2, name = "Us").copy(sealedCount = 1), "Us", "With Priya · 1")
+    @Test fun aJarOfMyOwnSaysSo() = jarSays(mine(true, now - 9.days, "Diary").copy(sealedCount = 4), "Diary", "Just you · 4")
+    @Test fun aFriendWhoIsGoneIsNotInvitedAgain() { jarSays(duo(2, name = "Us").copy(partnerName = null, sealedCount = 2), "Us", "For two · 2"); rule.onNodeWithText("Invite your friend").assertDoesNotExist() }
+    /** Started in Preserves without a name: it shows the kind it was, never nothing. */
+    @Test fun aJarFromBeforeWithNoNameShowsItsOldKind() = jarSays(mine(true).copy(kind = JarKind.OutOfContext, sealedCount = 4), "Out of context", "Just you · 4")
 
     @Test
-    fun anOpenedJarOffersReadInsteadOfAnotherNote() {
-        show(loaded(jar(true, now - 30.hours).opened()))
-        rule.onNodeWithText("Opened · 3 notes to read").assertExists().performClick()
-        rule.onNodeWithContentDescription("Add a note to Worries").assertDoesNotExist()
-        rule.onNodeWithText("Read").assertContentDescriptionEquals("Read Worries").performClick()
-        assertEquals(listOf("open j1", "open j1"), taps)
+    fun anOpenedJarSaysItIsOpenAndHowMuchThereIsToRead() {
+        show(loaded(jar(true, now - 30.hours, name = "Goa").opened()))
+        rule.onNodeWithText("Goa").assert(hasText("Open now")).assert(hasText("Sunday Gang · 3")).performClick()
+        rule.onNodeWithText("Your jars are open. Take your time.").assertExists()
+        assertEquals(listOf("open j1"), taps)
     }
 
     @Test
-    fun aJarNobodyJoinedSharesItsInviteAndStillOpens() {
+    fun aJarNobodyJoinedSaysToInviteAndOpens() {
         show(loaded(duo(1, name = "Letters to us")))
-        rule.onNodeWithText("Invite").assertContentDescriptionEquals("Invite a friend to Letters to us").performClick()
-        assertTrue(shared.single().contains("?j=XY34ZW"), shared.single())
-        rule.onNodeWithText("Letters to us").performClick()
+        rule.onNodeWithText("Letters to us").assert(hasText("Invite your friend")).performClick()
         assertEquals(listOf("open d1"), taps)
     }
 
     @Test
-    fun aRowReadsItsNameWhoAndStatusToAScreenReader() {
-        show(loaded(jar(false, name = "Goa trip")))
-        rule.onNodeWithText("Goa trip").assert(hasText("Worries · Sunday Gang")).assert(hasText("3 of 5 added this week"))
-            .assert(SemanticsMatcher("says what a tap does") { it.config[SemanticsActions.OnClick].label == "Open the Goa trip jar" })
-            .assert(SemanticsMatcher("has no description over its text") { n -> n.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.all { it.isEmpty() } })
+    fun aJarReadsWhatIsInItToAScreenReader() {
+        show(loaded(jar(false, name = "Goa trip").copy(sealedCount = 12)))
+        rule.onNodeWithText("Goa trip").assert(hasContentDescription("Sunday Gang · 12 memories"))
+            .assert(SemanticsMatcher("says what a tap does") { it.config[SemanticsActions.OnClick].label == "Open Goa trip" })
+    }
+
+    @Test
+    fun theQuestionTheFaceAndTheTabsLeadOn() {
+        show(loaded(jar(false, name = "Goa")))
+        rule.onNodeWithText("What made you smile today?").performClick()
+        rule.onNodeWithText("New jar").performClick()
+        rule.onNodeWithContentDescription("You, Venkat. Your profile").performClick()
+        rule.onNodeWithText("Opened").performClick()
+        assertEquals(listOf("add", "new", "Profile", "Opened"), taps)
     }
 
     private fun lines(text: String): TextLayoutResult {
@@ -192,21 +164,18 @@ class HomeScreenTest {
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.5f)
     fun aFortyLetterNameIsNotCutAtLargeText() {
         assertEquals(40, longName.length)
-        show(loaded(jar(false, name = longName).copy(circleName = "Sunday Gang of old school friends")))
-        listOf(longName, "Worries · Sunday Gang of old school friends", "3 of 5 added this week", "New jar", "Groups").forEach(::assertNotCut)
-        rule.onNodeWithContentDescription("Add a note to $longName").assertIsDisplayed()
+        show(loaded(jar(false, name = longName).copy(circleName = "Sunday Gang of old school friends", sealedCount = 12), jar(false, id = "j2", name = "Goa")))
+        listOf("What made you smile today?", "New jar", "Opened").forEach(::assertNotCut)
+        bring(longName)
+        listOf(longName, "Sunday Gang of old school friends · 12").forEach(::assertNotCut)
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w393dp-h873dp-xhdpi")
-    fun drawnSizesFollowTheMockup() {
-        show(loaded(jar(false, name = longName)))
+    fun aFortyLetterNameIsWhole() {
+        show(loaded(jar(false, name = longName), jar(false, id = "j2", name = "Goa")))
         assertNotCut(longName)
-        assertTrue(lines(longName).lineCount <= 2)
-        rule.onNodeWithText("Groups").assertHeightIsEqualTo(48.dp)
-        rule.onNodeWithText("New jar").assertHeightIsEqualTo(48.dp)
-        rule.onNodeWithContentDescription("Add a note to $longName").assertHeightIsEqualTo(48.dp)
     }
 
     /** Home on a 360 x 640 phone at the largest text size, less 72 dp for the system bars. */
@@ -224,17 +193,22 @@ class HomeScreenTest {
         return this
     }
 
+    private fun tabsWork() {
+        taps.clear()
+        listOf("Opened", "Profile").forEach { rule.onNodeWithText(it).assertWholeAndTappable().performClick() }
+        assertEquals(listOf("Opened", "Profile"), taps)
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
-    fun jarsAndBottomButtonsStayReachableAtTheLargestText() {
+    fun everythingStaysReachableAtTheLargestText() {
         showLargest(loaded(jar(false, id = "a", name = "Goa trip"), jar(false, id = "b", name = "Worries")))
-        rule.onNodeWithText("New jar").assertWholeAndTappable().performClick()
-        rule.onNodeWithText("Groups").assertWholeAndTappable().performClick()
-        rule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Add a note to Goa trip"))
-        rule.onNodeWithContentDescription("Add a note to Goa trip").assertWholeAndTappable().performClick()
-        rule.onNodeWithText("Goa trip").assertIsDisplayed().performClick()
-        assertEquals(listOf("new", "groups", "note a", "open a"), taps)
+        tabsWork()
+        rule.onNodeWithText("What made you smile today?").assertIsDisplayed()
+        rule.onNodeWithText("New jar").performScrollTo().assertWholeAndTappable()
+        bring("Goa trip"); rule.onNodeWithText("Goa trip").performClick()
+        assertEquals("open a", taps.last())
     }
 
     @Test
@@ -242,115 +216,82 @@ class HomeScreenTest {
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
     fun makeYourFirstJarStaysReachableAtTheLargestText() {
         showLargest(HomeState(loading = false))
-        rule.onNodeWithText("Make your first jar").assertWholeAndTappable().performClick()
-        rule.onNodeWithText("Have an invite code?").assertWholeAndTappable().performClick()
-        rule.onNodeWithText("Groups").assertWholeAndTappable().performClick()
-        assertEquals(listOf("new", "code", "groups"), taps)
-        rule.onNodeWithText("All jars open", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Your first jar").performScrollTo().assertIsDisplayed()
+        tabsWork(); taps.clear()
+        listOf("Make your first jar", "I have an invite").forEach { bring(it); rule.onNodeWithText(it).performScrollTo().assertWholeAndTappable().performClick() }
+        assertEquals(listOf("new", "code"), taps)
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
-    fun aFailedLoadKeepsTheMessageRetryAndBottomButtonsReachableAtTheLargestText() {
+    fun aFailedLoadKeepsTheMessageAndRetryReachableAtTheLargestText() {
         showLargest(noSignal)
-        rule.onNodeWithText("New jar").assertWholeAndTappable()
-        rule.onNodeWithText("Groups").assertWholeAndTappable()
-        rule.onNodeWithText("All jars open", substring = true).performScrollTo().assertIsDisplayed()
+        tabsWork(); taps.clear()
         rule.onNodeWithText("No signal. Try again when you're back online.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Try again").performScrollTo().assertWholeAndTappable().performClick()
         assertEquals(listOf("retry"), taps)
     }
 
-    /** What the line at the top says on [at], a moment in [now]'s half-year. */
-    private fun openingLine(at: kotlin.time.Instant, expected: String, vararg jars: HomeJar = arrayOf(jar(false))) {
+    /** What the line at the top says on [at]. */
+    private fun yearLine(expected: String, vararg jars: HomeJar, at: kotlin.time.Instant = now) {
         show(loaded(*jars), at = at)
         rule.onNodeWithText(expected).assertExists()
+        // Never a countdown.
+        listOf("days", "31 December").forEach { rule.onNodeWithText(it, substring = true).assertDoesNotExist() }
     }
 
-    @Test fun theLineCountsKolkataDaysToTheOpening() = openingLine(Openings.start, "All jars open 31 December, 8 pm, in 16 days")
-    @Test fun theLineSaysTomorrow() = openingLine(Openings.next(now) - 23.hours, "All jars open tomorrow, 8 pm")
-    @Test fun theLineSaysToday() = openingLine(Openings.next(now) - 3.hours, "All jars open today, 8 pm")
-
-    @Test
-    fun withJarsOpenTheLineIsAboutTheNextOpening() {
-        val opening = Openings.next(now)
-        openingLine(opening + 1.hours, "Next opening 30 June, 8 pm, in 181 days", jar(true, now).copy(openedAt = opening, openedCount = 3))
-    }
+    @Test fun theLineCountsWhatIsKept() = yearLine("14 memories kept this year", jar(false).copy(sealedCount = 12), mine(true).copy(sealedCount = 2))
+    @Test fun theLineCountsOne() = yearLine("1 memory kept this year", jar(false).copy(sealedCount = 1))
+    @Test fun withNothingYetTheLineIsKind() = yearLine("A fresh start. Nothing to catch up on.", jar(false).copy(sealedCount = 0))
 
     /** A list last read before [opening]: the server said that was its jars' next opening. */
-    private fun seenBefore(opening: kotlin.time.Instant) = jar(true, now).copy(nextOpening = opening)
-
-    @Test fun aListFromBeforeTheOpeningSaysTheJarsAreOpening() = Openings.next(now).let { openingLine(it + 1.minutes, "Your jars are opening", seenBefore(it)) }
-    @Test fun aWeekAfterTheOpeningAnOldListNoLongerSaysTheJarsAreOpening() =
-        Openings.next(now).let { openingLine(it + 7.days, "All jars open 30 June, 8 pm, in 174 days", seenBefore(it)) }
-    @Test fun aNewListWithNothingToReadIsAboutTheNextOpening() =
-        Openings.next(now).let { openingLine(it + 1.hours, "Next opening 30 June, 8 pm, in 181 days", jar(true, now).copy(nextOpening = Openings.next(it))) }
-    @Test fun aWeekAfterTheOpeningTheLineCountsForAllJarsAgain() =
-        Openings.next(now).let { openingLine(it + 7.days, "All jars open 30 June, 8 pm, in 174 days", jar(true, now).copy(nextOpening = Openings.next(it))) }
-
-    /** Lines of the bottom buttons' words, and whether Groups is under the one beside it. */
-    private fun bottom(first: String): Pair<Int, Boolean> {
-        val (a, b) = listOf(first, "Groups").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot }
-        return lines("Groups").lineCount to (b.top >= a.bottom)
-    }
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w393dp-h873dp")
-    fun theBottomButtonsAreSideBySide() { show(loaded(jar(false))); assertEquals(1 to false, bottom("New jar")) }
-    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
-    fun theBottomButtonsStackWhenGroupsWouldBreak() { show(HomeState(loading = false)); assertEquals(1 to true, bottom("Have an invite code?")) }
+    private fun seenBefore(opening: kotlin.time.Instant) = jar(true, now).copy(nextOpening = opening, sealedCount = 3)
+    @Test fun aListFromBeforeTheOpeningSaysTheJarsAreOpening() = Openings.next(now).let { yearLine("Your jars are opening", seenBefore(it), at = it + 1.minutes) }
+    @Test fun aWeekAfterTheOpeningAnOldListNoLongerSaysSo() = Openings.next(now).let { yearLine("3 memories kept this year", seenBefore(it), at = it + 7.days) }
 
     @Test
-    fun emptyStateOffersFirstJarCodeAndGroups() {
+    fun emptyStateOffersTheFirstJarAndAnInvite() {
         show(HomeState(loading = false))
-        rule.onNodeWithText("Make your first jar").performClick()
-        rule.onNodeWithText("Have an invite code?").performClick()
-        rule.onNodeWithText("Groups").performClick()
+        listOf("Make your first jar", "I have an invite").forEach { bring(it); rule.onNodeWithText(it).performScrollTo().performClick() }
+        rule.onNodeWithText("What made you smile today?").assertDoesNotExist() // nowhere to put it yet
         rule.onNodeWithText("New jar").assertDoesNotExist()
         rule.onNodeWithContentDescription("Loading your jars").assertDoesNotExist()
-        assertEquals(listOf("new", "code", "groups"), taps)
+        assertEquals(listOf("new", "code"), taps)
+        rule.onNodeWithText("It opens on 31 December.", substring = true).assertExists()
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
     fun emptyStateHeadingIsVisibleOnAShortScreen() {
         show(HomeState(loading = false))
-        rule.onNodeWithText("Your first jar").assertIsDisplayed()
-    }
-
-    private fun bottomButtonsWork() {
-        rule.onNodeWithText("New jar").performClick()
-        rule.onNodeWithText("Groups").performClick()
-        assertEquals(listOf("new", "groups"), taps)
+        rule.onNodeWithText("Your first jar").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun loadingShowsPlaceholdersWithOneLabelAndKeepsTheButtons() {
+    fun loadingShowsPlaceholdersWithOneLabelAndKeepsTheTabs() {
         show(HomeState(loading = true))
         rule.onNodeWithContentDescription("Loading your jars").assertIsDisplayed()
             .assert(SemanticsMatcher("has nothing else to read inside") { it.children.isEmpty() })
         rule.onNodeWithText("Make your first jar").assertDoesNotExist()
-        rule.onNodeWithText("All jars open", substring = true).assertExists()
-        bottomButtonsWork()
+        tabsWork()
     }
 
     @Test
     fun aJoinedJarOnItsWayIsOnePlaceholderBesideTheOthers() {
         show(HomeState(listOf(jar(false, name = "Goa")), loading = true))
-        rule.onNodeWithContentDescription("Loading your jars").assertIsDisplayed().assertHeightIsEqualTo(80.dp)
-        rule.onNodeWithText("Goa").assertIsDisplayed()
+        rule.onNodeWithText("Goa").assertExists()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasContentDescription("Loading your jars"))
     }
 
     @Test
-    fun offlineWithNothingCachedSaysSoOffersRetryAndKeepsTheButtons() {
+    fun offlineWithNothingCachedSaysSoOffersRetryAndKeepsTheTabs() {
         show(noSignal)
         rule.onNodeWithText("Make your first jar").assertDoesNotExist()
         rule.onNodeWithContentDescription("Loading your jars").assertDoesNotExist()
         rule.onNodeWithText("No signal. Try again when you're back online.").assertExists()
         rule.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), taps)
-        taps.clear()
-        bottomButtonsWork()
+        tabsWork()
     }
 
     /** The grey of one placeholder block now and half a breath (700 ms) later. */
@@ -392,16 +333,6 @@ class HomeScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Jar 11").assertIsDisplayed()
         assertEquals(1, focused)
-    }
-
-    @Test
-    fun focusJarPutsThatJarFirstNotTheOneBeforeIt() {
-        // In the second section, so its heading counts too.
-        val many = (1..12).map { jar(it > 3, now, id = "j$it", name = "Jar $it") }
-        show(HomeState(many, loading = false), focusJar = "j5")
-        rule.waitForIdle()
-        rule.onNodeWithText("Jar 5").assertIsDisplayed()
-        rule.onNodeWithText("Jar 4").assertIsNotDisplayed()
     }
 
     @Test

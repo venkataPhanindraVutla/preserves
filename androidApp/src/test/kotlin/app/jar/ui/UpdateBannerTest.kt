@@ -26,7 +26,7 @@ class UpdateBannerTest {
     @Test
     fun readyShowsUpdate() {
         show(UpdateState.Ready(r))
-        rule.onNodeWithText("Preserves 1.2.0 is ready").assertExists()
+        rule.onNodeWithText("Emoria 1.2.0 is ready").assertExists()
         rule.onNodeWithText("Update").performClick()
         assertEquals(listOf("update"), calls)
     }
@@ -34,7 +34,7 @@ class UpdateBannerTest {
     @Test
     fun permissionExplainsAndContinues() {
         show(UpdateState.NeedsPermission(r))
-        rule.onNodeWithText("To update itself, Preserves needs your OK to install apps. Android will ask once.").assertExists()
+        rule.onNodeWithText("To update itself, Emoria needs your OK to install apps. Android will ask once.").assertExists()
         rule.onNodeWithText("Continue").performClick()
         assertEquals(listOf("continue"), calls)
     }
@@ -63,6 +63,6 @@ class UpdateBannerTest {
     fun dismissHidesIt() {
         show(UpdateState.Ready(r))
         rule.onNodeWithText("Not now").performClick()
-        rule.onNodeWithText("Preserves 1.2.0 is ready").assertDoesNotExist()
+        rule.onNodeWithText("Emoria 1.2.0 is ready").assertDoesNotExist()
     }
 }

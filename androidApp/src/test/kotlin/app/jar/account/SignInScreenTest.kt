@@ -1,11 +1,17 @@
 package app.jar.account
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -57,14 +63,46 @@ class SignInScreenTest {
         rule.onNodeWithText("Sign in").assertIsNotEnabled() // the boxes are cleared, so there is nothing to send yet
     }
 
+    private val invited = mutableListOf<Boolean>()
+    private var state by mutableStateOf(SignInState.EnterEmail())
+    private fun show() = rule.setContent {
+        JarTheme { SignInContent(state, 0L, onGoogle = {}, onSendCode = {}, onVerify = {}, onResend = {}, onChangeEmail = {}, onHaveInvite = { invited += it }) }
+    }
+    private fun click(text: String) { rule.onNodeWithText(text).performClick(); rule.waitForIdle() }
+
     @Test
-    fun firstScreenOffersGoogleAndEmail() {
-        rule.setContent {
-            JarTheme { SignInContent(SignInState.EnterEmail(), 0L, onGoogle = {}, onSendCode = {}, onVerify = {}, onResend = {}, onChangeEmail = {}) }
-        }
+    fun welcomeComesFirstThenGoogleAndEmail() {
+        show()
+        rule.onNodeWithText("Every feeling deserves to be cherished.").assertExists()
+        rule.onNodeWithText("Continue with Google").assertDoesNotExist()
+        click("Begin your story")
         rule.onNodeWithText("Continue with Google").assertExists()
         rule.onNodeWithText("Email me an 8-digit code").assertExists()
-        rule.onNodeWithText("No passwords to remember.").assertExists()
+        rule.onNodeWithContentDescription("Back").performClick()
+        click("Sign in")
+        rule.onNodeWithText("Continue with Google").assertExists()
+        assertEquals(listOf(false, false), invited)
+    }
+
+    @Test
+    fun anInviteIsRememberedForAfterSigningIn() {
+        show(); click("I have an invite")
+        rule.onNodeWithText("Sign in first, then add your code.").assertExists()
+        assertEquals(listOf(true), invited)
+    }
+
+    @Test
+    fun whyItFailedIsShownNotHiddenBehindTheWelcome() {
+        state = SignInState.EnterEmail(Notice(Msg.NO_SIGNAL)); show()
+        rule.onNodeWithText("No signal. Try again when you're back online.").assertExists()
+        rule.onNode(hasSetTextAction()).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun theWayInIsOnScreenAtTheLargestText() {
+        show()
+        listOf("Begin your story", "Sign in", "I have an invite").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test

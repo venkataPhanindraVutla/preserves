@@ -28,6 +28,21 @@ class DropNoteModelTest {
         assertTrue(log.isEmpty())
     }
 
+    /** Picking another jar changes only where it goes. */
+    @Test
+    fun movingToAnotherJarKeepsWhatWasWritten() = runTest {
+        val m = model()
+        m.setBody("hello"); m.setLink("https://x.in"); m.attachPhoto("p.jpg"); m.setPlace("Cafe", 1.0, 2.0)
+        val before = m.state.value.draft
+        m.moveTo(Jar("j9", null, JarKind.Beauty, Visibility.Private, name = "Mine"))
+        assertEquals(before.copy(jarId = "j9", kind = JarKind.Beauty), m.state.value.draft)
+        assertFalse(m.state.value.signed)
+        m.submit()
+        assertEquals("j9" to "Mine", store.drafts.values.single().let { it.jarId to it.jarName })
+        m.moveTo(jar) // once it is saved it has gone to its jar
+        assertEquals("j9", m.state.value.draft.jarId)
+    }
+
     @Test
     fun submitSavesThenEnqueues() = runTest {
         val m = model()

@@ -22,8 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +34,9 @@ import app.jar.jar.RenameField
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.ActionChip
 import app.jar.ui.components.BottomSheet
+import app.jar.ui.components.ICON_CLOSE
 import app.jar.ui.components.ICON_NEXT
+import app.jar.ui.components.IconTap
 import app.jar.ui.components.JarField
 import app.jar.ui.components.LoadFailed
 import app.jar.ui.components.PathIcon
@@ -46,16 +46,35 @@ import app.jar.ui.components.loading
 import app.jar.ui.components.skeleton
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
-import app.jar.ui.theme.JarDims
 import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.circles_code_label
+import jar.shared.generated.resources.circles_join
+import jar.shared.generated.resources.circles_name_label
+import jar.shared.generated.resources.circles_start
+import jar.shared.generated.resources.circles_try_duo
+import jar.shared.generated.resources.jar_who_join
+import jar.shared.generated.resources.jar_who_only_you
+import jar.shared.generated.resources.jar_who_people
+import jar.shared.generated.resources.offline_last_seen
+import jar.shared.generated.resources.sheet_circle_jars
+import jar.shared.generated.resources.sheet_circle_jars_none
+import jar.shared.generated.resources.sheet_circle_jars_one
+import jar.shared.generated.resources.sheet_circles_accent
+import jar.shared.generated.resources.sheet_circles_close
+import jar.shared.generated.resources.sheet_circles_empty
+import jar.shared.generated.resources.sheet_circles_loading
+import jar.shared.generated.resources.sheet_circles_prefix
+import jar.shared.generated.resources.sheet_join
+import jar.shared.generated.resources.sheet_start
 import org.jetbrains.compose.resources.stringResource
 
 private enum class Mode { None, Start, Join }
 
 /**
- * Your groups, as a sheet over Home: one row each, opening the group's own screen, where everything about it is done.
- * [prefillCode] non-null opens the join field (empty for "Have an invite code?", the code from a link otherwise): nothing
+ * Your groups, as a sheet over Home or the profile: one row each, opening the group's own screen, where everything about it is done.
+ * [prefillCode] non-null opens the join field (empty for "I have an invite", the code from a link otherwise): nothing
  * joins until the user taps Join. [jarCounts] maps a circle id to its jars.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -78,10 +97,7 @@ fun CirclesSheet(
         BottomSheet(onClose) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AccentHeading(stringResource(Res.string.sheet_circles_prefix), stringResource(Res.string.sheet_circles_accent), Modifier.weight(1f), size = 28.sp)
-                val close = stringResource(Res.string.sheet_circles_close)
-                Box(Modifier.size(JarDims.touch).clickable(role = Role.Button, onClick = onClose).semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-                    PathIcon("M6 6l12 12M18 6L6 18", Theme.colors.ink)
-                }
+                IconTap(ICON_CLOSE, stringResource(Res.string.sheet_circles_close), onClose)
             }
             if (state.offline) Text(stringResource(Res.string.offline_last_seen), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
             when {

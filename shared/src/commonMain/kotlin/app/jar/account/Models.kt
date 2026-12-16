@@ -26,12 +26,12 @@ enum class Msg(val en: String) {
     JAR_FULL("This jar already has two people"),
     TOO_MANY_JOIN_TRIES("Too many tries. Try again in an hour."),
     ALREADY_MEMBER("You're already in that one."),
-    NOTE_SEALED("This note has sealed."),
-    GROUP_HAS_NOTES("Its jars hold notes, so it can't be deleted."),
+    NOTE_SEALED("This memory has sealed."),
+    GROUP_HAS_NOTES("Its jars hold memories, so it can't be deleted."),
     NOT_IN_JAR("You're no longer in that jar."),
     NOT_IN_GROUP("You're no longer in that group."),
     JAR_NOT_STARTED("That jar was not started."),
-    NOTE_NOT_DELETED("Your note couldn't be deleted."),
+    NOTE_NOT_DELETED("Your memory couldn't be deleted."),
 }
 
 /** [about] is the jar or group it is about, named where a screen shows more than one. */

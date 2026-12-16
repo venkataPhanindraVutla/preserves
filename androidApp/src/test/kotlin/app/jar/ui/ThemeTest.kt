@@ -3,15 +3,13 @@ package app.jar.ui
 import android.provider.Settings
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.createComposeRule
-import app.jar.note.JarKind
-import app.jar.ui.theme.GlassMode
+import app.jar.ui.theme.DarkColors
 import app.jar.ui.theme.JarTheme
-import app.jar.ui.theme.LocalGlassMode
+import app.jar.ui.theme.LightColors
 import app.jar.ui.theme.LocalMotion
 import app.jar.ui.theme.Motion
-import app.jar.ui.theme.palette
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,12 +24,20 @@ import org.robolectric.annotation.Config
 class ThemeTest {
     @get:Rule val rule = createComposeRule()
 
+    /** Everything words are drawn in, on everything they are drawn on, by day and in the evening. */
     @Test
-    fun everyKindHasPalette() {
-        val colours = JarKind.entries.map { it.palette().color }
-        assertEquals(JarKind.entries.size, colours.toSet().size)
-        assertEquals(Color(0xFFD9643A), JarKind.Beauty.palette().color)
-        assertEquals(Color(0xFFE3A83B), JarKind.OutOfContext.palette().color)
+    fun wordsCanBeReadOnEveryGround() {
+        for (c in listOf(LightColors, DarkColors)) {
+            for (text in listOf(c.ink, c.inkMuted, c.accent, c.danger)) for (ground in c.page + c.ground + c.paper) assertReadable(text, ground)
+            assertReadable(c.onAccent, c.accent)
+        }
+        assertReadable(LightColors.ink, LightColors.gold) // a first letter or an old emoji's circle
+        assertReadable(LightColors.ink, LightColors.rose) // swiped away
+    }
+
+    private fun assertReadable(text: Color, ground: Color) {
+        val (a, b) = listOf(text.luminance(), ground.luminance()).sortedDescending()
+        assertTrue("$text on $ground: ${(a + 0.05f) / (b + 0.05f)}", (a + 0.05f) / (b + 0.05f) >= 4.5f)
     }
 
     @Test
@@ -55,22 +61,5 @@ class ThemeTest {
         assertFalse(m!!.reduce)
         assertFalse(m!!.noteDrop is SnapSpec)
         assertFalse(m!!.unfold is SnapSpec)
-    }
-
-    @Test
-    @Config(sdk = [30])
-    fun glassIsSolidBelowApi31() {
-        var mode: GlassMode? = null
-        rule.setContent { JarTheme { mode = LocalGlassMode.current } }
-        rule.waitForIdle()
-        assertEquals(GlassMode.Solid, mode)
-    }
-
-    @Test
-    fun glassBlursOnApi31AndUp() {
-        var mode: GlassMode? = null
-        rule.setContent { JarTheme { mode = LocalGlassMode.current } }
-        rule.waitForIdle()
-        assertEquals(GlassMode.Blur, mode)
     }
 }

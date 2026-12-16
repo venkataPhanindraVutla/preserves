@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithText
 import app.jar.account.Msg
 import app.jar.account.Notice
 import app.jar.circle.CirclesState
-import app.jar.note.JarKind
 import app.jar.ui.theme.JarTheme
 import org.junit.Rule
 import org.junit.Test
@@ -22,21 +21,21 @@ class JoinDuoScreenTest {
 
     @Test
     fun fullShowsMessage() {
-        rule.setContent { JarTheme { JoinDuoContent(Invite.Duo("ABC123", "Priya", JarKind.Beauty), CirclesState(error = Notice(Msg.JAR_FULL)), now, {}, {}) } }
+        rule.setContent { JarTheme { JoinDuoContent(Invite.Duo("ABC123", "Priya"), CirclesState(error = Notice(Msg.JAR_FULL)), now, {}, {}) } }
         rule.onNodeWithText("This jar already has two people").assertExists()
         rule.onNodeWithText("Join the jar").assertDoesNotExist()
     }
 
     @Test
     fun namesWhoInvitedYou() {
-        rule.setContent { JarTheme { JoinDuoContent(Invite.Duo("ABC123", "Priya", JarKind.Beauty), CirclesState(), now, {}, {}) } }
-        rule.onNodeWithText("Priya wants to fill a jar with you", substring = true).assertExists()
+        rule.setContent { JarTheme { JoinDuoContent(Invite.Duo("ABC123", "Priya"), CirclesState(), now, {}, {}) } }
+        rule.onNodeWithText("Priya wants to keep a jar with you", substring = true).assertExists()
         rule.onNodeWithText("Join the jar").assertExists()
     }
 
     @Test
     fun typedCodeGetsGenericCopy() {
         rule.setContent { JarTheme { JoinDuoContent(Invite.Duo("ABC123"), CirclesState(), now, {}, {}) } }
-        rule.onNodeWithText("You've been invited to a duo jar", substring = true).assertExists()
+        rule.onNodeWithText("You've been invited to a jar for two", substring = true).assertExists()
     }
 }

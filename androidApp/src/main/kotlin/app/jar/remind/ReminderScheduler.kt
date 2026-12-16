@@ -1,10 +1,13 @@
 package app.jar.remind
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import app.jar.circle.Circle
+import app.jar.seal.Openings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalTime
@@ -18,6 +21,8 @@ data class Slot(val name: String, val circleId: String?, val weekday: Int, val t
 object ReminderScheduler {
     const val TAG = "remind"
     const val DUOS = "remind-duos"
+    /** Not "remind-...": [apply] cancels those it was not given. */
+    const val OPENING = "opening-day"
     // Duo and personal jars have no circle settings: Sunday evening.
     private const val DUO_WEEKDAY = 7
     private val DUO_TIME = LocalTime(19, 0)
@@ -43,6 +48,16 @@ object ReminderScheduler {
             .filter { !it.state.isFinished }
             .flatMap { it.tags }.filter { it.startsWith("remind-") && it !in keep }.toSet()
             .forEach { wm.cancelUniqueWork(it) }
+    }
+
+    /** The next opening's notification; one already queued stays. [after] the worker's own run it is appended, so it does not cancel it. */
+    fun opening(context: Context, now: Instant, after: Boolean = false) {
+        val request = OneTimeWorkRequestBuilder<OpeningWorker>()
+            .setInitialDelay((Openings.next(now) - now).inWholeMilliseconds, TimeUnit.MILLISECONDS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .addTag(TAG)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(OPENING, if (after) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, request)
     }
 
     /** Sign-out or account delete: nothing should be posted for the next user. */

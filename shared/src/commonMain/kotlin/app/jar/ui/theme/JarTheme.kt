@@ -12,7 +12,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
@@ -20,93 +19,47 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import app.jar.note.JarKind
 import jar.shared.generated.resources.Caveat_Variable
 import jar.shared.generated.resources.InstrumentSerif_Italic
+import jar.shared.generated.resources.InstrumentSerif_Regular
 import jar.shared.generated.resources.Jost_Variable
 import jar.shared.generated.resources.Res
 import org.jetbrains.compose.resources.Font
 
-/** Tokens from docs/design/THEME.md. Teal and terracotta are for shapes and icons only; [tealText] and [terracottaText] are the ones that pass contrast on text. */
+/** Tokens from docs/design/THEME.md. [accent] is the terracotta of buttons and links and passes contrast on text; [clay], [gold], [sage] and [rose] are for shapes only. */
 @Immutable
 data class JarColors(
+    /** The page, painted top to bottom; [ground] is its middle, for sheets and anything that needs one colour. */
+    val page: List<Color>,
     val ground: Color,
     val paper: Color,
     val ink: Color,
     val inkMuted: Color,
-    val teal: Color,
-    val tealText: Color,
-    val terracottaText: Color,
-    val mustard: Color,
-    val terracotta: Color,
-    val olive: Color,
-    val glassEdge: Color,
-    val glassFillHigh: Color,
-    val glassFillLow: Color,
-    val art: JarArtColors,
+    val accent: Color,
+    val onAccent: Color,
+    /** Leave and delete. */
+    val danger: Color,
+    val clay: Color,
+    val gold: Color,
+    val sage: Color,
+    val rose: Color,
     val dark: Boolean,
-)
-
-/** The jar illustration: glass, brass lid, twine, tag and the note papers (each paper is 4 gradient stops). */
-@Immutable
-data class JarArtColors(
-    val glassEdgeBack: Color, val glassMidBack: Color, val glassEdgeFront: Color, val glassMidFront: Color, val glassOutline: Color,
-    val lid: List<Color>, val lidTopLight: Color, val lidTopShade: Color, val lidRing: Color,
-    val twine: Color, val twineDash: Color, val tagPaper: Color, val tagEdge: Color,
-    val folds: List<List<Color>>, val roll: List<Color>, val rollEnd: Color,
 ) {
-    /** The same illustration with its warm materials darkened by [f] for the dark theme; glass stays. */
-    fun dimmed(f: Float): JarArtColors {
-        fun Color.d() = androidx.compose.ui.graphics.lerp(this, Color.Black, f)
-        return copy(
-            lid = lid.map { it.d() }, lidTopLight = lidTopLight.d(), lidTopShade = lidTopShade.d(), lidRing = lidRing.d(),
-            twine = twine.d(), twineDash = twineDash.d(), tagPaper = tagPaper.d(), tagEdge = tagEdge.d(),
-            folds = folds.map { t -> t.map { it.d() } }, roll = roll.map { it.d() }, rollEnd = rollEnd.d(),
-        )
-    }
+    val line get() = ink.copy(alpha = if (dark) 0.22f else 0.14f)
 }
 
-val LightArt = JarArtColors(
-    glassEdgeBack = Color(0x527E9C97), glassMidBack = Color(0x2EE6F0EC), glassEdgeFront = Color(0x575E7C77), glassMidFront = Color(0x0F5E7C77),
-    glassOutline = Color(0x734E6763),
-    lid = listOf(Color(0xFF7A6848), Color(0xFFE8DAB6), Color(0xFFA8915F), Color(0xFFF4E9CB), Color(0xFF9C8656), Color(0xFF6E5D40)),
-    lidTopLight = Color(0xFFF7EDD2), lidTopShade = Color(0xFFB49E70), lidRing = Color(0x808F7B52),
-    twine = Color(0xFF9A7A50), twineDash = Color(0xFF6E5434), tagPaper = Color(0xFFF7F0E0), tagEdge = Color(0xFFC9B996),
-    folds = listOf(
-        listOf(Color(0xFFFFFBF2), Color(0xFFF4ECDB), Color(0xFFDFD2B7), Color(0xFFEDE3CD)),
-        listOf(Color(0xFFF3D08A), Color(0xFFE9BE6A), Color(0xFFCFA24F), Color(0xFFE0B460)),
-        listOf(Color(0xFFF2B79A), Color(0xFFE6A282), Color(0xFFCD8665), Color(0xFFDD9878)),
-        listOf(Color(0xFFB4D6D0), Color(0xFF9CC6BF), Color(0xFF7FAEA6), Color(0xFF93BDB6)),
-    ),
-    roll = listOf(Color(0xFFE2D6BC), Color(0xFFFFFBF2), Color(0xFFCDBF9F)), rollEnd = Color(0xFFD3C5A6),
-)
-
-val DarkArt = LightArt.dimmed(0.22f)
-
 val LightColors = JarColors(
-    ground = Color(0xFFF1E8D6), paper = Color(0xFFFFF8EC), ink = Color(0xFF2B2420), inkMuted = Color(0xFF5E5249),
-    teal = Color(0xFF2F7F7A), tealText = Color(0xFF1F5C58), mustard = Color(0xFFE3A83B), terracotta = Color(0xFFD9643A), terracottaText = Color(0xFFB5492A), olive = Color(0xFF8A8F4A),
-    glassEdge = Color.White.copy(alpha = 0.75f), glassFillHigh = Color.White.copy(alpha = 0.66f), glassFillLow = Color.White.copy(alpha = 0.20f), art = LightArt,
-    dark = false,
+    page = listOf(Color(0xFFFBE2CC), Color(0xFFFEF1E3), Color(0xFFFBE4D0)), ground = Color(0xFFFDEDDD), paper = Color(0xFFFFF8EA),
+    ink = Color(0xFF43281F), inkMuted = Color(0xFF7A5545), accent = Color(0xFFA44C2D), onAccent = Color(0xFFFFF8EF), danger = Color(0xFF9C2F1F),
+    clay = Color(0xFFC77F60), gold = Color(0xFFEBC06A), sage = Color(0xFFA8B99A), rose = Color(0xFFD9A6A2), dark = false,
 )
 
+/** Evening: a lamp-lit reading room, not a black screen. */
 val DarkColors = JarColors(
-    ground = Color(0xFF1E1915), paper = Color(0xFF2A231E), ink = Color(0xFFF3EAD8), inkMuted = Color(0xFFBFB2A0),
-    teal = Color(0xFF4FA39D), tealText = Color(0xFF4FA39D), mustard = Color(0xFFE8B451), terracotta = Color(0xFFE07A52), terracottaText = Color(0xFFE07A52), olive = Color(0xFFA3A862),
-    glassEdge = Color(0xFFF3EAD8).copy(alpha = 0.22f), glassFillHigh = Color(0xFF2A231E).copy(alpha = 0.66f), glassFillLow = Color(0xFF2A231E).copy(alpha = 0.20f), art = DarkArt,
-    dark = true,
+    page = listOf(Color(0xFF341A14), Color(0xFF4A251B), Color(0xFF6B3726)), ground = Color(0xFF41211A), paper = Color(0xFF5A3428),
+    ink = Color(0xFFFFEFE2), inkMuted = Color(0xFFE9CDBB), accent = Color(0xFFF6C6A4), onAccent = Color(0xFF43200F), danger = Color(0xFFFFC2AE),
+    clay = Color(0xFFC77F60), gold = Color(0xFFEBC06A), sage = Color(0xFFA8B99A), rose = Color(0xFFD9A6A2), dark = true,
 )
-
-@Immutable
-data class KindPalette(val color: Color)
-
-private val KindColors = mapOf(
-    JarKind.Beauty to Color(0xFFD9643A), JarKind.Worries to Color(0xFF4F6D8A), JarKind.Firsts to Color(0xFF8C5A3C),
-    JarKind.Lessons to Color(0xFF8A8F4A), JarKind.Letters to Color(0xFFD98C8C), JarKind.Songs to Color(0xFF2F7F7A),
-    JarKind.Places to Color(0xFF9DB39A), JarKind.OutOfContext to Color(0xFFE3A83B),
-)
-
-fun JarKind.palette() = KindPalette(KindColors.getValue(this))
 
 @Immutable
 data class JarType(
@@ -114,15 +67,12 @@ data class JarType(
     val title: TextStyle,
     val body: TextStyle,
     val small: TextStyle,
-    /** The app name on the welcome screen. */
+    /** The welcome screen's line. */
     val hero: TextStyle,
-    /** The serif line under it. */
-    val lead: TextStyle,
-    val label: TextStyle,
     val number: TextStyle,
-    /** The one serif accent word in a heading. */
+    /** The one slanted word in a heading. */
     val accent: TextStyle,
-    /** Handwriting, only for note text on paper. */
+    /** Handwriting, only for what people write and for prompts. */
     val note: TextStyle,
 )
 
@@ -157,20 +107,19 @@ private fun jarType(ink: Color): JarType {
     // Jost and Caveat are variable fonts: one file per family, a weight axis per style.
     @Composable fun jost(w: Int) = Font(Res.font.Jost_Variable, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
     val jost = FontFamily(jost(400), jost(500), jost(600))
-    val serif = FontFamily(Font(Res.font.InstrumentSerif_Italic, FontWeight.Normal, FontStyle.Italic))
+    val serif = FontFamily(Font(Res.font.InstrumentSerif_Regular, FontWeight.Normal), Font(Res.font.InstrumentSerif_Italic, FontWeight.Normal, FontStyle.Italic))
     val caveat = FontFamily(Font(Res.font.Caveat_Variable, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))))
     return remember(ink, jost, serif, caveat) {
+        val display = TextStyle(fontFamily = serif, fontWeight = FontWeight.Normal, fontSize = 38.sp, lineHeight = 41.sp, letterSpacing = (-0.01).em, color = ink)
         JarType(
-            display = TextStyle(fontFamily = jost, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 36.sp, letterSpacing = (-0.01).em, color = ink),
+            display = display,
             title = TextStyle(fontFamily = jost, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 26.sp, color = ink),
-            body = TextStyle(fontFamily = jost, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp, color = ink),
-            small = TextStyle(fontFamily = jost, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, color = ink),
-            hero = TextStyle(fontFamily = jost, fontWeight = FontWeight.Medium, fontSize = 44.sp, lineHeight = 44.sp, letterSpacing = (-0.02).em, color = ink),
-            lead = TextStyle(fontFamily = serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, fontSize = 24.sp, lineHeight = 29.sp, color = ink),
-            label = TextStyle(fontFamily = jost, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.22.em, color = ink),
+            body = TextStyle(fontFamily = jost, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 23.sp, color = ink),
+            small = TextStyle(fontFamily = jost, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp, color = ink),
+            hero = display.copy(fontSize = 44.sp, lineHeight = 46.sp),
             number = TextStyle(fontFamily = jost, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, fontFeatureSettings = "tnum", color = ink),
-            accent = TextStyle(fontFamily = serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, fontSize = 40.sp, lineHeight = 36.sp, color = ink),
-            note = TextStyle(fontFamily = caveat, fontWeight = FontWeight.Medium, fontSize = 25.sp, lineHeight = 32.sp, color = ink),
+            accent = display.copy(fontStyle = FontStyle.Italic),
+            note = TextStyle(fontFamily = caveat, fontWeight = FontWeight.Medium, fontSize = 25.sp, lineHeight = 34.sp, color = ink),
         )
     }
 }
@@ -179,13 +128,12 @@ private fun jarType(ink: Color): JarType {
 fun JarTheme(
     dark: Boolean = isSystemInDarkTheme(),
     motion: Motion = rememberMotion(),
-    glass: GlassMode = rememberGlassMode(),
     content: @Composable () -> Unit,
 ) {
     val colors = if (dark) DarkColors else LightColors
-    val material = if (dark) darkColorScheme(background = colors.ground, surface = colors.paper, onBackground = colors.ink, onSurface = colors.ink, primary = colors.ink, onPrimary = colors.paper)
-    else lightColorScheme(background = colors.ground, surface = colors.paper, onBackground = colors.ink, onSurface = colors.ink, primary = colors.ink, onPrimary = colors.paper)
-    CompositionLocalProvider(LocalColors provides colors, LocalType provides jarType(colors.ink), LocalMotion provides motion, LocalGlassMode provides glass) {
+    val material = if (dark) darkColorScheme(background = colors.ground, surface = colors.paper, onBackground = colors.ink, onSurface = colors.ink, primary = colors.accent, onPrimary = colors.onAccent)
+    else lightColorScheme(background = colors.ground, surface = colors.paper, onBackground = colors.ink, onSurface = colors.ink, primary = colors.accent, onPrimary = colors.onAccent)
+    CompositionLocalProvider(LocalColors provides colors, LocalType provides jarType(colors.ink), LocalMotion provides motion) {
         MaterialTheme(colorScheme = material, content = content)
     }
 }

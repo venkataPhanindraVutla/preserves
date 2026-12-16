@@ -30,11 +30,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.jar.ui.theme.Jar
 import app.jar.account.CODE_LENGTH
+import app.jar.ui.text
+import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
 
-private val FieldShape = RoundedCornerShape(14.dp)
+private val FieldShape = RoundedCornerShape(18.dp)
 
 /** A paper field with a small label above it. [label] is also its accessibility name. */
 @Composable
@@ -58,14 +59,14 @@ fun JarField(
             onValueChange = onValueChange,
             singleLine = singleLine,
             textStyle = textStyle,
-            cursorBrush = SolidColor(c.ink),
+            cursorBrush = SolidColor(c.accent),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             modifier = Modifier.fillMaxWidth().heightIn(min = JarDims.touch + 2.dp).onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label; if (error != null) error(error) },
             decorationBox = { inner ->
                 Box(
-                    Modifier.background(c.paper, FieldShape).border(if (focused) 2.dp else 1.dp, if (error != null) c.terracotta else if (focused) c.ink else c.inkMuted, FieldShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                    Modifier.background(c.paper, FieldShape).border(if (focused) 2.dp else 1.dp, if (error != null) c.danger else if (focused) c.accent else c.line, FieldShape).padding(horizontal = 14.dp, vertical = 6.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) { inner() }
             },
@@ -91,7 +92,7 @@ fun CodeBoxes(value: String, onValueChange: (String) -> Unit, description: Strin
                     val active = i == value.length.coerceAtMost(CODE_LENGTH - 1)
                     Box(
                         Modifier.weight(1f).heightIn(min = JarDims.button).background(c.paper, FieldShape)
-                            .border(if (active) 2.dp else 1.dp, if (error) c.terracotta else if (active) c.ink else c.inkMuted, FieldShape),
+                            .border(if (active) 2.dp else 1.dp, if (error) c.danger else if (active) c.accent else c.line, FieldShape),
                         contentAlignment = Alignment.Center,
                     ) { Text(value.getOrNull(i)?.toString().orEmpty(), style = Jar.type.number, textAlign = TextAlign.Center) }
                 }

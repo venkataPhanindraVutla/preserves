@@ -23,23 +23,32 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.jar.Invite
-import app.jar.jar.JarArt
+import app.jar.jar.JarLook
+import app.jar.jar.JarPicture
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CornerSun
-import app.jar.ui.components.GlassButton
 import app.jar.ui.components.InviteLabel
 import app.jar.ui.components.PrimaryButton
+import app.jar.ui.components.SoftButton
 import app.jar.ui.openingDate
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
 import app.jar.ui.theme.PaneShape
-import app.jar.ui.theme.glass
-import app.jar.seal.Openings
+import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.join_circle_cta
+import jar.shared.generated.resources.join_circle_from_prefix
+import jar.shared.generated.resources.join_circle_generic_prefix
+import jar.shared.generated.resources.join_circle_jar_description
+import jar.shared.generated.resources.join_circle_step1
+import jar.shared.generated.resources.join_circle_step2
+import jar.shared.generated.resources.join_circle_step3
+import jar.shared.generated.resources.join_circle_unnamed
+import jar.shared.generated.resources.join_not_now
 import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
 /** The circle invite card. Lands on Home (via [onJoined]) once the join works or you were already in. */
 @Composable
@@ -54,21 +63,19 @@ fun JoinCircleScreen(model: CirclesModel, invite: Invite.Circle, now: Instant, o
 @Composable
 fun JoinCircleContent(invite: Invite.Circle, state: CirclesState, now: Instant, onJoin: () -> Unit, onNotNow: () -> Unit) {
     val name = invite.name ?: stringResource(Res.string.join_circle_unnamed)
-    val scroll = rememberScrollState()
-    Backdrop({ CornerSun(scroll) }) {
+    Backdrop {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-            Column(Modifier.weight(1f).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
                 InviteLabel()
-                JarArt(0.08f, "", stringResource(Res.string.join_circle_jar_description), Modifier.width(110.dp))
+                JarPicture(0, JarLook(), stringResource(Res.string.join_circle_jar_description), Modifier.width(170.dp))
                 AccentHeading(
                     if (invite.from != null) stringResource(Res.string.join_circle_from_prefix, invite.from) else stringResource(Res.string.join_circle_generic_prefix),
-                    name,
+                    name, align = TextAlign.Center,
                 )
-                Column(Modifier.fillMaxWidth().glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(Res.string.join_circle_kind).uppercase(), style = Theme.type.label)
+                Column(Modifier.fillMaxWidth().paperCard(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(
                         stringResource(Res.string.join_circle_step1), stringResource(Res.string.join_circle_step2),
-                        stringResource(Res.string.join_circle_step3, openingDate(maxOf(now, Openings.start))),
+                        stringResource(Res.string.join_circle_step3, openingDate()),
                     ).forEachIndexed { i, t ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("${i + 1}", style = Theme.type.body.copy(color = Theme.colors.ink), modifier = Modifier.width(18.dp))
@@ -79,8 +86,7 @@ fun JoinCircleContent(invite: Invite.Circle, state: CirclesState, now: Instant, 
                 state.error?.let { Text(it.text(), style = Theme.type.title, textAlign = TextAlign.Center) }
             }
             PrimaryButton(stringResource(Res.string.join_circle_cta), onJoin, enabled = !state.joining)
-            // A button with its own ground: a teal link is lost on the teal shape behind it.
-            GlassButton(stringResource(Res.string.join_not_now), onNotNow)
+            SoftButton(stringResource(Res.string.join_not_now), onNotNow)
         }
     }
 }

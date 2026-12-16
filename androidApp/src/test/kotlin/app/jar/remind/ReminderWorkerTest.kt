@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-private class Jars(val filled: Set<String>) : JarRepository {
+internal class Jars(val filled: Set<String>) : JarRepository {
     val asked = mutableListOf<String>()
     val duoJars = listOf(Jar("d", null, JarKind.Letters, Visibility.Duo, "CODE"))
     override suspend fun jar(id: String) = error("unused")
@@ -33,6 +33,7 @@ private class Jars(val filled: Set<String>) : JarRepository {
         home("a", "c1", JarKind.Beauty, Visibility.Circle), home("b", "c1", JarKind.Songs, Visibility.Circle),
         home("d", null, JarKind.Letters, Visibility.Duo), home("p", null, JarKind.Firsts, Visibility.Private), home("x", "c2", JarKind.Worries, Visibility.Circle),
     ).also { asked += "mine" }
+    override suspend fun openings() = emptyList<app.jar.jar.Opening>()
     override suspend fun leave(jarId: String) {}
     override suspend fun rename(jarId: String, name: String?) {}
 }

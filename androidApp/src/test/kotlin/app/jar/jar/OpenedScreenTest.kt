@@ -1,5 +1,8 @@
 package app.jar.jar
 
+import kotlin.time.Duration.Companion.days
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
@@ -99,6 +102,8 @@ class OpenedScreenTest {
     private val voice = FakeVoice()
     private var backs = 0
     private var gone = 0
+    /** Read in its week, from the jar itself; false from the years already opened. */
+    private var here = true
     private val opened = mutableListOf<String>()
 
     private fun show(
@@ -108,7 +113,7 @@ class OpenedScreenTest {
         rule.setContent {
             JarTheme {
                 CompositionLocalProvider(LocalUriHandler provides uri, LocalLifecycleOwner provides owner, LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                    OpenedScreen(jar, "u1", at, notes, voice, { backs++ }, { gone++ }, { enabled, onBack -> BackHandler(enabled, onBack) }, seed = { 7 })
+                    OpenedScreen(jar, Opening(jar.id, jar.openedAt!!, jar.openedCount), "u1", at, notes, voice, { backs++ }, if (here) ({ gone++ }) else null, { enabled, onBack -> BackHandler(enabled, onBack) }, seed = { 7 })
                 }
             }
         }
@@ -119,77 +124,64 @@ class OpenedScreenTest {
     private fun click(text: String) { rule.onNodeWithText(text).performClick(); rule.waitForIdle() }
 
     @Test
-    fun headerCountsAndNames() {
+    fun inItsWeekItSaysTheYearIsMadeAndWhoseMemoriesTheseAre() {
         show()
-        rule.onNodeWithText("OPENED 31 DECEMBER, 8 PM").assertExists()
-        rule.onNodeWithText("Worries").assertExists()
-        rule.onNodeWithText("Sunday Gang · 3 notes from 3 people").assertExists()
-        rule.onNodeWithText("Priya 1").assertExists()
-        rule.onNodeWithText("You 1").assertExists()
-        rule.onNodeWithText("A friend 1").assertExists()
-        rule.onNodeWithText("Who wrote").assertExists()
-        rule.onNodeWithText("New notes now go toward 30 June 2027.").assertExists()
+        rule.onNodeWithText("You made it through another year.").assertExists()
+        rule.onNodeWithText("3 memories in Worries, from you, Priya and a friend").assertExists()
+    }
+
+    /** The same screen any year after. */
+    @Test
+    fun laterItIsNamedByItsJarAndYearWithNoWayToAJarThatIsElsewhere() {
+        here = false
+        show(circle.copy(name = "Our moments"), at = now + 400.days)
+        rule.onNodeWithText("Our moments, 2026").assertExists()
+        rule.onNodeWithText("3 memories in Our moments, from you, Priya and a friend").assertExists()
+        rule.onNodeWithText("Go to the jar").assertDoesNotExist()
+        rule.onNodeWithText("You made it through another year.").assertDoesNotExist()
+        click("Open your memories"); rule.onNodeWithText("words 1").assertExists()
     }
 
     @Test
-    fun aNamedJarShowsItsNameAsTheTitle() {
-        show(circle.copy(name = "Our year"))
-        rule.onNodeWithText("Our year").assertExists()
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun aLongNameStaysOnOneLineWithItsCount() {
-        notes.opened = listOf(note(1, "u1", "Asha"), note(2, "p", "Venkataphanindra"))
-        show()
-        fun height(t: String) = rule.onNodeWithText(t).fetchSemanticsNode().size.height
-        assertEquals(height("You 1"), height("Venkataphanindra 1"))
-    }
-
-    @Test
-    fun duoAndPrivateLinesReadInTheSingular() {
+    fun oneMemoryFromOneFriendReadsInTheSingular() {
         notes.opened = listOf(note(1, "p", "Priya"))
         show(circle.copy(visibility = Visibility.Duo, circleId = null, circleName = null, partnerName = "Priya"))
-        rule.onNodeWithText("With Priya · 1 note from 1 person").assertExists()
+        rule.onNodeWithText("1 memory in Worries, from Priya").assertExists()
     }
 
     @Test
-    fun aPrivateJarHidesWhoWroteAndSaysOnlyYou() {
+    fun aPrivateJarNamesNobody() {
         notes.opened = listOf(note(1, "u1", "Asha"), note(2, "u1", "Asha"))
         show(circle.copy(visibility = Visibility.Private, circleId = null, circleName = null))
-        rule.onNodeWithText("Only you · 2 notes").assertExists()
-        rule.onNodeWithText("Who wrote").assertDoesNotExist()
+        rule.onNodeWithText("2 memories in Worries").assertExists()
     }
 
     @Test
-    fun manyPeopleAllStayReachable() {
+    fun manyPeopleAreCountedNotListed() {
         notes.opened = (1..10).map { note(it, "p$it", "Person$it") }
         show()
-        rule.onNodeWithText("Sunday Gang · 10 notes from 10 people").assertExists()
-        rule.onNodeWithText("Person10 1").assertExists()
+        rule.onNodeWithText("10 memories in Worries, from 10 people").assertExists()
     }
 
     @Test
     fun loadingShowsTheTitleWithNoButtonsEnabled() {
         notes.openedGate = CompletableDeferred()
         show()
-        rule.onNodeWithText("Worries").assertExists()
-        rule.onNodeWithText("Start reading").assertIsNotEnabled()
-        rule.onNodeWithText("Read in shuffled order").assertIsNotEnabled()
+        rule.onNodeWithText("3 memories in Worries").assertExists() // as many as Home said
+        rule.onNodeWithText("Open your memories").assertIsNotEnabled()
         rule.onNodeWithText("Go to the jar").assertIsEnabled()
-        rule.onNodeWithText("Sunday Gang").assertExists()
     }
 
     @Test
     fun aFailedLoadShowsAMessageAndRetry() {
         notes.openedFails = IllegalStateException("offline")
         show()
-        rule.onNodeWithText("Couldn't load the notes.").assertExists()
+        rule.onNodeWithText("Couldn't load the memories.").assertExists()
         rule.onNodeWithText("Go to the jar").assertIsEnabled()
         notes.openedFails = null
         rule.onNodeWithText("Try again").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Couldn't load the notes.").assertDoesNotExist()
-        rule.onNodeWithText("Start reading").assertIsEnabled()
+        rule.onNodeWithText("Couldn't load the memories.").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertIsEnabled()
     }
 
     @Test
@@ -205,71 +197,70 @@ class OpenedScreenTest {
     @Test
     fun readingStartsAtTheFirstNoteAndWalksToTheEnd() {
         show()
-        click("Start reading")
-        rule.onNodeWithText("Note 1 of 3").assertExists()
+        click("Open your memories")
+        rule.onNodeWithText("1 of 3").assertExists()
         rule.onNodeWithText("words 1").assertExists()
-        rule.onNodeWithText("FROM PRIYA").assertExists()
-        rule.onNodeWithText("20 DEC").assertExists()
-        rule.onNodeWithContentDescription("Previous note").assertIsNotEnabled()
-        click("Unfold the next one")
-        rule.onNodeWithText("Note 2 of 3").assertExists()
-        rule.onNodeWithText("FROM YOU").assertExists()
-        rule.onNodeWithContentDescription("Previous note").assertIsEnabled()
-        click("Unfold the next one")
-        rule.onNodeWithText("FROM A FRIEND").assertExists()
-        rule.onNodeWithText("Unfold the next one").assertDoesNotExist()
+        rule.onNodeWithText("From Priya").assertExists()
+        rule.onNodeWithText("20 December").assertExists()
+        rule.onNodeWithContentDescription("Previous memory").assertIsNotEnabled()
+        click("Next memory")
+        rule.onNodeWithText("2 of 3").assertExists()
+        rule.onNodeWithText("From you").assertExists()
+        rule.onNodeWithContentDescription("Previous memory").assertIsEnabled()
+        click("Next memory")
+        rule.onNodeWithText("From a friend").assertExists()
+        rule.onNodeWithText("Next memory").assertDoesNotExist()
         click("Back to the jar")
-        rule.onNodeWithText("Start reading").assertExists()
-        rule.onNodeWithText("Note 3 of 3").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertExists()
+        rule.onNodeWithText("3 of 3").assertDoesNotExist()
         assertEquals(0, backs)
     }
 
     @Test
     fun previousGoesBack() {
         show()
-        click("Start reading"); click("Unfold the next one")
-        rule.onNodeWithContentDescription("Previous note").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Note 1 of 3").assertExists()
+        click("Open your memories"); click("Next memory")
+        rule.onNodeWithContentDescription("Previous memory").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("1 of 3").assertExists()
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w360dp-h640dp-mdpi")
-    fun largeTextKeepsTheWholeOpenedDateInTheReader() {
-        show(fontScale = 1.5f)
-        click("Start reading")
-        val out = mutableListOf<TextLayoutResult>()
-        rule.onNodeWithText("OPENED 31 DECEMBER").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(out) }
-        assertEquals(false, out.single().hasVisualOverflow)
-        assertEquals(TextAlign.Center, out.single().layoutInput.style.textAlign)
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun theWayInAndOnIsOnScreenAtTheLargestText() {
+        show(fontScale = 2f)
+        rule.onNodeWithText("Go to the jar").assertIsDisplayed()
+        rule.onNodeWithText("Open your memories").assertIsDisplayed()
+        click("Open your memories")
+        listOf("Next memory", "From Priya", "1 of 3").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test
     fun theNotePositionIsAnnouncedWhenItChanges() {
         show()
-        click("Start reading")
-        rule.onNodeWithText("Note 1 of 3").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        click("Open your memories")
+        rule.onNodeWithText("1 of 3").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     @Test
     fun readerButtonsAreBigEnough() {
         show()
-        click("Start reading")
+        click("Open your memories")
         rule.onNodeWithContentDescription("Close").assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithContentDescription("Shuffle notes").assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithContentDescription("Previous note").assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithContentDescription("Shuffle the memories").assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithContentDescription("Previous memory").assertHeightIsAtLeast(48.dp)
     }
 
     @Test
     fun closeAndSystemBackReturnToTheOpenedJar() {
         show()
-        click("Start reading")
+        click("Open your memories")
         rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Start reading").assertExists()
-        click("Start reading")
+        rule.onNodeWithText("Open your memories").assertExists()
+        click("Open your memories")
         systemBack()
-        rule.onNodeWithText("Start reading").assertExists()
-        rule.onNodeWithText("Note 1 of 3").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertExists()
+        rule.onNodeWithText("1 of 3").assertDoesNotExist()
         assertEquals(0, backs)
     }
 
@@ -277,16 +268,17 @@ class OpenedScreenTest {
     fun shuffledReadingShowsEveryNoteOnceFromNoteOne() {
         notes.opened = (1..6).map { note(it) }
         show()
-        click("Read in shuffled order")
+        click("Open your memories")
+        rule.onNodeWithContentDescription("Shuffle the memories").performClick(); rule.waitForIdle()
         val seen = mutableListOf<String>()
         for (i in 1..6) {
-            rule.onNodeWithText("Note $i of 6").assertExists()
+            rule.onNodeWithText("$i of 6").assertExists()
             seen += (1..6).filter { rule.onAllNodesWithTextCount("words $it") == 1 }.map { "words $it" }
-            if (i < 6) click("Unfold the next one")
+            if (i < 6) click("Next memory")
         }
         assertEquals((1..6).map { "words $it" }.sorted(), seen.sorted())
         click("Back to the jar")
-        click("Start reading")
+        click("Open your memories")
         rule.onNodeWithText("words 1").assertExists()
     }
 
@@ -294,27 +286,36 @@ class OpenedScreenTest {
     fun theReadersShuffleButtonStartsAgainAtNoteOne() {
         notes.opened = (1..6).map { note(it) }
         show()
-        click("Start reading"); click("Unfold the next one"); click("Unfold the next one")
-        rule.onNodeWithContentDescription("Shuffle notes").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Note 1 of 6").assertExists()
+        click("Open your memories"); click("Next memory"); click("Next memory")
+        rule.onNodeWithContentDescription("Shuffle the memories").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("1 of 6").assertExists()
     }
 
     @Test
-    fun aNoteWithNoWordsStillShowsItsPlaceAndLink() {
-        notes.opened = listOf(note(1, body = null, place = "The pier", link = "https://example.test/a"))
+    fun aMemoryWithNoWordsStillShowsItsPlaceAndLink() {
+        notes.opened = listOf(note(1, body = null, place = "The pier", link = "https://www.example.test/a"))
         show()
-        click("Start reading")
+        click("Open your memories")
         rule.onNodeWithText("The pier").assertExists()
-        rule.onNodeWithText("https://example.test/a").performClick()
-        assertEquals(listOf("https://example.test/a"), opened)
+        // Where it goes is there to read before it is tapped.
+        rule.onNodeWithText("Open the link").assert(hasText("example.test")).performClick()
+        assertEquals(listOf("https://www.example.test/a"), opened)
+    }
+
+    @Test
+    fun aSongIsCalledOneAndOnlyFromASongApp() {
+        notes.opened = listOf(note(1, link = "https://open.spotify.com/track/1"), note(2, link = "https://notspotify.com/track/1"))
+        show()
+        click("Open your memories"); click("Play the song")
+        assertEquals(listOf("https://open.spotify.com/track/1"), opened)
+        click("Next memory"); rule.onNodeWithText("Open the link").assertExists()
     }
 
     @Test
     fun aLinkNoAppCanOpenDoesNotCrash() {
         notes.opened = listOf(note(1, link = "https://example.test/a"))
         show(uri = object : UriHandler { override fun openUri(uri: String) = throw android.content.ActivityNotFoundException() })
-        click("Start reading")
-        rule.onNodeWithText("https://example.test/a").performClick()
+        click("Open your memories"); click("Open the link")
         rule.onNodeWithText("words 1").assertExists()
     }
 
@@ -322,7 +323,7 @@ class OpenedScreenTest {
     fun onlyWebLinksAreTappable() {
         notes.opened = listOf(note(1, link = "javascript:alert(1)"))
         show()
-        click("Start reading")
+        click("Open your memories")
         rule.onNodeWithText("javascript:alert(1)").performClick()
         assertTrue(opened.isEmpty())
     }
@@ -332,7 +333,7 @@ class OpenedScreenTest {
         notes.opened = listOf(note(1, photo = "p/n1/photo.jpg"))
         notes.files["photos/p/n1/photo.jpg"] = PNG
         show()
-        click("Start reading")
+        click("Open your memories")
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescriptionCount("Photo from Priya") == 1 }
     }
 
@@ -340,7 +341,7 @@ class OpenedScreenTest {
     fun aPhotoFailureShowsRetryAndKeepsTheRestOfTheNote() {
         notes.opened = listOf(note(1, photo = "p/n1/photo.jpg"))
         show()
-        click("Start reading")
+        click("Open your memories")
         rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Couldn't load the photo") == 1 }
         rule.onNodeWithText("words 1").assertExists()
         rule.onNodeWithText("Try again").assertExists()
@@ -356,8 +357,8 @@ class OpenedScreenTest {
         notes.files["photos/p/n1/photo.jpg"] = PNG
         val gate = CompletableDeferred<Unit>().also { notes.mediaGates["photos/p/n1/photo.jpg"] = it }
         show()
-        click("Start reading")
-        click("Unfold the next one")
+        click("Open your memories")
+        click("Next memory")
         gate.complete(Unit)
         rule.waitForIdle()
         Thread.sleep(300); rule.waitForIdle()
@@ -371,14 +372,14 @@ class OpenedScreenTest {
         notes.opened = listOf(note(1, voice = "p/n1/voice.m4a"))
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1, 2)
         show()
-        click("Start reading")
+        click("Open your memories")
         assertTrue(notes.mediaCalls.isEmpty())
-        click("Play")
+        click("Play the voice")
         rule.waitUntil(5_000) { voice.plays == 1 }
         assertEquals(listOf("voice/p/n1/voice.m4a"), notes.mediaCalls)
-        rule.onNodeWithText("Stop").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Stop the voice").performClick(); rule.waitForIdle()
         assertTrue(voice.stops >= 1)
-        rule.onNodeWithText("Play").assertExists()
+        rule.onNodeWithText("Play the voice").assertExists()
     }
 
     @Test
@@ -386,19 +387,19 @@ class OpenedScreenTest {
         notes.opened = listOf(note(1, voice = "p/n1/voice.m4a"))
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1, 2)
         show()
-        click("Start reading"); click("Play")
+        click("Open your memories"); click("Play the voice")
         rule.waitUntil(5_000) { voice.plays == 1 }
         rule.runOnUiThread { voice.done!!() }
         rule.waitForIdle()
-        rule.onNodeWithText("Play").assertExists()
+        rule.onNodeWithText("Play the voice").assertExists()
     }
 
     @Test
     fun aVoiceFailureShowsRetryAndKeepsTheNote() {
         notes.opened = listOf(note(1, voice = "p/n1/voice.m4a"))
         show()
-        click("Start reading"); click("Play")
-        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Couldn't load the voice note") == 1 }
+        click("Open your memories"); click("Play the voice")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Couldn't load the voice") == 1 }
         rule.onNodeWithText("words 1").assertExists()
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1)
         click("Try again")
@@ -411,8 +412,8 @@ class OpenedScreenTest {
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1)
         voice.starts = false
         show()
-        click("Start reading"); click("Play")
-        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Couldn't load the voice note") == 1 }
+        click("Open your memories"); click("Play the voice")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Couldn't load the voice") == 1 }
     }
 
     @Test
@@ -421,8 +422,8 @@ class OpenedScreenTest {
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1)
         val gate = CompletableDeferred<Unit>().also { notes.mediaGates["voice/p/n1/voice.m4a"] = it }
         show()
-        click("Start reading"); click("Play")
-        click("Unfold the next one")
+        click("Open your memories"); click("Play the voice")
+        click("Next memory")
         gate.complete(Unit)
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
         assertEquals(0, voice.plays)
@@ -434,7 +435,7 @@ class OpenedScreenTest {
         notes.opened = listOf(note(1, voice = "p/n1/voice.m4a"))
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1)
         show()
-        click("Start reading"); click("Play")
+        click("Open your memories"); click("Play the voice")
         rule.waitUntil(5_000) { voice.plays == 1 }
         val before = voice.stops
         rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
@@ -450,19 +451,13 @@ class OpenedScreenTest {
             override val lifecycle: Lifecycle get() = registry
         }
         show(owner = owner)
-        click("Start reading"); click("Play")
+        click("Open your memories"); click("Play the voice")
         rule.waitUntil(5_000) { voice.plays == 1 }
         val before = voice.stops
         rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.CREATED }
         rule.waitForIdle()
         assertTrue(voice.stops > before)
-        rule.onNodeWithText("Play").assertExists()
-    }
-
-    @Test
-    fun newNotesLineNamesTheNextOpeningEvenWithAStaleClock() {
-        show(at = openedAt - 1.minutes)
-        rule.onNodeWithText("New notes now go toward 30 June 2027.").assertExists()
+        rule.onNodeWithText("Play the voice").assertExists()
     }
 
     @Test
@@ -471,13 +466,13 @@ class OpenedScreenTest {
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1)
         val gate = CompletableDeferred<Unit>().also { voice.playGate = it }
         show()
-        click("Start reading"); click("Play")
-        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Stop") == 1 }
-        click("Stop")
+        click("Open your memories"); click("Play the voice")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("Stop the voice") == 1 }
+        click("Stop the voice")
         gate.complete(Unit)
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
         assertEquals(0, voice.plays)
-        rule.onNodeWithText("Play").assertExists()
+        rule.onNodeWithText("Play the voice").assertExists()
     }
 
     private fun headings() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().size
@@ -486,7 +481,7 @@ class OpenedScreenTest {
     fun theOpenedScreenAndTheReaderEachHaveOneHeading() {
         show()
         assertEquals(1, headings())
-        click("Start reading")
+        click("Open your memories")
         assertEquals(1, headings())
     }
 
@@ -494,11 +489,11 @@ class OpenedScreenTest {
     fun anEmptyResultShowsTheErrorAndRetryNotDeadButtons() {
         notes.opened = emptyList()
         show()
-        rule.onNodeWithText("Couldn't load the notes.").assertExists()
+        rule.onNodeWithText("Couldn't load the memories.").assertExists()
         rule.onNodeWithText("Try again").assertExists()
         notes.opened = listOf(note(1))
         rule.onNodeWithText("Try again").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Start reading").assertIsEnabled()
+        rule.onNodeWithText("Open your memories").assertIsEnabled()
     }
 
     @Test
@@ -511,13 +506,13 @@ class OpenedScreenTest {
             override val lifecycle: Lifecycle get() = registry
         }
         show(owner = owner)
-        click("Start reading"); click("Play")
+        click("Open your memories"); click("Play the voice")
         rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.CREATED }
         rule.waitForIdle()
         gate.complete(Unit)
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
         assertEquals(0, voice.plays)
-        rule.onNodeWithText("Play").assertExists()
+        rule.onNodeWithText("Play the voice").assertExists()
     }
 
     @Test
@@ -526,7 +521,7 @@ class OpenedScreenTest {
         notes.files["voice/p/n1/voice.m4a"] = byteArrayOf(1)
         val gate = CompletableDeferred<Unit>().also { notes.mediaGates["voice/p/n1/voice.m4a"] = it }
         show()
-        click("Start reading"); click("Play")
+        click("Open your memories"); click("Play the voice")
         rule.onNodeWithText("Loading").performClick()
         gate.complete(Unit)
         rule.waitUntil(5_000) { voice.plays == 1 }

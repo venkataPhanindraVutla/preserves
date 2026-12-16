@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -53,19 +52,19 @@ import androidx.compose.ui.unit.sp
 import app.jar.account.Notice
 import app.jar.home.HomeState
 import app.jar.jar.HomeJar
-import app.jar.jar.JarArt
+import app.jar.jar.JarPicture
 import app.jar.jar.RenameField
 import app.jar.jar.circleShareText
 import app.jar.jar.isOpened
-import app.jar.jar.level
+import app.jar.jar.jarLook
+import app.jar.jar.memoriesInside
 import app.jar.ui.clockTime
 import app.jar.ui.components.ActionChip
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.BottomSheet
 import app.jar.ui.components.ChoiceChip
-import app.jar.ui.components.CornerSun
-import app.jar.ui.components.GlassButton
+import app.jar.ui.components.Face
 import app.jar.ui.components.ICON_DELETE
 import app.jar.ui.components.ICON_LEAVE
 import app.jar.ui.components.ICON_NEXT
@@ -73,19 +72,75 @@ import app.jar.ui.components.ICON_PLUS
 import app.jar.ui.components.ICON_RENAME
 import app.jar.ui.components.LoadFailed
 import app.jar.ui.components.PathIcon
-import app.jar.ui.components.PersonDot
-import app.jar.ui.components.PlusButton
 import app.jar.ui.components.PrimaryButton
 import app.jar.ui.components.Said
+import app.jar.ui.components.SoftButton
 import app.jar.ui.components.TextAction
 import app.jar.ui.components.loading
 import app.jar.ui.components.skeleton
-import app.jar.ui.label
+import app.jar.ui.memoryCount
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
+import app.jar.ui.title
 import app.jar.ui.theme.JarDims
+import app.jar.ui.title
 import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.action_deleting
+import jar.shared.generated.resources.action_leaving
+import jar.shared.generated.resources.back
+import jar.shared.generated.resources.circle_code_label
+import jar.shared.generated.resources.circle_copy_code
+import jar.shared.generated.resources.circle_copy_desc
+import jar.shared.generated.resources.circle_invite
+import jar.shared.generated.resources.circle_jars
+import jar.shared.generated.resources.circle_jars_empty
+import jar.shared.generated.resources.circle_jars_loading
+import jar.shared.generated.resources.circle_leave
+import jar.shared.generated.resources.circle_leave_alone
+import jar.shared.generated.resources.circle_leave_body
+import jar.shared.generated.resources.circle_leave_confirm
+import jar.shared.generated.resources.circle_leave_keep
+import jar.shared.generated.resources.circle_leave_title
+import jar.shared.generated.resources.circle_loading
+import jar.shared.generated.resources.circle_new_jar
+import jar.shared.generated.resources.circle_reminder
+import jar.shared.generated.resources.circle_reminder_cancel
+import jar.shared.generated.resources.circle_reminder_earlier
+import jar.shared.generated.resources.circle_reminder_label
+import jar.shared.generated.resources.circle_reminder_later
+import jar.shared.generated.resources.circle_reminder_save
+import jar.shared.generated.resources.circle_remove_body
+import jar.shared.generated.resources.circle_remove_confirm
+import jar.shared.generated.resources.circle_remove_desc
+import jar.shared.generated.resources.circle_remove_hint
+import jar.shared.generated.resources.circle_remove_title
+import jar.shared.generated.resources.circles_name_label
+import jar.shared.generated.resources.home_open_jar
+import jar.shared.generated.resources.home_status_opened
+import jar.shared.generated.resources.jar_cancel
+import jar.shared.generated.resources.jar_inside_none
+import jar.shared.generated.resources.jar_who_count
+import jar.shared.generated.resources.offline_last_seen
+import jar.shared.generated.resources.opened_you
+import jar.shared.generated.resources.sheet_circle_delete
+import jar.shared.generated.resources.sheet_circle_delete_body
+import jar.shared.generated.resources.sheet_circle_delete_confirm
+import jar.shared.generated.resources.sheet_circle_delete_title
+import jar.shared.generated.resources.sheet_circle_new_code
+import jar.shared.generated.resources.sheet_circle_new_code_body
+import jar.shared.generated.resources.sheet_circle_new_code_confirm
+import jar.shared.generated.resources.sheet_circle_new_code_title
+import jar.shared.generated.resources.sheet_circle_rename
+import jar.shared.generated.resources.sheet_circle_save
+import jar.shared.generated.resources.weekday_1
+import jar.shared.generated.resources.weekday_2
+import jar.shared.generated.resources.weekday_3
+import jar.shared.generated.resources.weekday_4
+import jar.shared.generated.resources.weekday_5
+import jar.shared.generated.resources.weekday_6
+import jar.shared.generated.resources.weekday_7
 import kotlin.time.Instant
 import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.stringResource
@@ -119,7 +174,6 @@ fun CircleContent(
     onShare: (String) -> Unit = {},
     onCopy: (String) -> Unit = {},
     onOpenJar: (String) -> Unit = {},
-    onDrop: (HomeJar) -> Unit = {},
     onNewJar: () -> Unit = {},
     onReminder: (Int, LocalTime) -> Unit = { _, _ -> },
     onRemove: (Member) -> Unit = {},
@@ -139,24 +193,19 @@ fun CircleContent(
     val (day, time) = state.reminder ?: (circle.reminderWeekday to circle.reminderTime)
     val idle = !leaving && !deleting
     val peopleFailed = !state.loaded && state.error != null
-    val scroll = rememberScrollState()
-    Backdrop({ CornerSun(scroll) }) {
+    Backdrop {
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = JarDims.listPad).padding(top = JarDims.tight, bottom = JarDims.gap).semantics { if (ask != null) hideFromAccessibility() },
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
-            Row(Modifier.offset(x = (-14).dp)) { BackChevron(onBack, stringResource(Res.string.back), c.ink) }
-            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(GAP)) {
-                Text(
-                    // Clear of the sun, which a long name would run into.
-                    circle.name, Modifier.padding(end = 56.dp).semantics { heading() },
-                    style = Theme.type.title.copy(fontSize = 28.sp, lineHeight = 31.sp, fontWeight = FontWeight.SemiBold),
-                )
+            BackChevron(onBack, stringResource(Res.string.back))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(GAP)) {
+                Text(circle.name, Modifier.semantics { heading() }, style = Theme.type.display)
                 if (state.offline || home.offline) Text(stringResource(Res.string.offline_last_seen), style = Theme.type.small.copy(color = c.inkMuted))
                 if (peopleFailed) LoadFailed(state.error.text(), onRetry)
                 else People(state, me, if (maker) ({ ask = Ask.Remove(it) }) else null) { onShare(shareText) }
                 // One message is enough when neither could be read.
-                if (home.error == null || !peopleFailed) Jars(home, home.jars.filter { it.circleId == circle.id }, now, onOpenJar, onDrop, onRetry)
+                if (home.error == null || !peopleFailed) Jars(home, home.jars.filter { it.circleId == circle.id }, now, onOpenJar, onRetry)
                 Column(Modifier.fillMaxWidth().paperCard()) {
                     Box(
                         Modifier.fillMaxWidth().heightIn(min = JarDims.touch).clickable(role = Role.Button) { ask = Ask.Reminder }.padding(horizontal = 14.dp, vertical = 4.dp),
@@ -186,9 +235,9 @@ fun CircleContent(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (maker) {
                         ActionChip(stringResource(Res.string.sheet_circle_rename), { ask = Ask.Rename }, enabled = idle) { PathIcon(ICON_RENAME, it, 15.dp) }
-                        ActionChip(stringResource(if (deleting) Res.string.action_deleting else Res.string.sheet_circle_delete), { ask = Ask.Delete }, color = c.terracottaText, enabled = idle) { PathIcon(ICON_DELETE, it, 15.dp) }
+                        ActionChip(stringResource(if (deleting) Res.string.action_deleting else Res.string.sheet_circle_delete), { ask = Ask.Delete }, color = c.danger, enabled = idle) { PathIcon(ICON_DELETE, it, 15.dp) }
                     }
-                    ActionChip(stringResource(if (leaving) Res.string.action_leaving else Res.string.circle_leave), { ask = Ask.Leave }, color = c.terracottaText, enabled = idle) { PathIcon(ICON_LEAVE, it, 15.dp) }
+                    ActionChip(stringResource(if (leaving) Res.string.action_leaving else Res.string.circle_leave), { ask = Ask.Leave }, color = c.danger, enabled = idle) { PathIcon(ICON_LEAVE, it, 15.dp) }
                 }
             }
             // Beside the button, so it is seen wherever the page is scrolled.
@@ -232,7 +281,7 @@ private fun People(state: CircleState, me: String, onPick: ((Member) -> Unit)?, 
                         Box(Modifier.size(34.dp, 10.dp).skeleton())
                     }
                 } else {
-                    state.members.sortedBy { it.userId != me }.forEachIndexed { i, m ->
+                    state.members.sortedBy { it.userId != me }.forEach { m ->
                         val remove = stringResource(Res.string.circle_remove_desc, m.displayName)
                         val pick = onPick?.takeIf { m.userId != me }
                         Cell(
@@ -243,7 +292,7 @@ private fun People(state: CircleState, me: String, onPick: ((Member) -> Unit)?, 
                                 else -> Modifier.width(cell)
                             },
                         ) {
-                            PersonDot(m.displayName, i, size = 40.dp)
+                            Face(m.avatar, m.displayName)
                             CellName(if (m.userId == me) stringResource(Res.string.opened_you) else m.displayName) { cut[m.userId] = it }
                         }
                     }
@@ -279,7 +328,7 @@ private fun CellName(name: String, onCut: (Boolean) -> Unit) = Text(
 )
 
 @Composable
-private fun Jars(home: HomeState, jars: List<HomeJar>, now: Instant, onOpenJar: (String) -> Unit, onDrop: (HomeJar) -> Unit, onRetry: () -> Unit) {
+private fun Jars(home: HomeState, jars: List<HomeJar>, now: Instant, onOpenJar: (String) -> Unit, onRetry: () -> Unit) {
     val card = Modifier.fillMaxWidth().paperCard().padding(horizontal = 14.dp, vertical = 12.dp)
     if (home.loading && jars.isEmpty()) return Column(card.loading(stringResource(Res.string.circle_jars_loading)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.height(22.dp), contentAlignment = Alignment.CenterStart) { Box(Modifier.size(130.dp, 14.dp).skeleton()) }
@@ -290,7 +339,6 @@ private fun Jars(home: HomeState, jars: List<HomeJar>, now: Instant, onOpenJar: 
                     Box(Modifier.fillMaxWidth(0.6f).height(14.dp).skeleton())
                     Box(Modifier.fillMaxWidth(0.8f).height(11.dp).skeleton())
                 }
-                Box(Modifier.size(JarDims.round).skeleton(CircleShape))
             }
         }
     }
@@ -301,30 +349,27 @@ private fun Jars(home: HomeState, jars: List<HomeJar>, now: Instant, onOpenJar: 
         }
         if (home.jars.isEmpty() && home.error != null) LoadFailed(home.error.text(), onRetry)
         else if (jars.isEmpty()) Text(stringResource(Res.string.circle_jars_empty), style = muted())
-        jars.forEach { JarRow(it, now, { onOpenJar(it.id) }, { onDrop(it) }) }
+        jars.forEach { JarRow(it, now) { onOpenJar(it.id) } }
     }
 }
 
 @Composable
-private fun JarRow(jar: HomeJar, now: Instant, onOpen: () -> Unit, onDrop: () -> Unit) {
-    val title = jar.name ?: jar.kind.label()
-    val status = when {
-        jar.isOpened(now) -> if (jar.openedCount == 1) stringResource(Res.string.home_status_opened_one) else stringResource(Res.string.home_status_opened, jar.openedCount)
-        // Alone in the group: "0 of 1" says nothing.
-        jar.memberCount > 1 -> stringResource(Res.string.home_status_group, jar.droppedCount, jar.memberCount)
-        else -> stringResource(if (jar.myDropped) Res.string.home_section_added else Res.string.home_section_waiting)
-    }
+private fun JarRow(jar: HomeJar, now: Instant, onOpen: () -> Unit) {
+    val count = jar.memoriesInside(now)
+    val title = jar.title()
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClickLabel = stringResource(Res.string.home_open_jar, title), role = Role.Button, onClick = onOpen),
         horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        JarArt(jar.level(now), "", "", Modifier.width(36.dp))
+        JarPicture(count, jarLook(jar.id), "", Modifier.width(42.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = Theme.type.body.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold))
-            // With no name of its own the title is already the kind.
-            Text(if (jar.name == null) status else stringResource(Res.string.jar_who_join, jar.kind.label(), status), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+            Text(title, style = Theme.type.body.copy(fontWeight = FontWeight.SemiBold))
+            Text(
+                if (jar.isOpened(now)) stringResource(Res.string.jar_who_count, stringResource(Res.string.home_status_opened), memoryCount(count)) else if (count == 0) stringResource(Res.string.jar_inside_none) else memoryCount(count),
+                style = Theme.type.small.copy(color = Theme.colors.inkMuted),
+            )
         }
-        PlusButton(stringResource(Res.string.home_add_desc, title), onDrop, filled = false)
+        PathIcon(ICON_NEXT, Theme.colors.inkMuted, 18.dp)
     }
 }
 
@@ -368,7 +413,7 @@ const val MIN_NAME = 2
 private fun ColumnScope.Question(title: String, body: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
     Text(title, style = Theme.type.title)
     Text(body, style = Theme.type.body)
-    GlassButton(yes, onYes)
+    SoftButton(yes, onYes)
     Cancel(no, onNo)
 }
 

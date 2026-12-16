@@ -1,8 +1,8 @@
 package app.jar.note
 
+import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.time.Instant
 
 /** A note that has opened. [authorName] is null when the author's profile did not come back (they left, or it could not be read). */
 @Serializable
@@ -16,4 +16,5 @@ data class OpenedNote(
     @SerialName("photo_path") val photoPath: String? = null,
     @SerialName("voice_path") val voicePath: String? = null,
     val authorName: String? = null,
+    val authorAvatar: String? = null,
 )

@@ -18,21 +18,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.jar.R
-import app.jar.update.UpdateState
 import app.jar.ui.components.TextAction
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
 import app.jar.ui.theme.PaneShape
 import app.jar.ui.theme.PillShape
-import app.jar.ui.theme.glass
+import app.jar.ui.theme.lifted
+import app.jar.ui.theme.paperCard
+import app.jar.update.UpdateState
 
-/** A glass strip for the update's steps; "Not now" hides it until the app restarts. */
+/** A paper strip for the update's steps; "Not now" hides it until the app restarts. */
 @Composable
 fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onContinue: () -> Unit, onOpenSite: () -> Unit, modifier: Modifier = Modifier) {
     var dismissed by remember { mutableStateOf(false) }
     if (dismissed || state is UpdateState.Idle) return
     Row(
-        modifier.fillMaxWidth().glass(PaneShape).padding(start = 16.dp),
+        modifier.fillMaxWidth().lifted(PaneShape).paperCard(PaneShape).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -64,6 +65,6 @@ fun UpdateBanner(state: UpdateState, onUpdate: () -> Unit, onContinue: () -> Uni
 fun CheckBuildRibbon(modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.check_build), style = Jar.type.small,
-        modifier = modifier.glass(PillShape, lift = false).padding(horizontal = JarDims.gap, vertical = JarDims.tight),
+        modifier = modifier.paperCard(PillShape).padding(horizontal = JarDims.gap, vertical = JarDims.tight),
     )
 }

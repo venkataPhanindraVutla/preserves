@@ -4,8 +4,6 @@ import app.jar.account.Notice
 import app.jar.circle.HomeCache
 import app.jar.jar.HomeJar
 import app.jar.jar.JarRepository
-import app.jar.jar.isOpened
-import app.jar.note.JarKind
 import app.jar.note.Visibility
 import app.jar.note.failure
 import kotlinx.coroutines.CancellationException
@@ -14,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.time.Instant
 
 data class HomeState(
     val jars: List<HomeJar> = emptyList(),
@@ -27,21 +24,8 @@ data class HomeState(
     val fresh: Int = 0,
 )
 
-/** Home's groups of jars, in the order they show. */
-enum class HomeSection { OpenNow, Waiting, Added, NobodyJoined }
-
-/** A two-person jar nobody has joined: it needs its invite before a note. */
+/** A two-person jar nobody has joined: it needs its invite. */
 val HomeJar.needsFriend get() = visibility == Visibility.Duo && memberCount < 2 && code != null
-
-/** Every jar in one section, empty sections left out; the order within a section is [jars]'s. */
-fun homeSections(jars: List<HomeJar>, now: Instant): List<Pair<HomeSection, List<HomeJar>>> = jars.groupBy {
-    when {
-        it.isOpened(now) -> HomeSection.OpenNow
-        it.needsFriend -> HomeSection.NobodyJoined
-        it.myDropped -> HomeSection.Added
-        else -> HomeSection.Waiting
-    }
-}.toList().sortedBy { it.first }
 
 class HomeModel(private val jars: JarRepository, private val cache: HomeCache, private val scope: CoroutineScope) {
     private val _state = MutableStateFlow(HomeState())
@@ -118,11 +102,8 @@ class HomeModel(private val jars: JarRepository, private val cache: HomeCache, p
 
     private fun show(list: List<HomeJar>, offline: Boolean) {
         shown = true
-        val kindOrder = JarKind.entries
-        val sorted = list.sortedWith(
-            compareBy<HomeJar> { it.myDropped }.thenBy { it.nextOpening }.thenBy { kindOrder.indexOf(it.kind) }
-                .thenBy { it.name.orEmpty().lowercase() }.thenBy { it.id },
-        )
+        // Always in the same place on the shelf, whatever was added lately.
+        val sorted = list.sortedWith(compareBy<HomeJar> { it.name == null }.thenBy { it.name.orEmpty().lowercase() }.thenBy { it.kind }.thenBy { it.id })
         _state.value = _state.value.copy(jars = sorted, offline = offline, loading = false, error = null)
     }
 }

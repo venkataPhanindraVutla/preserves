@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -35,8 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,127 +45,138 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.jar.note.NoteRepository
 import app.jar.note.OpenedNote
 import app.jar.note.VoicePlayer
+import app.jar.ui.components.ActionChip
 import app.jar.ui.components.Backdrop
+import app.jar.ui.components.Face
+import app.jar.ui.components.ICON_BACK
+import app.jar.ui.components.ICON_CLOSE
+import app.jar.ui.components.ICON_NEXT
+import app.jar.ui.components.ICON_PIN
+import app.jar.ui.components.ICON_SHUFFLE
+import app.jar.ui.components.ICON_SONG
+import app.jar.ui.components.IconTap
 import app.jar.ui.components.PathIcon
 import app.jar.ui.components.PrimaryButton
-import app.jar.ui.components.Rays
-import app.jar.ui.components.Sun
+import app.jar.ui.components.Print
 import app.jar.ui.components.TextAction
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
+import app.jar.ui.theme.LightColors
 import app.jar.ui.theme.LocalMotion
-import app.jar.ui.theme.glass
+import app.jar.ui.theme.RowShape
+import app.jar.ui.theme.lifted
+import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.cassette
+import jar.shared.generated.resources.reader_back_to_jar
+import jar.shared.generated.resources.reader_by
+import jar.shared.generated.resources.reader_by_you
+import jar.shared.generated.resources.reader_close
+import jar.shared.generated.resources.reader_link
+import jar.shared.generated.resources.reader_loading
+import jar.shared.generated.resources.reader_next
+import jar.shared.generated.resources.reader_photo
+import jar.shared.generated.resources.reader_photo_failed
+import jar.shared.generated.resources.reader_play
+import jar.shared.generated.resources.reader_position
+import jar.shared.generated.resources.reader_previous
+import jar.shared.generated.resources.reader_shuffle
+import jar.shared.generated.resources.reader_song
+import jar.shared.generated.resources.reader_stop
+import jar.shared.generated.resources.reader_voice_failed
+import jar.shared.generated.resources.retry
+import jar.shared.generated.resources.tape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
-private const val ICON_CLOSE = "M6 6l12 12M18 6L6 18"
-private const val ICON_BACK = "M15 18l-6-6 6-6"
-private const val ICON_SHUFFLE = "M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"
-
-/** One opened note at a time on paper. Close, system Back and the last note's button all go to [onClose]. */
+/** One opened memory at a time, as a page of a scrapbook. Close, system Back and the last one's button all go to [onClose]. */
 @Composable
 internal fun Reader(
-    ready: OpenedState.Ready, title: String, openedAt: Instant, me: String, notes: NoteRepository, voice: VoicePlayer,
+    ready: OpenedState.Ready, title: String, me: String, notes: NoteRepository, voice: VoicePlayer,
     onClose: () -> Unit, onShuffle: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit,
 ) {
     val c = Theme.colors
     val note = ready.notes[ready.index]
     val last = ready.index == ready.notes.lastIndex
-    Backdrop({ }) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                RoundIcon(ICON_CLOSE, stringResource(Res.string.reader_close), JarDims.touch, onClose)
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(openedLabel(openedAt, withTime = false), style = Theme.type.label.copy(color = c.ink, textAlign = TextAlign.Center), maxLines = 2)
-                    Text(title, Modifier.semantics { heading() }, style = Theme.type.small.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Backdrop {
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = JarDims.listPad).padding(top = JarDims.tight, bottom = JarDims.gap), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconTap(ICON_CLOSE, stringResource(Res.string.reader_close), onClose, Modifier.offset(x = (-12).dp))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(title, Modifier.semantics { heading() }, style = Theme.type.body.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(Res.string.reader_position, ready.index + 1, ready.notes.size), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = Theme.type.small.copy(color = c.inkMuted, fontFeatureSettings = "tnum"),
+                    )
                 }
-                RoundIcon(ICON_SHUFFLE, stringResource(Res.string.reader_shuffle), JarDims.touch, onShuffle)
+                IconTap(ICON_SHUFFLE, stringResource(Res.string.reader_shuffle), onShuffle, Modifier.offset(x = 12.dp))
             }
-            Text(
-                stringResource(Res.string.reader_position, ready.index + 1, ready.notes.size), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                style = Theme.type.body.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
-            )
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                // Behind the paper only: the words above and below it stay on plain ground.
-                Box(Modifier.matchParentSize().clipToBounds()) { Rays(); Sun(Modifier.align(Alignment.Center), diameter = 220.dp) }
-                // A new key per note: its photo and voice state (and any download still running) is dropped with the note.
-                key(note.id) { Paper(note, me, notes, voice) }
-            }
-            Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                for (i in dotWindow(ready.notes.size, ready.index)) {
-                    Box(Modifier.size(if (i == ready.index) 18.dp else 6.dp, 6.dp).background(if (i == ready.index) c.ink else c.ink.copy(alpha = 0.35f), RoundedCornerShape(3.dp)))
-                }
+            // A new key per memory: its photo and voice state (and any download still running) is dropped with it.
+            Box(Modifier.weight(1f).fillMaxWidth()) { key(note.id) { Page(note, authorLabel(note, me), notes, voice) } }
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Face(note.authorAvatar.orEmpty(), note.authorName.orEmpty(), size = 44.dp)
+                Text(
+                    if (note.authorId == me) stringResource(Res.string.reader_by_you) else stringResource(Res.string.reader_by, authorLabel(note, me)),
+                    Modifier.weight(1f), style = Theme.type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                )
+                Text(dateText(note.createdAt), style = Theme.type.small.copy(color = c.inkMuted))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundIcon(ICON_BACK, stringResource(Res.string.reader_previous), JarDims.button, onPrevious, enabled = ready.index > 0)
+                IconTap(ICON_BACK, stringResource(Res.string.reader_previous), onPrevious, Modifier.size(JarDims.button).paperCard(CircleShape), enabled = ready.index > 0)
                 PrimaryButton(stringResource(if (last) Res.string.reader_back_to_jar else Res.string.reader_next), if (last) onClose else onNext, Modifier.weight(1f))
             }
         }
     }
 }
 
+/** The page: it unfolds when it appears (at once under reduced motion) and scrolls when it is long. */
 @Composable
-private fun RoundIcon(path: String, description: String, size: Dp, onClick: () -> Unit, enabled: Boolean = true) {
-    Box(
-        Modifier.size(size).alpha(if (enabled) 1f else 0.45f).glass(CircleShape, lift = false)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) { PathIcon(path, Theme.colors.ink, 18.dp) }
-}
-
-/** The note's paper: it unfolds when it appears (at once under reduced motion) and scrolls inside itself when long. */
-@Composable
-private fun Paper(note: OpenedNote, me: String, notes: NoteRepository, voice: VoicePlayer) {
+private fun Page(note: OpenedNote, from: String, notes: NoteRepository, voice: VoicePlayer) {
     val c = Theme.colors
     val motion = LocalMotion.current
     val unfold = remember { Animatable(if (motion.reduce) 1f else 0f) }
     LaunchedEffect(Unit) { unfold.animateTo(1f, motion.unfold) }
-    val shape = RoundedCornerShape(3.dp)
-    val from = authorLabel(note, me)
+    val shape = RoundedCornerShape(6.dp)
+    val place = note.placeName?.takeIf { it.isNotBlank() }
     Column(
-        Modifier.fillMaxWidth().graphicsLayer {
-            scaleY = 0.25f + 0.75f * unfold.value; alpha = (unfold.value / 0.6f).coerceAtMost(1f)
-            rotationZ = -1.5f; transformOrigin = TransformOrigin(0.5f, 0f)
-        }
-            .shadow(12.dp, shape, ambientColor = c.ink.copy(alpha = 0.2f), spotColor = c.ink.copy(alpha = 0.2f)).background(c.paper, shape)
-            .verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().graphicsLayer { scaleY = 0.25f + 0.75f * unfold.value; alpha = (unfold.value / 0.6f).coerceAtMost(1f); transformOrigin = TransformOrigin(0.5f, 0f) }
+            .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 12.dp),
     ) {
-        val small = Theme.type.label.copy(letterSpacing = 0.14.em, color = c.inkMuted)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(Res.string.reader_from, from).uppercase(), style = small, modifier = Modifier.weight(1f, fill = false))
-            Text(dateText(note.createdAt, full = false).uppercase(), style = small)
+        Column(Modifier.fillMaxWidth().lifted(shape).background(c.paper, shape).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            note.photoPath?.let { path ->
+                Box(Modifier.fillMaxWidth(0.88f)) {
+                    Print(Modifier.rotate(-2f), place) { Photo(path, from, notes) }
+                    Image(painterResource(Res.drawable.tape), null, Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).width(76.dp).rotate(-4f))
+                }
+            }
+            note.body?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.type.note.copy(fontSize = 27.sp, lineHeight = 33.sp)) }
+            if (place != null && note.photoPath == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PathIcon(ICON_PIN, c.inkMuted, 19.dp)
+                Text(place, style = Theme.type.body.copy(color = c.inkMuted))
+            }
+            note.voicePath?.let { Voice(it, notes, voice) }
+            note.linkUrl?.takeIf { it.isNotBlank() }?.let { Link(it) }
         }
-        note.body?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.type.note.copy(fontSize = 28.sp, lineHeight = 34.sp)) }
-        note.photoPath?.let { Photo(it, from, notes) }
-        note.voicePath?.let { Voice(it, notes, voice) }
-        note.placeName?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.type.body.copy(color = c.inkMuted)) }
-        note.linkUrl?.takeIf { it.isNotBlank() }?.let { Link(it) }
     }
 }
 
@@ -174,7 +186,7 @@ private sealed interface PhotoState {
     class Ready(val image: ImageBitmap) : PhotoState
 }
 
-/** Downloaded, then decoded off the main thread, and shown whole at the paper's width. */
+/** Downloaded, then decoded off the main thread, and shown whole at the print's width. */
 @Composable
 private fun Photo(path: String, from: String, notes: NoteRepository) {
     var tries by remember { mutableIntStateOf(0) }
@@ -192,17 +204,21 @@ private fun Photo(path: String, from: String, notes: NoteRepository) {
         }
     }
     when (val s = state) {
-        PhotoState.Loading -> Box(Modifier.fillMaxWidth().height(160.dp).background(Theme.colors.ink.copy(alpha = 0.05f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-            Text(stringResource(Res.string.reader_loading), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+        PhotoState.Loading -> Box(Modifier.fillMaxWidth().height(160.dp).background(LightColors.clay.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Text(stringResource(Res.string.reader_loading), style = Theme.type.small.copy(color = LightColors.inkMuted))
         }
-        PhotoState.Failed -> Column { Text(stringResource(Res.string.reader_photo_failed), style = Theme.type.body); TextAction(stringResource(Res.string.retry), { tries++ }) }
+        // The print is white in the evening too, so its words keep their daytime colour.
+        PhotoState.Failed -> Column(Modifier.fillMaxWidth().heightIn(min = 120.dp).background(LightColors.clay.copy(alpha = 0.18f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(Res.string.reader_photo_failed), style = Theme.type.body.copy(color = LightColors.ink))
+            ActionChip(stringResource(Res.string.retry), { tries++ })
+        }
         is PhotoState.Ready -> Image(s.image, stringResource(Res.string.reader_photo, from), Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
     }
 }
 
 private enum class VoiceUi { Idle, Loading, Playing, Failed }
 
-/** One Play/Stop button. The file is downloaded when Play is tapped; leaving the note, closing the reader or the app going to the background stops it. */
+/** A cassette that plays and stops. The file is downloaded when Play is tapped; leaving the note, closing the reader or the app going to the background stops it. */
 @Composable
 private fun Voice(path: String, notes: NoteRepository, voice: VoicePlayer) {
     val c = Theme.colors
@@ -230,25 +246,40 @@ private fun Voice(path: String, notes: NoteRepository, voice: VoicePlayer) {
     if (ui == VoiceUi.Failed) {
         Column { Text(stringResource(Res.string.reader_voice_failed), style = Theme.type.body); TextAction(stringResource(Res.string.retry), ::play) }
     } else {
-        Box(
-            Modifier.height(JarDims.touch).background(c.ink, CircleShape).clickable(enabled = ui != VoiceUi.Loading, role = Role.Button) {
+        Row(
+            Modifier.clip(RowShape).clickable(enabled = ui != VoiceUi.Loading, role = Role.Button) {
                 if (ui == VoiceUi.Playing) { job?.cancel(); voice.stop(); ui = VoiceUi.Idle } else play()
-            }.padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
+            },
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(when (ui) { VoiceUi.Playing -> Res.string.reader_stop; VoiceUi.Loading -> Res.string.reader_loading; else -> Res.string.reader_play }), style = Theme.type.body.copy(color = c.paper, fontWeight = FontWeight.Medium))
+            Image(painterResource(Res.drawable.cassette), null, Modifier.width(94.dp))
+            Text(
+                stringResource(when (ui) { VoiceUi.Playing -> Res.string.reader_stop; VoiceUi.Loading -> Res.string.reader_loading; else -> Res.string.reader_play }),
+                Modifier.padding(end = 12.dp), style = Theme.type.body.copy(fontWeight = FontWeight.Medium, color = c.accent),
+            )
         }
     }
 }
 
-/** A link opens only if it is a web link, and nothing happens if no app can open it. */
+/** A link opens only if it is a web link, and nothing happens if no app can open it. One from a song app says so. */
 @Composable
 private fun Link(url: String) {
     val uri = LocalUriHandler.current
     val c = Theme.colors
-    if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
-        Box(Modifier.heightIn(min = JarDims.touch).clickable(role = Role.Button) { try { uri.openUri(url) } catch (_: Exception) { } }, contentAlignment = Alignment.CenterStart) {
-            Text(url, style = Theme.type.body.copy(color = c.tealText, textDecoration = TextDecoration.Underline), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return Text(url, style = Theme.type.body.copy(color = c.inkMuted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val host = url.substringAfter("://").substringBefore('/').substringBefore('?').lowercase().removePrefix("www.")
+    val song = SONGS.any { host == it || host.endsWith(".$it") }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(c.clay.copy(alpha = 0.22f)).clickable(role = Role.Button) { try { uri.openUri(url) } catch (_: Exception) { } }.padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PathIcon(if (song) ICON_SONG else ICON_NEXT, c.ink, 18.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(if (song) Res.string.reader_song else Res.string.reader_link), style = Theme.type.body.copy(fontWeight = FontWeight.Medium))
+            // Where it goes, before it is tapped.
+            Text(host, style = Theme.type.small.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    } else Text(url, style = Theme.type.body.copy(color = c.inkMuted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
+
+private val SONGS = listOf("spotify.com", "spotify.link", "music.apple.com", "youtube.com", "youtu.be", "soundcloud.com", "jiosaavn.com", "gaana.com", "wynk.in", "music.amazon.in", "music.amazon.com")

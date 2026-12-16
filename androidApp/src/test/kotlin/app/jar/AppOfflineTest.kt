@@ -64,7 +64,9 @@ internal class OfflineAuth : AuthRepository {
     override suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String) = offline()
     var onSignOut: () -> Unit = { offline() }
     override suspend fun signOut() { onSignOut(); signedInUserId.value = null }
-    override suspend fun myProfile(): Profile = offline()
+    /** What the server has for this person; null is no signal. */
+    var profile: Profile? = null
+    override suspend fun myProfile(): Profile = profile ?: offline()
     var takesName = false
     override suspend fun updateProfile(p: Profile) { if (!takesName) offline() }
     override suspend fun deleteAccount() = offline()
@@ -107,6 +109,8 @@ private class NoJars : JarRepository {
     var gate: CompletableDeferred<Unit>? = null
     val left = mutableListOf<String>()
     val renamed = mutableListOf<String?>()
+    var past: List<app.jar.jar.Opening>? = null
+    override suspend fun openings(): List<app.jar.jar.Opening> = past ?: offline()
     override suspend fun leave(jarId: String) { (gate ?: offline()).await(); left += jarId; homeJars = homeJars?.filter { it.id != jarId } }
     override suspend fun rename(jarId: String, name: String?) {
         (gate ?: offline()).await(); renamed += name
@@ -160,11 +164,11 @@ class AppOfflineTest {
     private fun homeJar(openedAt: kotlin.time.Instant?, visibility: Visibility = Visibility.Duo) = app.jar.jar.HomeJar("d1", null, null, JarKind.Letters, visibility, code = "XY34ZW", createdBy = "u1", memberCount = 1, droppedCount = 0, myDropped = false, nextOpening = kotlin.time.Instant.fromEpochSeconds(1_800_000_000), openedAt = openedAt, openedCount = if (openedAt == null) 0 else 3)
 
     /** A launch with no signal that a reminder tap opens on [jarId]. */
-    private fun launch(jarId: String?, cached: Boolean, openedAt: kotlin.time.Instant? = null, visibility: Visibility = Visibility.Duo, owner: androidx.lifecycle.LifecycleOwner = rule.activity) {
+    private fun launch(jarId: String?, cached: Boolean, openedAt: kotlin.time.Instant? = null, visibility: Visibility = Visibility.Duo, owner: androidx.lifecycle.LifecycleOwner = rule.activity, groups: List<Circle> = listOf(circle)) {
         val store = Store()
         store.put("profile.cache", Json.encodeToString(Profile.serializer(), Profile("u1", "Asha")))
         if (cached) HomeCache(store, "u1").apply {
-            saveHome(listOf(circle), listOf(duo))
+            saveHome(groups, listOf(duo))
             saveHomeJars(listOf(homeJar(openedAt, visibility)))
         }
         val graph = AppGraph(
@@ -180,7 +184,7 @@ class AppOfflineTest {
     @Test
     fun homeShowsLastSeenJarsOffline() {
         launch(null, cached = true)
-        rule.onNodeWithText("Nobody joined yet").assertExists()
+        rule.onNodeWithText("Invite your friend").assertExists()
         rule.onNodeWithText("No signal. Showing what you last saw.").assertExists()
         rule.onNodeWithText("Something went wrong. Try again.").assertDoesNotExist()
     }
@@ -191,14 +195,14 @@ class AppOfflineTest {
         rule.onNodeWithText("No signal. Try again when you're back online.").assertExists()
         jars.homeJars = listOf(homeJar(null))
         rule.onNodeWithText("Try again").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Nobody joined yet").assertExists()
+        rule.onNodeWithText("Invite your friend").assertExists()
     }
 
     @Test
     fun aNameTypedSurvivesStartingAGroupAndBackClosesOnlyTheSheet() {
-        launch(null, cached = false)
+        launch(null, cached = true, groups = emptyList())
         click("New jar")
-        rule.onNode(hasSetTextAction()).performTextInput("Goa 2026"); click("Just me")
+        rule.onNode(hasSetTextAction()).performTextInput("Goa 2026"); click("Just for me")
         rule.onNodeWithText("Start a group").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Join with a code").assertExists()
         systemBack()
@@ -209,7 +213,7 @@ class AppOfflineTest {
     @Test
     fun jarOpensOfflineFromCache() {
         launch("d1", cached = true)
-        rule.onNodeWithText("Add a note").assertExists()
+        rule.onNodeWithText("Add a memory").assertExists()
     }
 
     @Test
@@ -228,14 +232,14 @@ class AppOfflineTest {
         launch(null, cached = true)
         click("New jar")
         rule.onNode(hasSetTextAction()).performTextInput("Goa 2026")
-        rule.onNodeWithText("One friend").performScrollTo(); click("One friend")
+        rule.onNodeWithText("For two").performScrollTo(); click("For two")
         click("Start Goa 2026")
         rule.onNodeWithText("Goa 2026").assertExists()
         rule.onNodeWithText("Your friend hasn't joined. Code QR56ST").assertExists()
         assertEquals(0, jars.asked, "what was just made is known already")
     }
 
-    private fun openGroup() { click("Groups"); click("Home"); rule.onNodeWithText("Jars in this group").assertExists() }
+    private fun openGroup() { click("Profile"); rule.onNodeWithText("Your groups").performScrollTo(); click("Your groups"); rule.onAllNodesWithText("Home").onLast().performClick(); rule.waitForIdle(); rule.onNodeWithText("Jars in this group").assertExists() }
 
     @Test
     fun aGroupOpensFromTheListWithItsNameCodeAndWhatWentWrong() {
@@ -245,11 +249,11 @@ class AppOfflineTest {
         rule.onNodeWithText("AB12CD").assertExists()
         rule.onNodeWithText("No signal. Try again when you're back online.").assertExists()
         systemBack()
-        rule.onNodeWithText("New jar").assertExists()
+        rule.onNodeWithText("Your groups").assertExists()
     }
 
     @Test
-    fun leavingAGroupEndsOnHomeOnlyOnceItIsDone() {
+    fun leavingAGroupGoesBackOnlyOnceItIsDone() {
         val gate = CompletableDeferred<Unit>(); circles.gate = gate
         circles.mine = listOf(circle)
         launch(null, cached = true)
@@ -259,7 +263,7 @@ class AppOfflineTest {
         rule.onNodeWithText("Jars in this group").assertExists()
         gate.complete(Unit); rule.waitForIdle()
         rule.onNodeWithText("Jars in this group").assertDoesNotExist()
-        rule.onNodeWithText("New jar").assertExists()
+        rule.onNodeWithText("Your groups").assertExists()
     }
 
     @Test
@@ -282,35 +286,35 @@ class AppOfflineTest {
     fun anOpenedJarOpensToItsOpenedScreen() {
         launch("d1", cached = true, openedAt = recently)
         rule.onNodeWithText("Go to the jar").assertExists()
-        rule.onNodeWithText("Start reading").assertExists()
-        rule.onNodeWithText("Add a note").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertExists()
+        rule.onNodeWithText("Add a memory").assertDoesNotExist()
     }
 
     @Test
     fun goToTheJarShowsTheNormalScreenAndBackReturns() {
         launch("d1", cached = true, openedAt = recently)
         rule.onNodeWithText("Go to the jar").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Add a note").assertExists()
-        rule.onNodeWithText("Start reading").assertDoesNotExist()
+        rule.onNodeWithText("Add a memory").assertExists()
+        rule.onNodeWithText("Open your memories").assertDoesNotExist()
         rule.onNodeWithContentDescription("Back").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
         rule.onNodeWithText("Go to the jar").performClick(); rule.waitForIdle()
         systemBack()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
     }
 
     @Test
     fun anOpenedPrivateJarAlsoOpensToItsOpenedScreen() {
         launch("d1", cached = true, openedAt = recently, visibility = Visibility.Private)
-        rule.onNodeWithText("Only you").assertExists()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("3 memories in Letters").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
     }
 
     @Test
     fun aJarOpenedMoreThanAWeekAgoShowsTheNormalScreen() {
         launch("d1", cached = true, openedAt = kotlin.time.Clock.System.now() - kotlin.time.Duration.parse("8d"))
-        rule.onNodeWithText("Add a note").assertExists()
-        rule.onNodeWithText("Start reading").assertDoesNotExist()
+        rule.onNodeWithText("Add a memory").assertExists()
+        rule.onNodeWithText("Open your memories").assertDoesNotExist()
     }
 
     private val owner = object : androidx.lifecycle.LifecycleOwner {
@@ -342,24 +346,24 @@ class AppOfflineTest {
     @Test
     fun aJarThatOpensWhileTheDropSheetIsUpKeepsTheWordsThenShowsOpened() {
         launch("d1", cached = true, owner = owner)
-        rule.onNodeWithText("Add a note").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Your note").performTextInput("my typed words"); rule.waitForIdle()
+        rule.onNodeWithText("Add a memory").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Your memory").performTextInput("my typed words"); rule.waitForIdle()
         theJarOpens()
         rule.onNodeWithText("my typed words").assertExists()
-        rule.onNodeWithText("Start reading").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertDoesNotExist()
         rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
     }
 
     @Test
     fun aJarThatOpensWhileADeleteCanBeUndoneWaitsForIt() {
         jars.up = true; notes.editable = listOf(EditableNote("n1", "d1", kotlin.time.Clock.System.now() - kotlin.time.Duration.parse("1h")))
         launch("d1", cached = true, owner = owner)
-        rule.onNodeWithContentDescription("Delete note").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Delete memory").performScrollTo().performClick(); rule.waitForIdle()
         theJarOpens()
-        rule.onNodeWithText("Start reading").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertDoesNotExist()
         click("Undo")
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
         assertEquals(emptyList(), notes.deleted)
     }
 
@@ -370,13 +374,13 @@ class AppOfflineTest {
         rule.onNodeWithText("Rename").performScrollTo(); click("Rename")
         rule.onNode(hasSetTextAction()).performTextInput("Goa trip")
         theJarOpens()
-        rule.onNodeWithText("Start reading").assertDoesNotExist()
+        rule.onNodeWithText("Open your memories").assertDoesNotExist()
         click("Save")
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
         gate.complete(Unit); rule.waitForIdle()
         assertEquals(listOf<String?>("Goa trip"), jars.renamed)
-        rule.onNodeWithText("Goa trip").assertExists()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("3 memories in Goa trip").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
     }
 
     @Test
@@ -386,7 +390,7 @@ class AppOfflineTest {
         rule.onNodeWithText("Leave").performScrollTo(); click("Leave")
         theJarOpens()
         rule.onAllNodesWithText("Leave").onLast().performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
         gate.complete(Unit); rule.waitForIdle()
         assertEquals(listOf("d1"), jars.left)
         rule.onNodeWithText("Make your first jar").assertExists()
@@ -399,7 +403,7 @@ class AppOfflineTest {
         launch("d1", cached = true)
         confirmLeave()
         systemBack()
-        rule.onNodeWithContentDescription("Your profile").performClick(); rule.waitForIdle()
+        click("Profile")
         rule.onNodeWithText("Sign out").assertExists()
         gate.complete(Unit); rule.waitForIdle()
         assertEquals(listOf("d1"), jars.left)
@@ -413,9 +417,9 @@ class AppOfflineTest {
         launch("d1", cached = true)
         confirmLeave()
         systemBack()
-        rule.onNodeWithText("Nobody joined yet").assertExists()
+        rule.onNodeWithText("Invite your friend").assertExists()
         gate.complete(Unit); rule.waitForIdle()
-        rule.onNodeWithText("Nobody joined yet").assertDoesNotExist()
+        rule.onNodeWithText("Invite your friend").assertDoesNotExist()
     }
 
     @Test
@@ -425,7 +429,7 @@ class AppOfflineTest {
         rule.onNodeWithText("No signal. Try again when you're back online.").assertDoesNotExist()
         confirmLeave()
         rule.onNodeWithText("No signal. Try again when you're back online.").assertExists()
-        rule.onNodeWithText("Add a note").assertExists()
+        rule.onNodeWithText("Add a memory").assertExists()
     }
 
     @Test
@@ -437,10 +441,10 @@ class AppOfflineTest {
         rename("Goa trip")
         rule.onNodeWithText("Goa trip").assertExists()
         systemBack()
-        rule.onNodeWithText("Start reading").assertExists()
-        rule.onNodeWithText("Goa trip").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
+        rule.onNodeWithText("3 memories in Goa trip").assertExists()
         click("Go to the jar")
-        rule.onNodeWithText("Add a note").assertExists()
+        rule.onNodeWithText("Add a memory").assertExists()
         rule.onNodeWithText("Goa trip").assertExists()
     }
 
@@ -457,9 +461,9 @@ class AppOfflineTest {
         launch("d1", cached = true, openedAt = recently)
         rule.onNodeWithText("Go to the jar").performClick(); rule.waitForIdle()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Sealing in", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("Delete note").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Delete memory").performScrollTo().performClick(); rule.waitForIdle()
         back()
-        rule.onNodeWithText("Start reading").assertExists()
+        rule.onNodeWithText("Open your memories").assertExists()
         rule.waitUntil(5_000) { notes.deleted.isNotEmpty() }
         rule.waitForIdle()
         assertEquals(listOf("n1"), notes.deleted)
@@ -533,7 +537,7 @@ class StartJarInAppTest {
 
     @Test
     fun theFirstJarIsOnHomeAtOnceOnASlowNetwork() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me")
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me")
         val gate = CompletableDeferred<Unit>(); jars.mineGate = gate
         click("Start Diary"); back()
         notThere("Make your first jar"); there("Diary")
@@ -541,7 +545,7 @@ class StartJarInAppTest {
 
     @Test
     fun aJarStartedWhileLeavingTheScreenStillComesToHome() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me")
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me")
         val gate = CompletableDeferred<Unit>(); jars.createGate = gate
         click("Start Diary"); back(); gate.complete(Unit); rule.waitForIdle()
         there("Diary"); there("New jar")
@@ -549,7 +553,7 @@ class StartJarInAppTest {
 
     @Test
     fun aLostAnswerAfterLeavingTheScreenStillShowsTheJarOnHome() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me")
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me")
         val gate = CompletableDeferred<Unit>(); jars.createGate = gate; jars.loseAnswer = true
         click("Start Diary"); back(); gate.complete(Unit); rule.waitForIdle()
         there("Diary")
@@ -557,25 +561,25 @@ class StartJarInAppTest {
 
     @Test
     fun aJarThatCouldNotStartAfterLeavingTheScreenIsSaidOnHomeOnceThatIsSure() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me")
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me")
         val gate = CompletableDeferred<Unit>(); jars.createGate = gate; jars.refuse = true; jars.down = true
         click("Start Diary"); back(); gate.complete(Unit); rule.waitForIdle()
         notThere("Diary was not started") // it may still have been made
         jars.down = false
-        click("Groups"); rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
+        click("Profile"); click("Home")
         there("Diary was not started"); there("Make your first jar")
     }
 
     @Test
     fun aJarThatCouldNotStartWhileItsFormIsThereIsOnlySaidThere() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me"); jars.refuse = true
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me"); jars.refuse = true
         click("Start Diary"); there("No signal. Try again when you're back online."); back()
         notThere("Diary was not started")
     }
 
     @Test
     fun aJarJoinedWhenHomeHasJarsIsAwaitedWithOnePlaceholder() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me"); click("Start Diary"); back(); there("Diary")
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me"); click("Start Diary"); back(); there("Diary")
         invite.value = app.jar.jar.Invite.Duo("XY34ZW"); rule.waitForIdle()
         val gate = CompletableDeferred<Unit>(); jars.mineGate = gate
         click("Join the jar")
@@ -588,7 +592,7 @@ class StartJarInAppTest {
     fun aGroupJustStartedIsNotPickedForTheNextJar() {
         launch(); click("Make your first jar"); name("Goa"); startAGroup(); back(); click("Start Goa"); back()
         click("New jar"); rule.onNodeWithText("Gang").assertIsNotSelected()
-        rule.onNodeWithText("Just me").assertIsNotSelected()
+        rule.onNodeWithText("Just for me").assertIsNotSelected()
     }
 
     @Test
@@ -604,7 +608,7 @@ class StartJarInAppTest {
 
     @Test
     fun aLostAnswerThenTheSameButtonMakesOneJar() {
-        launch(); click("Make your first jar"); name("Diary"); click("Just me")
+        launch(); click("Make your first jar"); name("Diary"); click("Just for me")
         jars.loseAnswer = true
         click("Start Diary"); there("No signal. Try again when you're back online.")
         restore.emulateSavedInstanceStateRestore(); rule.waitForIdle() // the app was killed in between
@@ -614,17 +618,17 @@ class StartJarInAppTest {
 
     @Test
     fun theNameSurvivesStartingAGroupLookingAtItsPeopleAndTheAppBeingKilled() {
-        launch(); click("Make your first jar"); name("Goa"); click("Songs"); startAGroup()
+        launch(); click("Make your first jar"); name("Goa"); startAGroup()
         click("Gang"); there("Jars in this group")
         restore.emulateSavedInstanceStateRestore(); rule.waitForIdle()
         there("Jars in this group"); back()
         click("Start Goa")
-        assertEquals(listOf("Goa/c9/Songs"), jars.list.map { "${it.name}/${it.circleId}/${it.kind}" })
+        assertEquals(listOf("Goa/c9/Beauty"), jars.list.map { "${it.name}/${it.circleId}/${it.kind}" })
     }
 
     @Test
     fun theGroupsOwnStartAJarGoesBackToTheFormAlreadyFilledIn() {
-        launch(); click("Make your first jar"); name("Goa"); click("Just me"); startAGroup()
+        launch(); click("Make your first jar"); name("Goa"); click("Just for me"); startAGroup()
         click("Gang"); click("Start a jar for this group")
         there("Start Goa"); rule.onNodeWithText("Gang").assertIsSelected()
         back(); there("Make your first jar")
@@ -638,17 +642,17 @@ class StartJarInAppTest {
 
     @Test
     fun aGroupJustStartedDoesNotReplaceAPick() {
-        launch(); click("Make your first jar"); name("Goa"); click("Just me"); startAGroup(); back()
-        rule.onNodeWithText("Just me").assertIsSelected()
+        launch(); click("Make your first jar"); name("Goa"); click("Just for me"); startAGroup(); back()
+        rule.onNodeWithText("Just for me").assertIsSelected()
     }
 
     @Test
     fun aNewNameShowsOnHomeAtOnceAndAfterARestart() {
         auth.takesName = true
-        launch(); there("A")
-        rule.onNodeWithContentDescription("Your profile").performClick(); rule.waitForIdle()
+        launch(); rule.onNodeWithContentDescription("You, Asha. Your profile").assertExists()
+        click("Profile"); click("Change how you look")
         rule.onNode(hasSetTextAction()).performTextReplacement("Zoya"); click("Save"); back()
-        there("Z"); notThere("A")
+        rule.onNodeWithContentDescription("You, Zoya. Your profile").assertExists()
         assertEquals("Zoya", SessionGate(auth, store, MainScope()).cachedProfile()?.displayName)
     }
 

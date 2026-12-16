@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import app.jar.circle.Circle
 import app.jar.jar.Invite
+import app.jar.jar.Opening
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -15,6 +16,10 @@ import kotlinx.serialization.json.Json
 sealed interface Route {
     @Serializable data object Home : Route
     @Serializable data object Profile : Route
+    /** The years you've opened. */
+    @Serializable data object Past : Route
+    /** One opening of one jar, whenever it was. */
+    @Serializable data class OpenedR(val opening: Opening) : Route
     @Serializable data class CircleR(val circle: Circle) : Route
     @Serializable data class NewJar(val circle: Circle?) : Route
     @Serializable data class JoinCircle(val invite: Invite.Circle) : Route

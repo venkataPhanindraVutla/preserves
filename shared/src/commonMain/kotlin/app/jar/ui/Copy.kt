@@ -3,9 +3,50 @@ package app.jar.ui
 import androidx.compose.runtime.Composable
 import app.jar.account.Msg
 import app.jar.account.Notice
+import app.jar.jar.HomeJar
 import app.jar.note.JarKind
+import app.jar.note.Visibility
+import app.jar.jar.Jar
 import jar.shared.generated.resources.*
-import kotlinx.datetime.toLocalDateTime
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.clock_time
+import jar.shared.generated.resources.kind_beauty
+import jar.shared.generated.resources.kind_firsts
+import jar.shared.generated.resources.kind_lessons
+import jar.shared.generated.resources.kind_letters
+import jar.shared.generated.resources.kind_out_of_context
+import jar.shared.generated.resources.kind_places
+import jar.shared.generated.resources.kind_songs
+import jar.shared.generated.resources.kind_worries
+import jar.shared.generated.resources.msg_already_member
+import jar.shared.generated.resources.msg_enter_full_email
+import jar.shared.generated.resources.msg_group_has_notes
+import jar.shared.generated.resources.msg_jar_full
+import jar.shared.generated.resources.msg_jar_not_started
+import jar.shared.generated.resources.msg_no_circle_with_code
+import jar.shared.generated.resources.msg_no_jar_with_code
+import jar.shared.generated.resources.msg_no_signal
+import jar.shared.generated.resources.msg_not_in_group
+import jar.shared.generated.resources.msg_not_in_jar
+import jar.shared.generated.resources.msg_note_not_deleted
+import jar.shared.generated.resources.msg_note_sealed
+import jar.shared.generated.resources.msg_rate_limited
+import jar.shared.generated.resources.msg_something_wrong
+import jar.shared.generated.resources.msg_too_many_join_tries
+import jar.shared.generated.resources.msg_wrong_code
+import jar.shared.generated.resources.opened_am
+import jar.shared.generated.resources.opened_notes
+import jar.shared.generated.resources.opened_notes_one
+import jar.shared.generated.resources.opened_pm
+import jar.shared.generated.resources.opening_day_dec
+import jar.shared.generated.resources.opening_dec
+import jar.shared.generated.resources.said_about
+import jar.shared.generated.resources.said_not_deleted
+import jar.shared.generated.resources.said_not_in
+import jar.shared.generated.resources.said_not_started
+import jar.shared.generated.resources.who_line_friend
+import jar.shared.generated.resources.who_line_me
+import jar.shared.generated.resources.who_line_with
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,43 +92,35 @@ fun JarKind.label(): String = stringResource(
     },
 )
 
-/** "30 June, 8 pm" or "31 December, 8 pm": the next opening after [now]. */
+/** "31 December, 8 pm": when jars open, every year. */
 @Composable
-fun openingDate(now: kotlin.time.Instant): String {
-    val month = app.jar.seal.Openings.next(now).toLocalDateTime(app.jar.seal.Openings.zone).month
-    return stringResource(if (month == kotlinx.datetime.Month.JUNE) Res.string.opening_jun else Res.string.opening_dec)
+fun openingDate(): String = stringResource(Res.string.opening_dec)
+
+/** "31 December". */
+@Composable
+fun openingDay(): String = stringResource(Res.string.opening_day_dec)
+
+/** A jar's name. One started before Emoria without a name shows the kind it was: "Worries". */
+@Composable
+fun HomeJar.title(): String = name ?: kind.label()
+
+@Composable
+fun Jar.title(): String = name ?: kind.label()
+
+/** Who a jar is with: "Sunday Gang", "With Priya", "Just you". */
+@Composable
+fun whoLine(visibility: Visibility, group: String?, friend: String?): String? = when (visibility) {
+    Visibility.Circle -> group
+    Visibility.Duo -> if (friend == null) stringResource(Res.string.who_line_friend) else stringResource(Res.string.who_line_with, friend)
+    Visibility.Private -> stringResource(Res.string.who_line_me)
 }
 
-/**
- * A jar's second line: "Worries · Sunday Gang", "Places · with Priya", "Beauty · just me". A jar with no name of its own
- * ([named] false) already shows its kind as its title, so its line is only who it is with: "Just me".
- */
 @Composable
-fun whoLine(kind: JarKind, named: Boolean, visibility: app.jar.note.Visibility, group: String?, friend: String?): String {
-    val who = when (visibility) {
-        app.jar.note.Visibility.Circle -> group
-        app.jar.note.Visibility.Duo -> if (friend == null) stringResource(Res.string.who_line_friend) else stringResource(Res.string.who_line_with, friend)
-        app.jar.note.Visibility.Private -> stringResource(Res.string.who_line_me)
-    }
-    return when {
-        who == null -> kind.label()
-        named -> stringResource(Res.string.jar_who_join, kind.label(), who)
-        visibility == app.jar.note.Visibility.Circle -> who
-        else -> who.replaceFirstChar { it.uppercase() }
-    }
-}
+fun HomeJar.who(): String? = whoLine(visibility, circleName, partnerName)
 
-/** "30 June" or "31 December": the next opening for notes written at [now] (nothing opens before notes start). */
+/** "1 memory", "3 memories". */
 @Composable
-fun openingDay(now: kotlin.time.Instant): String {
-    val at = maxOf(now, app.jar.seal.Openings.start)
-    val month = app.jar.seal.Openings.next(at).toLocalDateTime(app.jar.seal.Openings.zone).month
-    return stringResource(if (month == kotlinx.datetime.Month.JUNE) Res.string.opening_day_jun else Res.string.opening_day_dec)
-}
-
-/** "1 note", "3 notes". */
-@Composable
-fun noteCount(n: Int): String = if (n == 1) stringResource(Res.string.opened_notes_one) else stringResource(Res.string.opened_notes, n)
+fun memoryCount(n: Int): String = if (n == 1) stringResource(Res.string.opened_notes_one) else stringResource(Res.string.opened_notes, n)
 
 /** "7 pm", "6:30 pm". */
 @Composable
@@ -95,20 +128,4 @@ fun clockTime(t: kotlinx.datetime.LocalTime): String {
     val hour = (if (t.hour % 12 == 0) 12 else t.hour % 12).toString()
     val half = stringResource(if (t.hour < 12) Res.string.opened_am else Res.string.opened_pm)
     return stringResource(Res.string.clock_time, if (t.minute == 0) hour else "$hour:${t.minute.toString().padStart(2, '0')}", half)
-}
-
-/** The jar's prompt and the one word in it that is set in serif. [friend]: the jar is for two, so a letter is to the other one. */
-@Composable
-fun JarKind.prompt(friend: Boolean = false): Pair<String, String> {
-    val (p, a) = when (this) {
-        JarKind.Beauty -> Res.string.prompt_beauty to Res.string.accent_beauty
-        JarKind.Worries -> Res.string.prompt_worries to Res.string.accent_worries
-        JarKind.Firsts -> Res.string.prompt_firsts to Res.string.accent_firsts
-        JarKind.Lessons -> Res.string.prompt_lessons to Res.string.accent_lessons
-        JarKind.Letters -> if (friend) Res.string.prompt_letters_friend to Res.string.accent_letters_friend else Res.string.prompt_letters to Res.string.accent_letters
-        JarKind.Songs -> Res.string.prompt_songs to Res.string.accent_songs
-        JarKind.Places -> Res.string.prompt_places to Res.string.accent_places
-        JarKind.OutOfContext -> Res.string.prompt_out_of_context to Res.string.accent_out_of_context
-    }
-    return stringResource(p) to stringResource(a)
 }

@@ -1,24 +1,22 @@
 package app.jar.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,84 +27,104 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.jar.jar.HomeJar
-import app.jar.jar.JarArt
-import app.jar.jar.RefusedOnHome
-import app.jar.jar.duoShareText
-import app.jar.jar.isOpened
 import app.jar.account.Notice
-import app.jar.jar.level
+import app.jar.jar.HomeJar
+import app.jar.jar.JarLook
+import app.jar.jar.JarPicture
+import app.jar.jar.RefusedOnHome
+import app.jar.jar.isOpened
+import app.jar.jar.jarLook
+import app.jar.jar.memoriesInside
 import app.jar.note.NoteDraft
-import app.jar.note.Visibility
 import app.jar.seal.Openings
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.ActionChip
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CornerSun
+import app.jar.ui.components.BottomBar
+import app.jar.ui.components.Face
 import app.jar.ui.components.GroupLabel
-import app.jar.ui.components.ICON_GROUPS
 import app.jar.ui.components.ICON_PLUS
 import app.jar.ui.components.PathIcon
-import app.jar.ui.components.PlusButton
 import app.jar.ui.components.PrimaryButton
 import app.jar.ui.components.Said
+import app.jar.ui.components.Shelf
+import app.jar.ui.components.Tab
+import app.jar.ui.components.TextAction
 import app.jar.ui.components.loading
 import app.jar.ui.components.skeleton
-import app.jar.ui.label
-import app.jar.ui.openingDate
+import app.jar.ui.memoryCount
+import app.jar.ui.openingDay
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
-import app.jar.ui.theme.PillShape
+import app.jar.ui.theme.RowShape
 import app.jar.ui.theme.paperCard
-import app.jar.ui.whoLine
+import app.jar.ui.title
+import app.jar.ui.who
 import jar.shared.generated.resources.*
-import kotlin.time.Duration.Companion.days
-import kotlinx.coroutines.delay
-import kotlinx.datetime.daysUntil
-import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.stringResource
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.home_empty_accent
+import jar.shared.generated.resources.home_empty_body
+import jar.shared.generated.resources.home_empty_prefix
+import jar.shared.generated.resources.home_fresh
+import jar.shared.generated.resources.home_have_code
+import jar.shared.generated.resources.home_invite_friend
+import jar.shared.generated.resources.home_jars
+import jar.shared.generated.resources.home_kept
+import jar.shared.generated.resources.home_kept_one
+import jar.shared.generated.resources.home_loading
+import jar.shared.generated.resources.home_make_first
+import jar.shared.generated.resources.home_new_jar
+import jar.shared.generated.resources.home_open_jar
+import jar.shared.generated.resources.home_open_now
+import jar.shared.generated.resources.home_opening
+import jar.shared.generated.resources.home_status_opened
+import jar.shared.generated.resources.home_title_accent
+import jar.shared.generated.resources.home_title_prefix
+import jar.shared.generated.resources.home_you
+import jar.shared.generated.resources.jar_add_note
+import jar.shared.generated.resources.jar_inside_none
+import jar.shared.generated.resources.jar_who_count
+import jar.shared.generated.resources.offline_last_seen
+import jar.shared.generated.resources.prompt_accent
+import jar.shared.generated.resources.prompt_after
+import jar.shared.generated.resources.prompt_prefix
+import jar.shared.generated.resources.retry
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
-/** Home: every jar as a row in its section, the ones to read or fill first. */
+/** Home: a little world of jars standing on shelves, and one quiet question that starts a memory. */
 @Composable
 fun HomeScreen(
-    model: HomeModel, now: Instant, myName: String,
-    onGroups: () -> Unit, onProfile: () -> Unit, onOpenJar: (String) -> Unit, onDrop: (HomeJar) -> Unit,
-    onNewJar: () -> Unit, onHaveCode: () -> Unit, onShare: (String) -> Unit,
+    model: HomeModel, now: Instant, myName: String, myAvatar: String,
+    onTab: (Tab) -> Unit, onOpenJar: (String) -> Unit, onAdd: () -> Unit, onNewJar: () -> Unit, onHaveCode: () -> Unit,
     focusJar: String? = null, onFocused: () -> Unit = {}, said: Notice? = null,
     refused: List<NoteDraft> = emptyList(), onCopy: (String) -> Unit = {}, onDeleteRefused: (NoteDraft) -> Unit = {},
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    HomeContent(state, now, myName, onGroups, onProfile, onOpenJar, onDrop, onNewJar, onHaveCode, onShare, { model.refresh() }, focusJar, onFocused, said, refused, onCopy, onDeleteRefused)
+    HomeContent(state, now, myName, myAvatar, onTab, onOpenJar, onAdd, onNewJar, onHaveCode, { model.refresh() }, focusJar, onFocused, said, refused, onCopy, onDeleteRefused)
 }
 
 /** The time Home works from: read again every [every], whenever the app comes back to the front, and with each new list [seen]. */
@@ -120,260 +138,168 @@ fun rememberNow(clock: Clock = Clock.System, every: Duration = 1.minutes, seen: 
 
 @Composable
 fun HomeContent(
-    state: HomeState, now: Instant, myName: String,
-    onGroups: () -> Unit, onProfile: () -> Unit, onOpenJar: (String) -> Unit, onDrop: (HomeJar) -> Unit,
-    onNewJar: () -> Unit, onHaveCode: () -> Unit, onShare: (String) -> Unit, onRetry: () -> Unit,
-    /** A jar to bring on screen (after joining a duo); [onFocused] runs once it has been. */
+    state: HomeState, now: Instant, myName: String, myAvatar: String = "",
+    onTab: (Tab) -> Unit = {}, onOpenJar: (String) -> Unit = {}, onAdd: () -> Unit = {}, onNewJar: () -> Unit = {}, onHaveCode: () -> Unit = {}, onRetry: () -> Unit = {},
+    /** A jar to bring on screen (after joining one for two); [onFocused] runs once it has been. */
     focusJar: String? = null, onFocused: () -> Unit = {},
     /** What became of something done on a screen the person has left since. */
     said: Notice? = null,
-    /** My notes that could not be added, and whose jar is not here to show them. */
+    /** My memories that could not be added, and whose jar is not here to show them. */
     refused: List<NoteDraft> = emptyList(), onCopy: (String) -> Unit = {}, onDeleteRefused: (NoteDraft) -> Unit = {},
 ) {
-    val notAdded: @Composable () -> Unit = { refused.forEach { key(it.id) { RefusedOnHome(it, onCopy, onDeleteRefused) } } }
-    // Section headings and jars in one list, so a jar's place in the list is its place on screen.
-    val rows: List<Any> = homeSections(state.jars, now).flatMap { (section, jars) -> listOf(section) + jars }
+    val shelves = state.jars.chunked(PER_SHELF)
     val list = rememberLazyListState()
     LaunchedEffect(focusJar, state.jars) {
-        val at = rows.indexOfFirst { it is HomeJar && it.id == focusJar }
-        if (focusJar != null && at >= 0) { list.scrollToItem(at + if (state.loading) 2 else 1); onFocused() } // Over the rows: the opening line, and a placeholder while one more jar is awaited.
+        val at = shelves.indexOfFirst { row -> row.any { it.id == focusJar } }
+        if (focusJar != null && at >= 0) { list.scrollToItem(at + 1); onFocused() } // Over the shelves: everything else, as one item.
     }
-    Backdrop({ CornerSun() }) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = JarDims.listPad).padding(top = JarDims.tight)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = JarDims.touch), verticalAlignment = Alignment.CenterVertically) {
-                AccentHeading(stringResource(Res.string.home_title_prefix), stringResource(Res.string.home_title_accent), Modifier.weight(1f), size = 28.sp)
-                val desc = stringResource(Res.string.home_profile_desc)
-                Box(
-                    Modifier.size(JarDims.touch).clip(CircleShape).clickable(role = Role.Button, onClick = onProfile).semantics { contentDescription = desc },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(JarDims.round).background(Theme.colors.ground, CircleShape), contentAlignment = Alignment.Center) {
-                        Text(myName.take(1).uppercase(), style = Theme.type.body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+    val side = Modifier.padding(horizontal = JarDims.listPad)
+    Backdrop {
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(bottom = JarDims.tight)) {
+            LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(top = JarDims.gap, bottom = JarDims.gap), verticalArrangement = Arrangement.spacedBy(GAP)) {
+                item(key = "head") {
+                    Column(side, verticalArrangement = Arrangement.spacedBy(GAP)) {
+                        Head(state, now, myName, myAvatar, { onTab(Tab.Profile) }, onRetry)
+                        refused.forEach { key(it.id) { RefusedOnHome(it, onCopy, onDeleteRefused) } }
+                        if (state.jars.isNotEmpty()) {
+                            Prompt(onAdd)
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                                GroupLabel(stringResource(Res.string.home_jars))
+                                ActionChip(stringResource(Res.string.home_new_jar), onNewJar) { PathIcon(ICON_PLUS, it, 15.dp, 2.4f) }
+                            }
+                        }
                     }
                 }
-            }
-            // Everything between the title and the bottom buttons scrolls, the opening line too, so large text never squeezes the jars out.
-            val middle = Modifier.weight(1f).padding(bottom = GAP)
-            when {
-                state.jars.isNotEmpty() -> LazyColumn(middle, list, verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
-                    item { Head(state, now, onRetry, notAdded, Modifier.padding(top = GAP)) }
-                    if (state.loading) item(contentType = "loading") { LoadingJar(Modifier.loading(stringResource(Res.string.home_loading))) }
-                    // Keyed rows: a refresh that re-sorts keeps the rows on screen where they are.
-                    items(rows, key = { if (it is HomeJar) it.id else (it as HomeSection).name }, contentType = { it is HomeJar }) {
-                        if (it is HomeJar) JarRow(it, now, myName, onOpenJar, onDrop, onShare)
-                        else GroupLabel((it as HomeSection).title(), Modifier.padding(vertical = GAP - ROW_GAP))
-                    }
+                items(shelves, key = { row -> row.joinToString { it.id } }, contentType = { "shelf" }) { row ->
+                    ShelfOf(row.size, alone = state.jars.size == 1) { i -> Spot(row[i], now) { onOpenJar(row[i].id) } }
                 }
-                // A failed load with nothing cached says so and offers to try again, not "Make your first jar".
-                state.loading || state.error != null -> Column(middle.verticalScroll(rememberScrollState()).padding(top = GAP), verticalArrangement = Arrangement.spacedBy(GAP)) {
-                    Head(state, now, onRetry, notAdded)
-                    if (state.error == null) LoadingJars()
+                when {
+                    state.loading -> items(if (state.jars.isEmpty()) 2 else 1) { LoadingShelf(Modifier.let { m -> if (it == 0) m.loading(stringResource(Res.string.home_loading)) else m.clearAndSetSemantics { } }) }
+                    // A failed load with nothing cached says so and offers to try again, not "Make your first jar".
+                    state.jars.isEmpty() && state.error == null -> item { Empty(onNewJar, onHaveCode, side) }
                 }
-                else -> Empty(state, now, onNewJar, onRetry, notAdded, middle)
             }
-            said?.let { Said(it.text(), Modifier.padding(bottom = GAP)) }
-            // Always there, so Groups stays one tap away whatever the list is doing; the empty state offers the invite code here.
-            val plainEmpty = state.jars.isEmpty() && !state.loading && state.error == null
-            BottomPair(if (plainEmpty) 0.6f else 0.5f, Modifier.padding(bottom = JarDims.gap)) {
-                if (plainEmpty) BottomPill(stringResource(Res.string.home_have_code), null, false, onHaveCode)
-                else BottomPill(stringResource(Res.string.home_new_jar), ICON_PLUS, true, onNewJar)
-                BottomPill(stringResource(Res.string.home_groups), ICON_GROUPS, false, onGroups)
-            }
+            said?.let { Said(it.text(), side.padding(vertical = JarDims.tight)) }
+            BottomBar(Tab.Home, onTab, Modifier.padding(horizontal = JarDims.gap))
         }
     }
 }
 
 private val GAP = 14.dp
-private val ROW_GAP = 10.dp
+private const val PER_SHELF = 2
+private val JAR = 132.dp
+/** Where the shelf's top is under a jar of [JAR]: its foot stands a little way in. */
+private val SHELF_TOP = JAR * 1.3f - 11.dp
 
 @Composable
-private fun HomeSection.title() = stringResource(
-    when (this) {
-        HomeSection.OpenNow -> Res.string.home_section_open
-        HomeSection.Waiting -> Res.string.home_section_waiting
-        HomeSection.Added -> Res.string.home_section_added
-        HomeSection.NobodyJoined -> Res.string.home_section_nobody
-    },
-)
-
-/** When the jars open, with the no-signal and error lines and the notes [notAdded] under it. */
-@Composable
-private fun Head(state: HomeState, now: Instant, onRetry: () -> Unit, notAdded: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(GAP)) {
-        // Wraps before the sun in the corner; on a 393 dp phone the line still fits whole.
-        Column(Modifier.padding(end = 58.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
-            OpeningLine(now, state.jars)
-            if (state.offline) Text(stringResource(Res.string.offline_last_seen), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+private fun Head(state: HomeState, now: Instant, myName: String, myAvatar: String, onProfile: () -> Unit, onRetry: () -> Unit) {
+    val muted = Theme.type.body.copy(color = Theme.colors.inkMuted)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            AccentHeading(stringResource(Res.string.home_title_prefix), stringResource(Res.string.home_title_accent))
+            about(state, now)?.let { Text(it, style = muted) }
+            if (state.offline) Text(stringResource(Res.string.offline_last_seen), style = muted.copy(fontSize = 14.sp))
             state.error?.let {
                 Text(it.text(), style = Theme.type.body)
                 ActionChip(stringResource(Res.string.retry), onRetry)
             }
         }
-        notAdded()
+        val me = stringResource(Res.string.home_you, myName)
+        Box(Modifier.size(50.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onProfile).semantics { contentDescription = me }) { Face(myAvatar, myName, size = 50.dp) }
     }
 }
 
-/** "All jars open 31 December, 8 pm, in 15 days". In the week after an opening it is the next one, or that they are opening while [jars] is a list from before it. */
+/** How the year is going, in one line. Never what is missing from it. */
 @Composable
-private fun OpeningLine(now: Instant, jars: List<HomeJar>) {
-    val body = Theme.type.body.copy(color = Theme.colors.inkMuted)
-    val open = jars.any { it.isOpened(now) }
-    val week = Openings.next(now - 7.days) <= now
-    if (!open && week && jars.any { it.nextOpening <= now }) return Text(stringResource(Res.string.home_opening), style = body)
-    val next = open || week
-    val from = maxOf(now, Openings.start)
-    val days = now.toLocalDateTime(Openings.zone).date.daysUntil(Openings.next(from).toLocalDateTime(Openings.zone).date)
-    val date = when (days) {
-        0 -> stringResource(Res.string.home_opens_today)
-        1 -> stringResource(Res.string.home_opens_tomorrow)
-        else -> openingDate(from)
-    }
-    val line = if (days <= 1) stringResource(if (next) Res.string.home_next else Res.string.home_open, date)
-    else stringResource(if (next) Res.string.home_next_in else Res.string.home_open_in, date, days)
-    val at = line.indexOf(date)
-    Text(
-        buildAnnotatedString {
-            append(line)
-            if (at >= 0) addStyle(SpanStyle(color = Theme.colors.ink, fontWeight = FontWeight.SemiBold), at, at + date.length)
-        },
-        style = body,
-    )
-}
-
-@Composable
-private fun JarRow(jar: HomeJar, now: Instant, myName: String, onOpenJar: (String) -> Unit, onDrop: (HomeJar) -> Unit, onShare: (String) -> Unit) {
-    val c = Theme.colors
-    val title = jar.name ?: jar.kind.label()
-    val opened = jar.isOpened(now)
-    val openDesc = stringResource(Res.string.home_open_jar, title)
-    // The whole row opens the jar; its button is a target of its own inside it.
-    Row(
-        Modifier.fillMaxWidth().paperCard().clickable(onClickLabel = openDesc, role = Role.Button) { onOpenJar(jar.id) }.padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        JarArt(jar.level(now), "", "", Modifier.width(44.dp))
-        Column(Modifier.weight(1f).padding(start = 3.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                title, style = Theme.type.title.copy(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-                // Two lines hold any name at the normal size; larger text gets the lines it needs.
-                maxLines = if (LocalDensity.current.fontScale > 1f) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
-            )
-            Text(whoLine(jar.kind, jar.name != null, jar.visibility, jar.circleName, jar.partnerName), style = Theme.type.small.copy(color = c.inkMuted))
-            Text(
-                status(jar, now, opened),
-                style = Theme.type.small.copy(fontWeight = FontWeight.Medium, color = if (opened) c.tealText else if (jar.myDropped || jar.needsFriend) c.inkMuted else c.terracottaText),
-            )
-        }
-        when {
-            opened -> ActionChip(stringResource(Res.string.home_read), { onOpenJar(jar.id) }, filled = true, description = stringResource(Res.string.home_read_desc, title))
-            jar.needsFriend -> {
-                val text = duoShareText(jar.toJar(), myName, now)
-                ActionChip(stringResource(Res.string.home_invite), { onShare(text) }, description = stringResource(Res.string.home_invite_desc, title))
-            }
-            else -> PlusButton(stringResource(Res.string.home_add_desc, title), { onDrop(jar) }, filled = !jar.myDropped)
-        }
-    }
-}
-
-/** The row's last line: what there is to read, who to invite, or how this week is going. Someone alone in a jar never reads "0 of 1". */
-@Composable
-private fun status(jar: HomeJar, now: Instant, opened: Boolean): String = when {
-    opened -> if (jar.openedCount == 1) stringResource(Res.string.home_status_opened_one) else stringResource(Res.string.home_status_opened, jar.openedCount)
-    jar.needsFriend -> stringResource(Res.string.home_status_invite)
-    jar.visibility == Visibility.Circle && jar.memberCount > 1 -> stringResource(Res.string.home_status_group, jar.droppedCount, jar.memberCount)
-    jar.visibility == Visibility.Duo && jar.partnerName != null && jar.droppedCount > (if (jar.myDropped) 1 else 0) -> stringResource(Res.string.home_status_friend, jar.partnerName)
-    jar.myLastNote != null -> stringResource(Res.string.home_status_mine, relative(jar.myLastNote, now))
-    else -> stringResource(if (jar.myDropped) Res.string.home_section_added else Res.string.home_status_waiting)
-}
-
-/** Four rows' worth of placeholders, the size of the real ones. */
-@Composable
-private fun LoadingJars() {
-    Column(Modifier.loading(stringResource(Res.string.home_loading)), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
-        Box(Modifier.padding(top = 4.dp, bottom = 8.dp).size(150.dp, 12.dp).skeleton())
-        repeat(4) { LoadingJar() }
-    }
-}
-
-@Composable
-private fun LoadingJar(modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().height(80.dp).paperCard().padding(start = 10.dp, end = 12.dp),
-    horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    Box(Modifier.size(44.dp, 54.dp).skeleton(RoundedCornerShape(12.dp)))
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth(0.62f).height(15.dp).skeleton())
-        Box(Modifier.fillMaxWidth(0.46f).height(11.dp).skeleton())
-        Box(Modifier.fillMaxWidth(0.54f).height(11.dp).skeleton())
-    }
-    Box(Modifier.size(JarDims.round).skeleton(CircleShape))
-}
-
-/** Two pills side by side, the first with [share] of the width, as tall as each other; one above the other when a word of either would break. */
-@Composable
-private fun BottomPair(share: Float, modifier: Modifier, pills: @Composable () -> Unit) = Layout(pills, modifier) { (first, second), space ->
-    val gap = 10.dp.roundToPx()
-    val a = ((space.maxWidth - gap) * share).toInt()
-    val b = space.maxWidth - gap - a
-    if (first.minIntrinsicWidth(space.maxHeight) <= a && second.minIntrinsicWidth(space.maxHeight) <= b) {
-        val h = maxOf(first.minIntrinsicHeight(a), second.minIntrinsicHeight(b))
-        val placed = listOf(first.measure(Constraints.fixed(a, h)), second.measure(Constraints.fixed(b, h)))
-        layout(space.maxWidth, h) { placed[0].placeRelative(0, 0); placed[1].placeRelative(a + gap, 0) }
-    } else {
-        val placed = listOf(first, second).map { it.measure(Constraints(space.maxWidth, space.maxWidth)) }
-        layout(space.maxWidth, placed.sumOf { it.height } + gap) { placed[0].placeRelative(0, 0); placed[1].placeRelative(0, placed[0].height + gap) }
-    }
-}
-
-@Composable
-private fun BottomPill(text: String, icon: String?, filled: Boolean, onClick: () -> Unit) {
-    val c = Theme.colors
-    val ink = if (filled) c.paper else c.ink
-    Row(
-        Modifier.heightIn(min = JarDims.touch).clip(PillShape)
-            .let { if (filled) it.background(c.ink) else it.border(1.dp, c.ink.copy(alpha = 0.28f), PillShape) }
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) PathIcon(icon, ink, 17.dp, if (icon == ICON_PLUS) 2.4f else 2f)
-        Text(text, Modifier.weight(1f, fill = false), style = Theme.type.body.copy(color = ink, fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Medium, textAlign = TextAlign.Center))
-    }
-}
-
-@Composable
-private fun relative(at: Instant, now: Instant): String {
-    val days = at.toLocalDateTime(Openings.zone).date.daysUntil(now.toLocalDateTime(Openings.zone).date)
+private fun about(state: HomeState, now: Instant): String? {
+    val jars = state.jars
+    val kept = jars.sumOf { it.memoriesInside(now) }
     return when {
-        days <= 0 -> stringResource(Res.string.home_today)
-        days == 1 -> stringResource(Res.string.home_yesterday)
-        else -> stringResource(Res.string.home_days_ago, days)
+        jars.any { it.isOpened(now) } -> stringResource(Res.string.home_open_now)
+        // A list from before the opening: the new one is on its way.
+        Openings.next(now - 7.days) <= now && jars.any { it.nextOpening <= now } -> stringResource(Res.string.home_opening)
+        state.loading && jars.isEmpty() || state.error != null -> null
+        kept == 0 -> stringResource(Res.string.home_fresh)
+        kept == 1 -> stringResource(Res.string.home_kept_one)
+        else -> stringResource(Res.string.home_kept, kept)
+    }
+}
+
+/** One question, and the way to answer it. */
+@Composable
+private fun Prompt(onAdd: () -> Unit) {
+    val c = Theme.colors
+    val prompt = stringResource(Res.string.prompt_prefix) + stringResource(Res.string.prompt_accent) + stringResource(Res.string.prompt_after)
+    Row(
+        Modifier.fillMaxWidth().paperCard().clickable(role = Role.Button, onClick = onAdd).padding(start = 18.dp, top = 10.dp, end = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(prompt, style = Theme.type.note.copy(fontSize = 24.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold))
+            Text(stringResource(Res.string.jar_add_note), style = Theme.type.small.copy(color = c.inkMuted))
+        }
+        Box(Modifier.size(50.dp).background(c.accent, CircleShape), contentAlignment = Alignment.Center) { PathIcon(ICON_PLUS, c.onAccent, 22.dp, 2.3f) }
+    }
+}
+
+/** [count] things side by side on a wooden shelf that runs off both sides of the screen. The [alone] jar of a small world stands in the middle. */
+@Composable
+private fun ShelfOf(count: Int, modifier: Modifier = Modifier, alone: Boolean = false, spot: @Composable (Int) -> Unit) = Box(modifier.fillMaxWidth()) {
+    Shelf(Modifier.padding(top = SHELF_TOP))
+    Row(Modifier.fillMaxWidth().padding(horizontal = JarDims.listPad)) {
+        repeat(if (alone) 1 else PER_SHELF) { Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { if (it < count) spot(it) } }
+    }
+}
+
+/** A jar on the shelf, its name under it. */
+@Composable
+private fun Spot(jar: HomeJar, now: Instant, onOpen: () -> Unit) {
+    val c = Theme.colors
+    val count = jar.memoriesInside(now)
+    val status = when {
+        jar.isOpened(now) -> stringResource(Res.string.home_status_opened)
+        jar.needsFriend -> stringResource(Res.string.home_invite_friend)
+        else -> null
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RowShape).clickable(onClickLabel = stringResource(Res.string.home_open_jar, jar.title()), role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        JarPicture(count, jarLook(jar.id), "", Modifier.width(JAR))
+        Spacer(Modifier.height(19.dp))
+        Text(
+            jar.title(), style = Theme.type.body.copy(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
+        )
+        val who = jar.who()
+        val inside = if (count == 0) stringResource(Res.string.jar_inside_none) else memoryCount(count)
+        val whole = if (who == null) inside else stringResource(Res.string.jar_who_count, who, inside)
+        Text(
+            if (who == null || count == 0) whole else stringResource(Res.string.jar_who_count, who, count.toString()), Modifier.semantics { contentDescription = whole },
+            style = Theme.type.small.copy(color = c.inkMuted, textAlign = TextAlign.Center),
+        )
+        if (status != null) Text(status, style = Theme.type.small.copy(fontWeight = FontWeight.SemiBold, color = c.accent, textAlign = TextAlign.Center))
     }
 }
 
 @Composable
-private fun Empty(state: HomeState, now: Instant, onMakeFirst: () -> Unit, onRetry: () -> Unit, notAdded: @Composable () -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val room = maxHeight
-            var head by remember { mutableIntStateOf(0) }
-            // The last, empty child centres the picture and words in what the line above leaves.
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = GAP), verticalArrangement = Arrangement.SpaceBetween) {
-                Head(state, now, onRetry, notAdded, Modifier.onSizeChanged { head = it.height })
-                Column(Modifier.fillMaxWidth().padding(top = GAP), verticalArrangement = Arrangement.spacedBy(JarDims.tight), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // The picture shrinks on a short screen (heading and text need about 150 dp); the scroll stays for large fonts.
-                    // Sized while laying out, after the line above it has been measured.
-                    val art = Modifier.layout { measurable, constraints ->
-                        val width = ((room - GAP * 2 - head.toDp() - 150.dp) / 1.32f).coerceIn(70.dp, 170.dp).roundToPx()
-                        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    }
-                    JarArt(0f, stringResource(Res.string.home_new_jar), stringResource(Res.string.home_empty_accent), art)
-                    AccentHeading(stringResource(Res.string.home_empty_prefix), stringResource(Res.string.home_empty_accent), size = 28.sp)
-                    Text(stringResource(Res.string.home_empty_body, openingDate(maxOf(now, Openings.start))), style = Theme.type.body.copy(color = Theme.colors.inkMuted, textAlign = TextAlign.Center))
-                }
-                Spacer(Modifier)
-            }
-        }
-        PrimaryButton(stringResource(Res.string.home_make_first), onMakeFirst)
+private fun LoadingShelf(modifier: Modifier) = ShelfOf(PER_SHELF, modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.padding(top = 24.dp).size(96.dp, SHELF_TOP - 20.dp).skeleton(RoundedCornerShape(28.dp)))
+        Spacer(Modifier.height(30.dp))
+        Box(Modifier.size(104.dp, 14.dp).skeleton())
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.size(76.dp, 11.dp).skeleton())
     }
+}
+
+@Composable
+private fun Empty(onMakeFirst: () -> Unit, onHaveCode: () -> Unit, side: Modifier) = Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.tight)) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Shelf(Modifier.padding(top = 247.dp))
+        JarPicture(0, JarLook(), "", Modifier.width(200.dp))
+    }
+    AccentHeading(stringResource(Res.string.home_empty_prefix), stringResource(Res.string.home_empty_accent), side, size = 31.sp)
+    Text(stringResource(Res.string.home_empty_body, openingDay()), side.widthIn(max = 340.dp), style = Theme.type.body.copy(color = Theme.colors.inkMuted, textAlign = TextAlign.Center))
+    PrimaryButton(stringResource(Res.string.home_make_first), onMakeFirst, side.padding(top = JarDims.tight), icon = { PathIcon(ICON_PLUS, it, 17.dp, 2.4f) })
+    TextAction(stringResource(Res.string.home_have_code), onHaveCode)
 }

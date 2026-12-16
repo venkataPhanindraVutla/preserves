@@ -1,14 +1,17 @@
 package app.jar.note
 
+import app.jar.circle.profilesOf
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
-import app.jar.circle.profilesOf
+import io.github.jan.supabase.storage.storage
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -16,9 +19,6 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /** The note's 24 hours are up or its jar has opened, so nothing can change it. */
 class NoteSealed : Exception("note sealed")
@@ -37,7 +37,7 @@ interface NoteRepository {
      */
     suspend fun delete(n: EditableNote)
     suspend fun removeMedia(bucket: String, path: String)
-    /** The notes of [jarId] that opened at [openedAt], oldest first, with their authors' names (null when a profile is missing). */
+    /** The notes of [jarId] that opened at [openedAt], oldest first, with their authors' names and characters (null when a profile is missing). */
     suspend fun opened(jarId: String, openedAt: Instant): List<OpenedNote>
     /** A file from the "photos" or "voice" bucket. */
     suspend fun media(bucket: String, path: String): ByteArray
@@ -134,14 +134,14 @@ class SupabaseNoteRepository(private val supabase: SupabaseClient, private val c
             order("id", Order.ASCENDING)
         }.decodeList<OpenedNote>()
         // A failed profile query must not lose the notes: they show as "A friend".
-        val names = try {
-            client().profilesOf(notes.map { it.authorId }.distinct()).associate { it.userId to it.displayName }
+        val people = try {
+            client().profilesOf(notes.map { it.authorId }.distinct()).associateBy { it.userId }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             emptyMap()
         }
-        return notes.map { it.copy(authorName = names[it.authorId]) }
+        return notes.map { n -> people[n.authorId].let { n.copy(authorName = it?.displayName, authorAvatar = it?.avatar) } }
     }
 
     override suspend fun media(bucket: String, path: String): ByteArray = client().storage.from(bucket).downloadAuthenticated(path)

@@ -20,7 +20,7 @@ import kotlin.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 class OpeningRefreshTest {
     private val opening = Instant.parse("2026-12-31T14:30:00Z")
-    private val june = Instant.parse("2027-06-30T14:30:00Z")
+    private val nextYear = Instant.parse("2027-12-31T14:30:00Z")
 
     /** Wall time is the virtual time plus [skew]: a sleeping phone's clock jumps ahead of its delays. */
     private class Wall(val scope: TestScope, val start: Instant) : Clock {
@@ -52,7 +52,7 @@ class OpeningRefreshTest {
         assertEquals(listOf(5L, 22L, 62L, 182L, 602L), r)
         go(100.days)
         assertEquals(5, r.size)
-        go(june - (opening + 100.days + 15.minutes) + 6.seconds)
+        go(nextYear - (opening + 100.days + 15.minutes) + 6.seconds)
         assertEquals(5 + 1, r.size)
     }
 

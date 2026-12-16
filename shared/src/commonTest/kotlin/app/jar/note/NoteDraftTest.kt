@@ -14,16 +14,14 @@ class NoteDraftTest {
         assertEquals(DraftProblem.Empty, d(JarKind.Beauty, "   ").problem())
     }
 
-    @Test fun tooLong() {
-        assertEquals(DraftProblem.TooLong, d(JarKind.Lessons, "x".repeat(2001)).problem())
-        assertNull(d(JarKind.Lessons, "x".repeat(2000)).problem())
-        assertNull(d(JarKind.Letters, "x".repeat(10000)).problem())
-        assertEquals(DraftProblem.TooLong, d(JarKind.Letters, "x".repeat(10001)).problem())
+    @Test fun tooLong() = JarKind.entries.forEach {
+        assertNull(d(it, "x".repeat(10000)).problem(), it.key)
+        assertEquals(DraftProblem.TooLong, d(it, "x".repeat(10001)).problem(), it.key)
     }
 
     @Test fun lengthCountsCodePoints() {
-        assertNull(d(JarKind.Lessons, "🫙".repeat(2000)).problem())
-        assertEquals(DraftProblem.TooLong, d(JarKind.Lessons, "🫙".repeat(2001)).problem())
+        assertNull(d(JarKind.Lessons, "🫙".repeat(10000)).problem())
+        assertEquals(DraftProblem.TooLong, d(JarKind.Lessons, "🫙".repeat(10001)).problem())
     }
 
     @Test fun badLink() {
@@ -32,24 +30,19 @@ class NoteDraftTest {
         assertNull(d(JarKind.Songs, "") { copy(linkUrl = "https://x.in/s") }.problem())
     }
 
-    @Test fun needsPlace() {
-        assertEquals(DraftProblem.NeedsPlace, d(JarKind.Places) { copy(placeName = "Cafe") }.problem())
-        assertEquals(DraftProblem.NeedsPlace, d(JarKind.Places) { copy(lat = 17.4, lng = 78.4) }.problem())
-        assertEquals(DraftProblem.NeedsPlace, d(JarKind.Places, "") .problem())
-        assertNull(d(JarKind.Places, "") { copy(placeName = "Cafe", lat = 17.4, lng = 78.4) }.problem())
+    /** Half a place is asked to be finished, in any jar; a places jar no longer needs one. */
+    @Test fun aPlaceIsWholeOrNotThere() = JarKind.entries.forEach {
+        assertEquals(DraftProblem.NeedsPlace, d(it) { copy(placeName = "Cafe") }.problem(), it.key)
+        assertEquals(DraftProblem.NeedsPlace, d(it) { copy(lat = 17.4, lng = 78.4) }.problem(), it.key)
+        assertEquals(DraftProblem.NeedsPlace, d(it) { copy(placeName = " ", lat = 17.4, lng = 78.4) }.problem(), it.key)
+        assertNull(d(it, "") { copy(placeName = "Cafe", lat = 17.4, lng = 78.4) }.problem(), it.key)
+        assertNull(d(it).problem(), it.key)
     }
 
-    @Test fun notAllowed() {
-        assertEquals(DraftProblem.NotAllowed, d(JarKind.Beauty) { copy(linkUrl = "https://x.in") }.problem())
-        assertEquals(DraftProblem.NotAllowed, d(JarKind.Lessons) { copy(photoFile = "p.jpg") }.problem())
-        assertEquals(DraftProblem.NotAllowed, d(JarKind.Lessons) { copy(placeName = "Cafe", lat = 1.0, lng = 1.0) }.problem())
-    }
-
-    @Test fun validEachKind() {
-        JarKind.entries.forEach { assertNull(d(it).let { n ->
-            if (it == JarKind.Places) n.copy(placeName = "Cafe", lat = 1.0, lng = 2.0) else n
-        }.problem(), it.key) }
-        assertNull(d(JarKind.Beauty) { copy(photoFile = "p.jpg", voiceFile = "v.m4a") }.problem())
+    @Test fun everyJarTakesEverything() = JarKind.entries.forEach {
+        assertNull(d(it) { copy(photoFile = "p.jpg", voiceFile = "v.m4a", linkUrl = "https://x.in", placeName = "Cafe", lat = 1.0, lng = 2.0) }.problem(), it.key)
+        assertNull(d(it, "") { copy(photoFile = "p.jpg") }.problem(), it.key)
+        assertNull(d(it, "") { copy(voiceFile = "v.m4a") }.problem(), it.key)
     }
 
     @Test fun visibility() {

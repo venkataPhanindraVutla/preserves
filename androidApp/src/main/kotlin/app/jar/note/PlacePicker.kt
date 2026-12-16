@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,9 +31,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.jar.R
-import app.jar.ui.components.GlassButton
+import app.jar.ui.components.ActionChip
+import app.jar.ui.components.Said
 import app.jar.ui.theme.Jar
 import app.jar.ui.theme.JarDims
+import app.jar.ui.theme.paperCard
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -88,15 +89,14 @@ fun PlacePicker(lat: Double?, lng: Double?, onMove: (Double, Double) -> Unit, mo
     Box(modifier) {
         GoogleMap(Modifier.fillMaxSize().semantics { contentDescription = mapName }, cameraPositionState = camera, uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false))
         Pin(Modifier.align(Alignment.Center).offset(y = (-22).dp))
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = JarDims.screenPad, bottom = JarDims.screenPad + JarDims.touch)) {
-            GlassButton(stringResource(R.string.place_locate), {
-                val fine = Manifest.permission.ACCESS_FINE_LOCATION
-                val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
-                if (listOf(fine, coarse).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) centreOnMe()
-                else ask.launch(arrayOf(fine, coarse))
-            }, Modifier.size(width = 190.dp, height = JarDims.touch))
-        }
-        notice?.let { Text(stringResource(it), Modifier.align(Alignment.BottomStart).padding(JarDims.screenPad), style = Jar.type.small) }
+        ActionChip(stringResource(R.string.place_locate), {
+            val fine = Manifest.permission.ACCESS_FINE_LOCATION
+            val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+            if (listOf(fine, coarse).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) centreOnMe()
+            else ask.launch(arrayOf(fine, coarse))
+        }, Modifier.align(Alignment.BottomEnd).padding(JarDims.tight))
+        // On paper: the map behind it can be any colour.
+        notice?.let { Said(stringResource(it), Modifier.align(Alignment.TopCenter).padding(JarDims.gap).paperCard().padding(horizontal = 14.dp, vertical = 8.dp)) }
     }
 }
 
@@ -112,8 +112,8 @@ private fun Pin(modifier: Modifier) {
             arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, w, w), 143.6f, 252.8f, false)
             close()
         }
-        drawPath(body, c.terracotta)
-        drawPath(body, c.ink, style = Stroke(2.dp.toPx()))
-        drawCircle(c.paper, w * .17f, androidx.compose.ui.geometry.Offset(w / 2, w / 2))
+        drawPath(body, c.accent)
+        drawPath(body, c.onAccent, style = Stroke(2.dp.toPx()))
+        drawCircle(c.onAccent, w * .17f, androidx.compose.ui.geometry.Offset(w / 2, w / 2))
     }
 }

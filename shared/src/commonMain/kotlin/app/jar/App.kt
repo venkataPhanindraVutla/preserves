@@ -1,80 +1,29 @@
 package app.jar
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import app.jar.jar.DeleteRefused
-import app.jar.jar.NewJarForm
-import app.jar.jar.With
-import app.jar.note.NoteDelete
-import app.jar.note.NoteDeletes
-import app.jar.note.NoteDraft
-import app.jar.note.mine
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import app.jar.nav.Route
-import app.jar.remind.MutedCircles
-import app.jar.nav.rememberBackStack
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Modifier
-import app.jar.circle.Circle
-import app.jar.circle.CircleContent
-import app.jar.circle.CircleModel
-import app.jar.circle.CircleRepository
-import app.jar.circle.HomeCache
-import app.jar.circle.CirclesModel
-import app.jar.home.CirclesSheet
-import app.jar.home.HomeModel
-import app.jar.home.HomeScreen
-import app.jar.home.refreshAtOpenings
-import androidx.lifecycle.repeatOnLifecycle
-import kotlin.time.Duration.Companion.milliseconds
-import app.jar.home.rememberNow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import app.jar.jar.Invite
-import app.jar.jar.Jar
-import app.jar.jar.JarRepository
-import app.jar.jar.JoinDuoScreen
-import app.jar.jar.NewJarModel
-import app.jar.jar.NewJarScreen
-import app.jar.jar.JarModel
-import app.jar.jar.JarOpening
-import app.jar.jar.JarScreen
-import app.jar.jar.OpenedScreen
-import app.jar.jar.isOpened
-import app.jar.note.DraftStore
-import app.jar.note.DropNoteModel
-import app.jar.note.DropNoteSheet
-import app.jar.note.EditNoteModel
-import app.jar.note.NoteEditor
-import app.jar.note.NoteMedia
-import app.jar.note.NoteRepository
-import app.jar.note.NoVoicePlayer
-import app.jar.note.Visibility
-import app.jar.note.VoicePlayer
-import app.jar.note.release
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.jar.account.AuthRepository
 import app.jar.account.Destination
 import app.jar.account.FirstRunScreen
@@ -86,9 +35,69 @@ import app.jar.account.ProfileScreen
 import app.jar.account.SessionGate
 import app.jar.account.SignInModel
 import app.jar.account.SignInScreen
-import app.jar.ui.label
+import app.jar.circle.Circle
+import app.jar.circle.CircleContent
+import app.jar.circle.CircleModel
+import app.jar.circle.CircleRepository
+import app.jar.circle.CirclesModel
+import app.jar.circle.HomeCache
+import app.jar.home.CirclesSheet
+import app.jar.home.HomeModel
+import app.jar.home.HomeScreen
+import app.jar.home.refreshAtOpenings
+import app.jar.home.rememberNow
+import app.jar.jar.DeleteRefused
+import app.jar.jar.Invite
+import app.jar.jar.Jar
+import app.jar.jar.JarModel
+import app.jar.jar.JarOpening
+import app.jar.jar.JarRepository
+import app.jar.jar.JarScreen
+import app.jar.jar.JoinDuoScreen
+import app.jar.jar.NewJarForm
+import app.jar.jar.NewJarModel
+import app.jar.jar.NewJarScreen
+import app.jar.jar.OpenedScreen
+import app.jar.jar.Opening
+import app.jar.jar.PastContent
+import app.jar.jar.PastModel
+import app.jar.jar.With
+import app.jar.jar.cleanCode
+import app.jar.jar.isOpened
+import app.jar.jar.memoriesInside
+import app.jar.nav.Route
+import app.jar.nav.rememberBackStack
+import app.jar.note.DraftStore
+import app.jar.note.DropNoteModel
+import app.jar.note.DropNoteSheet
+import app.jar.note.EditNoteModel
+import app.jar.note.Goes
+import app.jar.note.NoVoicePlayer
+import app.jar.note.NoteDelete
+import app.jar.note.NoteDeletes
+import app.jar.note.NoteDraft
+import app.jar.note.NoteEditor
+import app.jar.note.NoteMedia
+import app.jar.note.NoteRepository
+import app.jar.note.Visibility
+import app.jar.note.VoicePlayer
+import app.jar.note.mine
+import app.jar.note.release
+import app.jar.remind.MutedCircles
+import app.jar.ui.components.Tab
 import app.jar.ui.theme.JarTheme
+import app.jar.ui.title
+import app.jar.ui.who
+import app.jar.ui.whoLine
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -120,6 +129,8 @@ class AppGraph(
     val invite: MutableStateFlow<Invite?> = MutableStateFlow(null),
     /** A jar id from a tapped reminder, cleared once handled. */
     val openJar: MutableStateFlow<String?> = MutableStateFlow(null),
+    /** The opening-day notification was tapped: show what opened. */
+    val showOpened: MutableStateFlow<Boolean> = MutableStateFlow(false),
     /** A circle was muted or unmuted (null), or its day/time changed (its id): the platform reschedules. */
     val onRemindersChanged: (circleId: String?) -> Unit = {},
     /** After the first successful drop: the platform may ask to post notifications. */
@@ -134,7 +145,7 @@ class AppGraph(
     val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
 )
 
-private class NoteSheet(val editor: NoteEditor, val editing: Boolean, val friend: Boolean)
+private class NoteSheet(val editor: NoteEditor, val editing: Boolean)
 
 /** Session-driven navigation: the gate picks sign-in, first run or home; home is the circles list. */
 @Composable
@@ -142,22 +153,25 @@ fun App(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     val gate = remember { SessionGate(graph.auth, graph.store, scope) }
     val destination by gate.destination.collectAsStateWithLifecycle()
+    // Said on the welcome screen; Home then asks for the code once they are in.
+    var hasCode by rememberSaveable { mutableStateOf(false) }
     JarTheme {
         when (destination) {
             Destination.LOADING -> Unit
-            Destination.SIGN_IN -> SignInScreen(remember { SignInModel(graph.auth, scope, graph.store) { Clock.System.now().toEpochMilliseconds() } }, graph.googleIdToken)
+            Destination.SIGN_IN -> SignInScreen(remember { SignInModel(graph.auth, scope, graph.store) { Clock.System.now().toEpochMilliseconds() } }, graph.googleIdToken, { hasCode = it }, graph.backHandler)
             Destination.FIRST_RUN -> FirstRunScreen(remember { ProfileModel(graph.auth, scope, onSaved = gate::keep) }, onSaved = gate::refresh)
-            Destination.HOME -> Home(graph, gate, scope)
+            Destination.HOME -> Home(graph, gate, scope, hasCode) { hasCode = false }
         }
     }
 }
 
 @Composable
-private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
+private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope, hasCode: Boolean, onCodeAsked: () -> Unit) {
     val stack = rememberBackStack()
     // "Have an invite code?" opens the circles sheet on its join field (nothing joins until Join). An invite link opens a join card instead.
     var prefill by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(hasCode) { if (hasCode) { prefill = ""; sheetOpen = true; onCodeAsked() } }
     val me = graph.auth.signedInUserId.value
     val cache = remember { HomeCache(graph.store, me.orEmpty()) { graph.auth.signedInUserId.value == me } }
     val home = remember { HomeModel(graph.jars, cache, scope) }
@@ -165,12 +179,19 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     val circles = remember { CirclesModel(graph.circles, graph.jars, graph.work, cache, onJoined = home::awaitJars, beforeLeaving = { id -> graph.deletes.send { it.jar.circleId == id } }) }
     var homeNote by remember { mutableStateOf<NoteSheet?>(null) }
     var homeDropped by remember { mutableIntStateOf(0) }
-    val myName = gate.profile.collectAsStateWithLifecycle().value?.displayName.orEmpty()
+    val myProfile by gate.profile.collectAsStateWithLifecycle()
+    val myName = myProfile?.displayName.orEmpty()
     val homeJars by home.state.collectAsStateWithLifecycle()
     val now = rememberNow(seen = homeJars.jars)
     var focusJar by remember { mutableStateOf<String?>(null) }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    // What became of something done in a group, or in a jar the person has left since: said by a group's screen or by Home, whichever they are on first.
+    /** The bottom bar: Home is always under the other two, so Back leads there. */
+    fun show(tab: Tab) {
+        stack.clear(); stack.add(Route.Home)
+        when (tab) { Tab.Home -> Unit; Tab.Opened -> stack.add(Route.Past); Tab.Profile -> stack.add(Route.Profile) }
+    }
+    val past = remember { PastModel(graph.jars, scope) }
+    // What became of something done in a group, or in a jar the person has left since: said by a group's screen, Profile or Home, whichever they are on first.
     var said by remember { mutableStateOf<Notice?>(null) }
     fun say(n: Notice) { said = n }
     /** [said], for the screen that shows it: leaving that screen is having read it. */
@@ -220,7 +241,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         }
     }
     LaunchedEffect(stack.size) { if (stack.lastOrNull() == Route.Home) refreshHome() }
-    // What Home said before the app was left has been read; what happened meanwhile has not.
+    // What Home or Profile said before the app was left has been read; what happened meanwhile has not.
     var read by remember { mutableStateOf<Notice?>(null) }
     // Coming back, the session is still being read: asking before that would go out signed out.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -228,7 +249,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         read = null
         scope.launch { graph.auth.awaitLoaded(); cameBack() }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (stack.last() == Route.Home) read = said }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (stack.last() == Route.Home || stack.last() == Route.Profile) read = said }
     // Someone sitting in the app when the opening passes sees it open without doing anything.
     // Started again on every resume, so it only runs in the foreground and never trusts a wait made before a sleep.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -237,7 +258,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             refreshAtOpenings(Clock.System, kotlin.random.Random.nextLong(0, 5_000).milliseconds, { at -> home.state.value.jars.any { it.openedAt == at && it.openedCount > 0 } }) { cameBack() }
         }
     }
-    graph.backHandler(sheetOpen && stack.last().let { it == Route.Home || it is Route.NewJar }) { sheetOpen = false }
+    graph.backHandler(sheetOpen && stack.last().let { it == Route.Home || it == Route.Profile || it is Route.NewJar }) { sheetOpen = false }
     fun closeNote(sent: Boolean) {
         // Once saving or saved, the seal is playing: Back and the close button wait for it.
         homeNote?.editor?.state?.value?.let { if (!sent && (it.saved || it.saving)) return }
@@ -273,6 +294,9 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         graph.openJar.value = null
     }
 
+    val showOpened by graph.showOpened.collectAsStateWithLifecycle()
+    LaunchedEffect(showOpened) { if (showOpened) { show(Tab.Opened); graph.showOpened.value = false } }
+
     // Notes of mine the server would not take; a jar shows its own. Read again with every look at the list, and on coming back.
     var refused by remember { mutableStateOf(emptyList<NoteDraft>()) }
     suspend fun readRefused() { refused = graph.drafts.mine(me.orEmpty()).filter { it.failed != null } }
@@ -283,7 +307,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
     // A note of mine that can't be deleted any more, said once, on Home.
     val refusals by graph.deletes.refusals.collectAsStateWithLifecycle()
     var undeleted by remember { mutableStateOf<NoteDelete?>(null) }
-    val undeletedIn = undeleted?.jar?.let { it.name ?: it.kind.label() }
+    val undeletedIn = undeleted?.jar?.title()
     LaunchedEffect(refusals, returns) { undeleted = graph.deletes.refused().firstOrNull() }
     LaunchedEffect(undeleted, said, stack.last()) {
         val d = undeleted ?: return@LaunchedEffect
@@ -295,16 +319,28 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         }
     }
 
-    fun drop(j: app.jar.jar.HomeJar) { homeNote = NoteSheet(DropNoteModel(j.toJar(), graph.drafts, graph.enqueueUpload, Clock.System, me.orEmpty()), false, j.visibility == Visibility.Duo) }
+    /** A new memory from Home, for a jar only I read when there is one: it can be moved before it is kept. */
+    fun add() {
+        val jars = homeJars.jars
+        val to = jars.firstOrNull { it.visibility == Visibility.Private } ?: jars.firstOrNull() ?: return
+        homeNote = NoteSheet(DropNoteModel(to.toJar(), graph.drafts, graph.enqueueUpload, Clock.System, me.orEmpty()), false)
+    }
 
-    /** The note being written from Home or a group, over that screen. */
+    /** The memory being written from Home, over it. */
     @Composable
     fun HomeNote() {
         val online = graph.online()
         homeNote?.let { sh ->
+            val at = sh.editor.state.collectAsStateWithLifecycle().value.draft.jarId
+            // A jar that is gone from the list meanwhile keeps the name it had.
+            var jar by remember(sh) { mutableStateOf<app.jar.jar.HomeJar?>(null) }
+            homeJars.jars.firstOrNull { it.id == at }?.let { if (it != jar) jar = it }
             // Swallow touches so nothing reaches the screen underneath.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
-                DropNoteSheet(sh.editor, remember(sh) { graph.media(sh.editor.mediaId) }, Clock.System.now(), offline = !online, friend = sh.friend, onClose = ::closeNote)
+                DropNoteSheet(
+                    sh.editor, remember(sh) { graph.media(sh.editor.mediaId) }, Goes(at, jar?.title().orEmpty(), jar?.who(), jar?.memoriesInside(now) ?: 0), offline = !online, onClose = ::closeNote,
+                    jars = homeJars.jars, now = now, onMove = { (sh.editor as? DropNoteModel)?.moveTo(it.toJar()) }, backHandler = graph.backHandler,
+                )
             }
         }
     }
@@ -325,14 +361,12 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().semantics { if (sheetOpen || homeNote != null || dropping != null) hideFromAccessibility() }) {
                     HomeScreen(
-                        home, now, myName,
-                        onGroups = { prefill = null; sheetOpen = true },
-                        onProfile = { stack.add(Route.Profile) },
+                        home, now, myName, myProfile?.avatar.orEmpty(),
+                        onTab = ::show,
                         onOpenJar = { stack.add(Route.JarR(it)) },
-                        onDrop = ::drop,
+                        onAdd = ::add,
                         onNewJar = { startJar(null) },
                         onHaveCode = { prefill = ""; sheetOpen = true },
-                        onShare = graph.share,
                         focusJar = focusJar, onFocused = { focusJar = null }, said = saidHere(),
                         // Once the jars are known: before that, its jar may still come.
                         refused = if (homeJars.loading && homeJars.jars.isEmpty()) emptyList() else refused.filter { d -> homeJars.jars.none { it.id == d.jarId } },
@@ -347,13 +381,30 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
         Route.Profile -> {
             val muted = remember { MutedCircles(graph.store) }
             var mutedIds by remember { mutableStateOf(muted.ids()) }
-            val mine by produceState(emptyList<Circle>()) { value = runCatching { graph.circles.mine() }.getOrDefault(emptyList()) }
-            ProfileScreen(
-                remember { ProfileModel(graph.auth, graph.work, gate.cachedProfile(), graph.drafts, graph.cancelUpload, gate::keep,
-                    beforeSignOut = { withTimeoutOrNull(5.seconds) { graph.deletes.send() } }) }, onBack = ::pop,
-                circles = mine, muted = mutedIds,
-                onMute = { id, m -> muted.set(id, m); mutedIds = muted.ids(); graph.onRemindersChanged(null) },
-            )
+            val mine = circles.state.collectAsStateWithLifecycle().value.circles
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().semantics { if (sheetOpen) hideFromAccessibility() }) {
+                    ProfileScreen(
+                        remember { ProfileModel(graph.auth, graph.work, gate.cachedProfile(), graph.drafts, graph.cancelUpload, gate::keep,
+                            beforeSignOut = { withTimeoutOrNull(5.seconds) { graph.deletes.send() } }) },
+                        onTab = ::show, onGroups = { prefill = null; sheetOpen = true }, onHaveCode = { prefill = ""; sheetOpen = true },
+                        circles = mine, muted = mutedIds,
+                        onMute = { id, m -> muted.set(id, m); mutedIds = muted.ids(); graph.onRemindersChanged(null) },
+                        backHandler = graph.backHandler, said = saidHere(),
+                    )
+                }
+                if (sheetOpen) GroupsSheet()
+            }
+        }
+        Route.Past -> {
+            LaunchedEffect(returns) { past.refresh() }
+            PastContent(past.state.collectAsStateWithLifecycle().value, homeJars.jars, { stack.add(Route.OpenedR(it)) }, ::show, past::refresh)
+        }
+        is Route.OpenedR -> {
+            val jar = homeJars.jars.firstOrNull { it.id == route.opening.jarId }
+            // Left or deleted meanwhile: there is nothing to read here any more.
+            if (jar == null) { if (!homeJars.loading) LaunchedEffect(Unit) { pop() } }
+            else OpenedScreen(jar, route.opening, me.orEmpty(), now, graph.notes, graph.voice, onBack = ::pop, backHandler = graph.backHandler, hidden = { graph.deletes.waiting().map { it.note.id }.toSet() })
         }
         is Route.CircleR -> {
             val cs by circles.state.collectAsStateWithLifecycle()
@@ -371,32 +422,26 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             LaunchedEffect(route) { home.refresh(); asked = circles.refresh() }
             // A slow leave or delete can end after the person has moved on: the group goes from under them, and its jars from Home.
             fun gone() { stack.remove(route); home.forget { it.circleId == circle.id } }
-            // Deleted by its maker, or I was taken out: only the server's own list says so, and never over a note being written.
-            val lost = cs.fresh >= asked && !cs.offline && cs.circles.none { it.id == circle.id } && homeNote == null &&
+            // Deleted by its maker, or I was taken out: only the server's own list says so.
+            val lost = cs.fresh >= asked && !cs.offline && cs.circles.none { it.id == circle.id } &&
                 cs.leaving != circle.id && cs.deleting != circle.id // my own doing, which ends by itself
             LaunchedEffect(lost) { if (lost) { cache.forgetCircle(circle.id); gone(); say(Notice(Msg.NOT_IN_GROUP, circle.name)) } }
-            Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().semantics { if (homeNote != null) hideFromAccessibility() }) {
-                    CircleContent(
-                        circle, state, homeState, me.orEmpty(), myName, now,
-                        saidHere()?.let { if (it.about == circle.name) it.copy(about = null) else it }, // its own name is on the screen already
-                        leaving = cs.leaving == circle.id, deleting = cs.deleting == circle.id,
-                        onBack = ::pop, onShare = graph.share, onCopy = graph.copy,
-                        onOpenJar = { stack.add(Route.JarR(it)) },
-                        onDrop = ::drop,
-                        onNewJar = { startJar(circle) },
-                        onReminder = { day, time -> said = null; model.setReminder(day, time) },
-                        onRemove = { said = null; model.remove(it.userId) },
-                        onRename = { said = null; circles.rename(circle.id, it, ::sayOf) },
-                        onNewCode = { said = null; circles.newCode(circle.id, ::sayOf) },
-                        onDelete = { said = null; circles.delete(circle.id, ::sayOf, ::gone) },
-                        onLeave = { said = null; circles.leave(circle.id, ::sayOf, ::gone) },
-                        onRetry = { model.refresh(); home.refresh() },
-                        backHandler = graph.backHandler,
-                    )
-                }
-                HomeNote()
-            }
+            CircleContent(
+                circle, state, homeState, me.orEmpty(), myName, now,
+                saidHere()?.let { if (it.about == circle.name) it.copy(about = null) else it }, // its own name is on the screen already
+                leaving = cs.leaving == circle.id, deleting = cs.deleting == circle.id,
+                onBack = ::pop, onShare = graph.share, onCopy = graph.copy,
+                onOpenJar = { stack.add(Route.JarR(it)) },
+                onNewJar = { startJar(circle) },
+                onReminder = { day, time -> said = null; model.setReminder(day, time) },
+                onRemove = { said = null; model.remove(it.userId) },
+                onRename = { said = null; circles.rename(circle.id, it, ::sayOf) },
+                onNewCode = { said = null; circles.newCode(circle.id, ::sayOf) },
+                onDelete = { said = null; circles.delete(circle.id, ::sayOf, ::gone) },
+                onLeave = { said = null; circles.leave(circle.id, ::sayOf, ::gone) },
+                onRetry = { model.refresh(); home.refresh() },
+                backHandler = graph.backHandler,
+            )
         }
         is Route.NewJar -> {
             val cs by circles.state.collectAsStateWithLifecycle()
@@ -440,7 +485,7 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
             var busy by remember(route.id) { mutableStateOf(false) }
             // Back from the jar returns to the opened screen; the system Back handler for it is the one for this route.
             graph.backHandler(opened != null && inJar) { inJar = false; busy = false }
-            if (opened != null && !inJar && !busy) OpenedScreen(opened, me.orEmpty(), now, graph.notes, graph.voice, onBack = ::pop, onGoToJar = { inJar = true }, backHandler = graph.backHandler, hidden = { graph.deletes.waiting().map { it.note.id }.toSet() })
+            if (opened != null && !inJar && !busy) OpenedScreen(opened, Opening(opened.id, checkNotNull(opened.openedAt), opened.openedCount), me.orEmpty(), now, graph.notes, graph.voice, onBack = ::pop, onGoToJar = { inJar = true }, backHandler = graph.backHandler, hidden = { graph.deletes.waiting().map { it.note.id }.toSet() })
             else {
                 var tries by remember(route) { mutableIntStateOf(0) }
                 // What this phone knows shows at once, with no signal too; the network only for a jar never seen on it.
@@ -450,15 +495,16 @@ private fun Home(graph: AppGraph, gate: SessionGate, scope: CoroutineScope) {
                     if (known == null) value = runCatching { graph.jars.jar(route.id) }
                 }
                 val open = jar?.getOrNull()
-                val kind = open?.kind?.label()
-                val jarName = open?.let { it.name ?: kind }
+                val jarName = open?.title()
                 var leaving by remember(route) { mutableStateOf(false) }
                 LaunchedEffect(lost, busy, leaving) { if (lost && !busy && !leaving) { gone(); say(Notice(Msg.NOT_IN_JAR, jarName)) } }
                 if (open == null) JarOpening(jar?.isFailure == true, { tries++ }, ::pop)
                 else OpenJar(graph, open, me.orEmpty(), myName, scope, circles.state.collectAsStateWithLifecycle().value.circles.firstOrNull { it.id == open.circleId },
                     onLeft = ::gone,
                     onFailed = { n -> say(n.copy(about = home.state.value.jars.firstOrNull { it.id == route.id }?.name ?: jarName)) }, returns = returns, openedBefore = listed?.openedAt != null,
-                    back = if (opened != null && inJar) ({ inJar = false; busy = false }) else ::pop, onBusy = { b, l -> busy = b; leaving = l }, onRenamed = { home.refresh() }, partner = listed?.partnerName)
+                    back = if (opened != null && inJar) ({ inJar = false; busy = false }) else ::pop, onBusy = { b, l -> busy = b; leaving = l }, onRenamed = { home.refresh() }, partner = listed?.partnerName,
+                    // In its week the opened screen is the way in, and is already behind this one.
+                    onReadPast = listed?.openedAt?.takeIf { opened == null }?.let { at -> { stack.add(Route.OpenedR(Opening(route.id, at, listed.openedCount))) } })
             }
         }
     }
@@ -475,9 +521,8 @@ private fun OnReturn(returns: Int, block: () -> Unit) {
 @Composable
 private fun OpenJar(
     graph: AppGraph, open: Jar, me: String, myName: String, scope: CoroutineScope, circle: Circle?, onLeft: () -> Unit, onFailed: (Notice) -> Unit, returns: Int, openedBefore: Boolean,
-    back: () -> Unit, onBusy: (Boolean, Boolean) -> Unit, onRenamed: () -> Unit, partner: String?,
+    back: () -> Unit, onBusy: (Boolean, Boolean) -> Unit, onRenamed: () -> Unit, partner: String?, onReadPast: (() -> Unit)?,
 ) {
-    val friend = open.visibility == Visibility.Duo
     // The model's ticker lives in this screen's scope, so it stops when the screen leaves.
     val screenScope = rememberCoroutineScope()
     var here by remember(open.id) { mutableStateOf(true) }
@@ -511,17 +556,23 @@ private fun OpenJar(
             JarScreen(
                 model,
                 me, myName, onBack = back,
-                onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me), false, friend) },
-                onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true, friend) },
+                onDrop = { sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me), false) },
+                onEdit = { n -> sheet = NoteSheet(EditNoteModel(open, n, graph.drafts, graph.notes), true) },
                 onShare = graph.share,
-                onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me, initial = d), false, friend) },
-                onLeft = onLeft, circle = circle, backHandler = graph.backHandler, onSheet = { menuOpen = it }, partner = partner, openedBefore = openedBefore, onCopy = graph.copy,
+                onEditDraft = { d -> sheet = NoteSheet(DropNoteModel(open, graph.drafts, graph.enqueueUpload, Clock.System, me, initial = d), false) },
+                onLeft = onLeft, circle = circle, backHandler = graph.backHandler, onSheet = { menuOpen = it }, partner = partner, openedBefore = openedBefore, onCopy = graph.copy, onReadPast = onReadPast,
             )
         }
         sheet?.let { s ->
             // Swallow touches so nothing reaches the jar underneath.
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
-                DropNoteSheet(s.editor, remember(s) { graph.media(s.editor.mediaId) }, Clock.System.now(), offline = !online, editing = s.editing, friend = s.friend, onClose = ::close)
+                val jar = state.jar
+                val friend = state.readers.firstOrNull { it.userId != me }?.displayName ?: partner
+                val inside = state.summary?.let { if (jar.visibility == Visibility.Private) it.myNotes else it.totalNotes } ?: 0
+                DropNoteSheet(
+                    s.editor, remember(s) { graph.media(s.editor.mediaId) }, Goes(jar.id, jar.title(), whoLine(jar.visibility, circle?.name, friend), inside),
+                    offline = !online, editing = s.editing, onClose = ::close, backHandler = graph.backHandler,
+                )
             }
         }
     }

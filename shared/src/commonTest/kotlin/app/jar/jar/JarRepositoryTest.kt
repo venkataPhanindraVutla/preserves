@@ -95,6 +95,17 @@ class JarManageRepositoryTest {
     }
 
     @Test
+    fun openingsAreNewestFirst() = runTest {
+        val mock = MockSupabase { _, _ ->
+            json("""[{"jar_id":"j1","opened_at":"2026-12-31T14:30:00+00:00","notes":12},{"jar_id":"j1","opened_at":"2027-12-31T14:30:00+00:00","notes":30}]""")
+        }
+        val got = SupabaseJarRepository(mock.client).openings()
+        assertEquals("/rest/v1/rpc/my_openings", mock.calls.single().first)
+        assertEquals(listOf(30, 12), got.map { it.notes })
+        assertEquals(kotlin.time.Instant.parse("2026-12-31T20:00:00+05:30"), got.last().openedAt)
+    }
+
+    @Test
     fun leaveAndRenameSendKeys() = runTest {
         val mock = MockSupabase { _, _ -> json("null") }
         val repo = SupabaseJarRepository(mock.client)

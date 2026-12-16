@@ -3,7 +3,6 @@ package app.jar.jar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,23 +26,31 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.account.Msg
 import app.jar.circle.CirclesModel
 import app.jar.circle.CirclesState
-import app.jar.seal.Openings
 import app.jar.ui.components.AccentHeading
 import app.jar.ui.components.Backdrop
-import app.jar.ui.components.CornerSun
-import app.jar.ui.components.GlassButton
 import app.jar.ui.components.InviteLabel
 import app.jar.ui.components.PrimaryButton
-import app.jar.ui.label
+import app.jar.ui.components.SoftButton
 import app.jar.ui.openingDate
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
 import app.jar.ui.theme.PaneShape
-import app.jar.ui.theme.glass
+import app.jar.ui.theme.paperCard
 import jar.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.join_cta
+import jar.shared.generated.resources.join_from_accent
+import jar.shared.generated.resources.join_from_prefix
+import jar.shared.generated.resources.join_generic_accent
+import jar.shared.generated.resources.join_generic_prefix
+import jar.shared.generated.resources.join_jar_description
+import jar.shared.generated.resources.join_not_now
+import jar.shared.generated.resources.join_step1
+import jar.shared.generated.resources.join_step2
+import jar.shared.generated.resources.join_step3
 import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
 
 /** The duo invite card. Opens the jar once the join lands (or you were already in). */
 @Composable
@@ -60,20 +67,15 @@ fun JoinDuoScreen(model: CirclesModel, invite: Invite.Duo, now: Instant, onJoine
 fun JoinDuoContent(invite: Invite.Duo, state: CirclesState, now: Instant, onJoin: () -> Unit, onNotNow: () -> Unit) {
     val full = state.error?.msg == Msg.JAR_FULL
     val from = invite.from
-    val scroll = rememberScrollState()
-    Backdrop({ CornerSun(scroll) }) {
+    Backdrop {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(JarDims.screenPad), verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
-            Column(Modifier.weight(1f).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(JarDims.gap)) {
                 InviteLabel()
-                JarArt(0.08f, "", stringResource(Res.string.join_jar_description), Modifier.width(110.dp))
-                if (from != null) AccentHeading(stringResource(Res.string.join_from_prefix, from), stringResource(Res.string.join_from_accent))
-                else AccentHeading(stringResource(Res.string.join_generic_prefix), stringResource(Res.string.join_generic_accent))
-                Column(Modifier.fillMaxWidth().glass(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text((invite.kind?.let { stringResource(Res.string.join_kind_duo, it.label()) } ?: stringResource(Res.string.join_duo_only)).uppercase(), Modifier.padding(end = 12.dp), style = Theme.type.label)
-                        Text(stringResource(Res.string.who_duo), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
-                    }
-                    listOf(stringResource(Res.string.join_step1), stringResource(Res.string.join_step2), stringResource(Res.string.join_step3, openingDate(maxOf(now, Openings.start)))).forEachIndexed { i, t ->
+                JarPicture(0, JarLook(), stringResource(Res.string.join_jar_description), Modifier.width(170.dp))
+                if (from != null) AccentHeading(stringResource(Res.string.join_from_prefix, from), stringResource(Res.string.join_from_accent), align = TextAlign.Center)
+                else AccentHeading(stringResource(Res.string.join_generic_prefix), stringResource(Res.string.join_generic_accent), align = TextAlign.Center)
+                Column(Modifier.fillMaxWidth().paperCard(PaneShape).padding(JarDims.panePad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(stringResource(Res.string.join_step1), stringResource(Res.string.join_step2), stringResource(Res.string.join_step3, openingDate())).forEachIndexed { i, t ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("${i + 1}", style = Theme.type.body.copy(color = Theme.colors.ink), modifier = Modifier.width(18.dp))
                             Text(t, style = Theme.type.body)
@@ -83,8 +85,7 @@ fun JoinDuoContent(invite: Invite.Duo, state: CirclesState, now: Instant, onJoin
                 state.error?.let { Text(it.text(), style = Theme.type.title, textAlign = TextAlign.Center) }
             }
             if (!full) PrimaryButton(stringResource(Res.string.join_cta), onJoin, enabled = !state.joining)
-            // A button with its own ground: a teal link is lost on the teal shape behind it.
-            GlassButton(stringResource(Res.string.join_not_now), onNotNow)
+            SoftButton(stringResource(Res.string.join_not_now), onNotNow)
         }
     }
 }

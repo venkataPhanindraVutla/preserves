@@ -31,6 +31,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.jar.note.OpenedNote
+import app.jar.jar.Opening
 import app.jar.account.Profile
 import app.jar.circle.Circle
 import app.jar.circle.CircleHasNotes
@@ -94,6 +96,8 @@ class GroupsAndJarsInAppTest {
         private fun <T> up(v: T) = if (down) lost() else v
         override suspend fun duos() = up(home.filter { it.visibility == Visibility.Duo }.map { it.toJar() })
         override suspend fun mine() = up(home)
+        var past = emptyList<Opening>()
+        override suspend fun openings() = up(past)
         override suspend fun jar(id: String): Jar = if (refuses) error("no rows") else up(home.first { it.id == id }.toJar())
         // Only the people of a two-person jar have rows of their own: a group's are its members.
         override suspend fun members(jarId: String): List<Member> { gate?.await(); return up(if (jarId == "d1") people else emptyList()) }
@@ -120,12 +124,16 @@ class GroupsAndJarsInAppTest {
     }
     private class Drafts : KeptDeletes() {
         var list = listOf<NoteDraft>()
+        val saved = mutableListOf<NoteDraft>()
+        override suspend fun save(d: NoteDraft) { saved += d }
         override suspend fun all() = list
         override suspend fun remove(id: String) { list = list.filter { it.id != id } }
     }
     private val log = mutableListOf<String>()
     private inner class Notes : NoteRepository by NoNotes() {
         var mine = listOf<EditableNote>(); var delete: suspend () -> Unit = {}
+        var opened: (Instant) -> List<OpenedNote> = { emptyList() }
+        override suspend fun opened(jarId: String, openedAt: Instant) = opened(openedAt)
         override suspend fun editable(jarId: String) = mine.filter { it.jarId == jarId }
         override suspend fun delete(n: EditableNote) { delete.invoke(); log += "delete ${n.id}"; mine = mine.filter { it.id != n.id } }
     }
@@ -167,7 +175,8 @@ class GroupsAndJarsInAppTest {
     private fun back() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
     private fun no(vararg t: String) = t.forEach { rule.onNodeWithText(it, substring = true).assertDoesNotExist() }
     private fun yes(vararg t: String) = t.forEach { rule.onNodeWithText(it, substring = true).assertExists() }
-    private fun openGroup() { launch(); click("Groups"); click("Gang"); yes("Jars in this group") }
+    private fun groupList() { click("Profile"); scrollTo("Your groups") }
+    private fun openGroup() { launch(); groupList(); click("Gang"); yes("Jars in this group") }
     private fun gate(then: () -> Unit = {}): Pair<CompletableDeferred<Unit>, suspend () -> Unit> { val g = CompletableDeferred<Unit>(); return g to { g.await(); then() } }
     private fun finish(g: CompletableDeferred<Unit>) { g.complete(Unit); rule.waitForIdle() }
 
@@ -180,7 +189,7 @@ class GroupsAndJarsInAppTest {
         openGroup(); click("Priya"); click("Remove them")
         no("Priya"); click("Invite")
         assertTrue("NEWCOD" in shared.single(), shared.single())
-        back(); click("Groups"); yes("Only you")
+        back(); groupList(); yes("Only you")
     }
 
     @Test
@@ -236,7 +245,7 @@ class GroupsAndJarsInAppTest {
         val (g, slow) = gate { lost() }; jars.leave = slow; jars.home = listOf(duo); launch("d1")
         scrollTo("Delete"); click("Delete jar"); back(); no(noSignal)
         finish(g); seen("Letters: $noSignal")
-        rule.onNodeWithContentDescription("Your profile").performClick(); rule.waitForIdle(); back()
+        click("Profile"); back()
         no(noSignal)
     }
 
@@ -244,7 +253,7 @@ class GroupsAndJarsInAppTest {
     fun aGroupLeftIsNotOnHomeEvenIfTheSignalDropsAfter() {
         jars.home = listOf(groupJar); groups.people = listOf(me); openGroup()
         scrollTo("Leave group"); jars.down = true; click("Leave")
-        no("Jars in this group", "Worries"); yes("Make your first jar")
+        no("Jars in this group"); click("Home"); no("Worries"); yes("Make your first jar")
         assertEquals(emptyList(), HomeCache(store, "u1").homeJars())
     }
 
@@ -287,13 +296,13 @@ class GroupsAndJarsInAppTest {
         jars.home = listOf(duo); launch("d1")
         jars.home = emptyList(); jars.down = true; groups.down = true
         HomeCache(store, "u1").saveHomeJars(emptyList()); resume()
-        yes("Add a note"); no("no longer")
+        yes("Add a memory"); no("no longer")
     }
 
     @Test
     fun aNoteBeingWrittenIsNotTakenAwayWithTheJar() {
-        jars.home = listOf(duo); launch("d1"); click("Add a note")
-        rule.onNodeWithContentDescription("Your note").performTextInput("my words"); rule.waitForIdle()
+        jars.home = listOf(duo); launch("d1"); click("Add a memory")
+        rule.onNodeWithContentDescription("Your memory").performTextInput("my words"); rule.waitForIdle()
         jars.home = emptyList(); resume(); yes("my words")
         rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
         yes("You're no longer in Letters.")
@@ -303,44 +312,44 @@ class GroupsAndJarsInAppTest {
     fun aRefusedNoteCanBeCopiedAndDeleted() {
         jars.home = listOf(duo)
         drafts.list = listOf(NoteDraft("n1", "d1", JarKind.Letters, at, body = "my words", authorId = "u1", failed = DropResult.Invalid))
-        launch("d1"); yes("The jar couldn't take this note.", "my words")
+        launch("d1"); yes("The jar couldn't take this memory.", "my words")
         scrollTo("Copy text"); assertEquals(listOf("my words"), copied)
-        rule.onNodeWithContentDescription("Delete note").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Delete memory").performScrollTo().performClick(); rule.waitForIdle()
         yes("this is the only copy"); assertEquals(1, drafts.list.size)
-        click("Delete note"); no("The jar couldn't take this note."); assertEquals(emptyList(), drafts.list)
+        click("Delete memory"); no("The jar couldn't take this memory."); assertEquals(emptyList(), drafts.list)
     }
 
     @Test
     fun aRefusedNoteWhoseJarIsGoneIsOnHome() {
         val note = NoteDraft("n1", "d1", JarKind.Letters, at, body = "my words", authorId = "u1", failed = DropResult.NotMember, jarName = "Goa")
         jars.home = listOf(duo); drafts.list = listOf(note, note.copy(id = "n2", jarId = "d2", jarName = null, body = "", photoFile = "p"), note.copy(id = "n3", authorId = "u2", body = "hers"), note.copy(id = "n4", body = "on its way", failed = null))
-        launch(); yes("Your note couldn't be added to Letters", "Photo"); no("Goa", "my words") // the jar is there, with the note in it
+        launch(); yes("Your memory couldn't be added to Letters", "Photo"); no("Goa", "my words") // the jar is there, with the note in it
         jars.home = emptyList(); resume()
-        yes("Your note couldn't be added to Goa", "my words"); no("hers", "on its way")
+        yes("Your memory couldn't be added to Goa", "my words"); no("hers", "on its way")
         scrollTo("Copy text"); assertEquals(listOf("my words"), copied)
-        rule.onAllNodesWithContentDescription("Delete note").onFirst().performScrollTo().performClick(); rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Delete memory").onFirst().performScrollTo().performClick(); rule.waitForIdle()
         yes("this is the only copy"); back(); assertEquals(4, drafts.list.size)
-        rule.onAllNodesWithContentDescription("Delete note").onFirst().performScrollTo().performClick(); rule.waitForIdle()
-        click("Delete note"); no("Goa", "my words"); assertEquals(listOf("n2", "n3", "n4"), drafts.list.map { it.id })
+        rule.onAllNodesWithContentDescription("Delete memory").onFirst().performScrollTo().performClick(); rule.waitForIdle()
+        click("Delete memory"); no("Goa", "my words"); assertEquals(listOf("n2", "n3", "n4"), drafts.list.map { it.id })
     }
 
     @Test
     fun afterTheOpeningOnlyNotesStillSealedAreCounted() {
         jars.home = listOf(groupJar.copy(openedAt = Clock.System.now() - 1.hours, openedCount = 3)); groups.people = listOf(me)
         launch("g1"); click("Go to the jar")
-        yes("No notes inside"); no("yet", "Sealed until it opens")
-        jars.notes = 2; resume(); yes("2 notes inside", "Sealed until it opens")
+        yes("Gang · Nothing inside"); no("Nothing inside yet")
+        jars.notes = 2; resume(); yes("Gang · 2 memories")
     }
 
     @Test
     fun aloneInAGroupLeavingItsJarSaysNobodyWillRead() {
         jars.home = listOf(groupJar); jars.notes = 2; groups.people = listOf(me); launch("g1")
-        scrollTo("Leave"); no("for the others to read"); yes("nobody will be able to read these notes")
+        scrollTo("Leave"); no("for the others to read"); yes("nobody will be able to read what's inside")
     }
 
     @Test
     fun aloneInAGroupLeavingItSaysNobodyWillRead() {
-        groups.people = listOf(me); openGroup(); scrollTo("Leave group"); yes("nobody will be able to read its notes")
+        groups.people = listOf(me); openGroup(); scrollTo("Leave group"); yes("nobody will be able to read its memories")
     }
 
     // Every action of the group screen, through the app to the server and back.
@@ -368,10 +377,11 @@ class GroupsAndJarsInAppTest {
     }
 
     @Test
-    fun aNewCodeThatFailsAfterGoingBackIsSaidOnHome() {
+    fun aNewCodeThatFailsAfterGoingBackIsSaidOnce() {
         val (g, slow) = gate { lost() }; openGroup(); groups.change = slow
         scrollTo("New code"); click("Make new code"); back(); finish(g)
         seen("Gang: $noSignal")
+        click("Home"); no(noSignal)
     }
 
     @Test
@@ -387,24 +397,21 @@ class GroupsAndJarsInAppTest {
         scrollTo("Delete"); click("Delete group")
         rule.onNodeWithText("Deleting…").assertIsNotEnabled(); rule.onNodeWithText("Leave group").assertIsNotEnabled()
         jars.down = true; finish(g)
-        no("Jars in this group", "Worries"); yes("Make your first jar")
-        click("Groups"); no("Gang")
+        no("Jars in this group"); click("Home"); no("Worries"); yes("Make your first jar")
+        groupList(); no("Gang")
     }
 
     @Test
     fun aGroupWithNotesIsNotDeletedAndSaysWhy() {
         openGroup(); groups.change = { throw CircleHasNotes() }
         scrollTo("Delete"); click("Delete group")
-        seen("Its jars hold notes, so it can't be deleted."); yes("Jars in this group")
+        seen("Its jars hold memories, so it can't be deleted."); yes("Jars in this group")
         rule.onNodeWithText("Leave group").assertIsEnabled()
     }
 
     @Test
-    fun theGroupsPlusWritesANoteAndItsButtonStartsAJarForIt() {
-        jars.home = listOf(groupJar); openGroup()
-        rule.onNodeWithContentDescription("Add a note to Worries").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Your note").assertExists()
-        back(); no("Your note"); yes("Jars in this group")
+    fun theGroupsButtonStartsAJarForIt() {
+        openGroup()
         click("Start a jar for this group")
         rule.onNode(hasSetTextAction()).performTextInput("Goa"); rule.waitForIdle()
         yes("Start Goa", "Gang")
@@ -412,14 +419,14 @@ class GroupsAndJarsInAppTest {
 
     @Test
     fun theGroupsSheetCountsPeopleAndJars() {
-        jars.home = listOf(groupJar, groupJar.copy(id = "g2"), duo); launch(); click("Groups")
+        jars.home = listOf(groupJar, groupJar.copy(id = "g2"), duo); launch(); groupList()
         yes("2 people · 2 jars")
     }
 
     @Test
     fun tryAgainReadsTheGroupsPeopleAndItsJars() {
         launch(); HomeCache(store, "u1").forgetCircle("c1")
-        click("Groups"); groups.down = true; jars.down = true
+        groupList(); groups.down = true; jars.down = true
         click("Gang"); yes(noSignal)
         groups.down = false; jars.down = false; jars.home = listOf(groupJar)
         click("Try again"); yes("Priya", "Worries")
@@ -431,21 +438,21 @@ class GroupsAndJarsInAppTest {
         jars.gate = CompletableDeferred(); jars.home = listOf(duo.copy(memberCount = 2, partnerName = "Priya", leaveDeletes = false))
         launch("d1"); rule.mainClock.advanceTimeBy(500)
         yes("With Priya")
-        rule.onNodeWithContentDescription("Loading who has added notes")
+        rule.onNodeWithContentDescription("Loading who has added memories")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     @Test
     fun aFriendWhoLeftIsStillNamed() {
         jars.home = listOf(duo.copy(memberCount = 2, partnerName = "Priya")); launch("d1")
-        yes("With Priya"); no("one friend")
+        yes("With Priya"); no("For two")
     }
 
     @Test
     fun aGroupCodeThatIsAFriendsOpensTheirInvite() {
-        launch(); click("Groups"); scrollTo("Join with a code")
+        launch(); groupList(); scrollTo("Join with a code")
         rule.onNodeWithContentDescription("Group code").performScrollTo().performTextInput("xy34zw"); scrollTo("Join group")
-        yes("No group with that code"); scrollTo("Try it as a duo code"); yes("Join the jar")
+        yes("No group with that code"); scrollTo("Try it as a code for two"); yes("Join the jar")
     }
 
     /** In Start a jar with no groups yet, [pick] done, then into Gang by its code. */
@@ -463,15 +470,15 @@ class GroupsAndJarsInAppTest {
 
     @Test
     fun aGroupJoinedWhileStartingAJarNeverReplacesAChoice() {
-        joinWhileStarting { scrollTo("Just me") }; picked("Gang", false); picked("Just me", true)
+        joinWhileStarting { scrollTo("Just for me") }; picked("Gang", false); picked("Just for me", true)
     }
 
     @Test
     fun aGroupThatCouldNotStartKeepsItsName() {
-        launch(); click("Groups"); scrollTo("Start a group"); groups.change = { lost() }
+        launch(); groupList(); scrollTo("Start a group"); groups.change = { lost() }
         rule.onNode(hasSetTextAction()).performTextInput("Goa people"); scrollTo("Start group")
         yes(noSignal, "Goa people")
-        groups.change = {}; scrollTo("Start group"); no("Start group"); yes("Goa people")
+        groups.change = {}; scrollTo("Start group"); no("Start group"); rule.onNodeWithText("Goa people").assertExists()
     }
 
     // Deleting a note, which nothing the person does next may lose.
@@ -481,7 +488,7 @@ class GroupsAndJarsInAppTest {
         jars.home = listOf(duo.copy(memberCount = 2, partnerName = "Priya", leaveDeletes = false), groupJar); jars.people = listOf(me, priya)
         jars.leave = { log += "leave" }; notes.mine = n.toList(); launch(jar)
     }
-    private fun deleteFirst() { rule.onAllNodesWithContentDescription("Delete note").onFirst().performScrollTo().performClick(); rule.waitForIdle() }
+    private fun deleteFirst() { rule.onAllNodesWithContentDescription("Delete memory").onFirst().performScrollTo().performClick(); rule.waitForIdle() }
 
     @Test
     fun leavingTheJarRightAfterADeleteSendsTheDeleteFirst() {
@@ -514,7 +521,7 @@ class GroupsAndJarsInAppTest {
     fun aDeleteMadeWithNoSignalIsHiddenAfterARestartAndSentOnTheNextReturn() {
         inTheJar(mine("n1", "first words")); notes.delete = { lost() }; deleteFirst(); stop(); destroy()
         rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
-        launch("d1"); yes("Add a note"); no("first words"); assertEquals(listOf("n1"), drafts.waiting.keys.toList())
+        launch("d1"); yes("Add a memory"); no("first words"); assertEquals(listOf("n1"), drafts.waiting.keys.toList())
         notes.delete = {}; resume(); assertEquals(listOf("delete n1"), log)
         no("first words"); assertEquals(0, drafts.waiting.size)
     }
@@ -535,7 +542,7 @@ class GroupsAndJarsInAppTest {
     @Test
     fun aGroupIsNotLeftWhileDeletesInItsJarsCannotBeSent() {
         inTheJar(mine("n1", "first words", "g1"), jar = "g1"); notes.delete = { lost() }; groups.change = { log += "leave" }
-        deleteFirst(); back(); click("Groups"); click("Gang"); scrollTo("Leave group"); click("Leave")
+        deleteFirst(); back(); groupList(); click("Gang"); scrollTo("Leave group"); click("Leave")
         seen(noSignal); yes("Jars in this group"); assertEquals(emptyList(), log)
         notes.delete = {}; scrollTo("Leave group"); click("Leave"); assertEquals(listOf("delete n1", "leave"), log)
     }
@@ -544,8 +551,8 @@ class GroupsAndJarsInAppTest {
     fun aNoteThatCanNoLongerBeDeletedIsToldOnceOnHome() {
         val n = mine("n1", "first words"); jars.home = listOf(duo); notes.delete = { throw NoteSealed() }
         drafts.waiting["n1"] = NoteDelete(n, duo.toJar(), "u1"); drafts.waiting["n2"] = NoteDelete(n.copy(id = "n2"), duo.toJar().copy(name = "Goa"), "u1")
-        launch(); seen("Your note in Letters couldn't be deleted.")
-        stop(); resume(); seen("Your note in Goa couldn't be deleted."); no("note in Letters")
+        launch(); seen("Your memory in Letters couldn't be deleted.")
+        stop(); resume(); seen("Your memory in Goa couldn't be deleted."); no("memory in Letters")
         stop(); resume(); no("couldn't be deleted"); assertEquals(0, drafts.waiting.size)
     }
 
@@ -554,7 +561,7 @@ class GroupsAndJarsInAppTest {
         jars.home = listOf(duo); notes.delete = { lost() }; drafts.waiting["n1"] = NoteDelete(mine("n1", "x"), duo.toJar(), "u1")
         auth.onSignOut = { log += "sign out" }
         launch(); notes.delete = {}
-        rule.onNodeWithContentDescription("Your profile").performClick(); rule.waitForIdle(); scrollTo("Sign out")
+        click("Profile"); scrollTo("Sign out")
         assertEquals(listOf("delete n1", "sign out"), log)
     }
 
@@ -574,13 +581,59 @@ class GroupsAndJarsInAppTest {
         yes("Jars in this group"); finish(g); no("Jars in this group", "no longer")
     }
 
+    /** Home's question starts one in the jar only I read, and it can be sent to another. */
     @Test
-    fun aNoteBeingWrittenIsNotTakenAwayWithTheGroup() {
-        jars.home = listOf(groupJar); openGroup()
-        rule.onNodeWithContentDescription("Add a note to Worries").performScrollTo().performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("Your note").performTextInput("my words"); rule.waitForIdle()
-        groups.list = emptyList(); resume(); yes("my words", "Jars in this group")
-        rule.onNodeWithContentDescription("Close").performClick(); rule.waitForIdle()
-        yes("You're no longer in Gang.")
+    fun aMemoryFromHomeGoesToMyOwnJarUnlessMoved() {
+        jars.home = listOf(duo.copy(name = "Us"), duo.copy(id = "p1", visibility = Visibility.Private, name = "Diary")); launch()
+        click("What made you smile today?"); yes("Only you will read it.")
+        rule.onNodeWithContentDescription("Your memory").performTextInput("my words"); rule.waitForIdle()
+        click("Diary"); click("Us"); yes("Signed with your name.", "my words")
+        click("Keep it")
+        assertEquals(listOf("d1" to "my words"), drafts.saved.map { it.jarId to it.body })
+    }
+
+    // What has opened, which stays readable for good.
+
+    private val ny2024 = Instant.parse("2024-12-31T14:30:00Z")
+    private val ny2025 = Instant.parse("2025-12-31T14:30:00Z")
+
+    @Test
+    fun everyOpeningIsKeptByYearAndReadAgain() {
+        jars.home = listOf(duo.copy(name = "Us"), groupJar.copy(name = "Goa"))
+        jars.past = listOf(Opening("d1", ny2024, 2), Opening("d1", ny2025, 5), Opening("g1", ny2025, 1), Opening("gone", ny2024, 4))
+        notes.opened = { at -> listOf(OpenedNote("n1", "u2", at, "words of ${if (at == ny2024) "2024" else "2025"}", null, null, null, null, "Priya")) }
+        launch(); click("Opened")
+        yes("2025", "2024", "2 jars · 6 memories", "1 jar · 2 memories")
+        rule.onAllNodesWithText("Us").onLast().performScrollTo(); click("Us")
+        yes("Us, 2024"); click("Open your memories"); yes("words of 2024")
+        back(); back(); yes("Years you've opened")
+    }
+
+    @Test
+    fun whatOpenedSaysWhyItCannotBeReadAndTriesAgain() {
+        jars.home = listOf(duo.copy(name = "Us")); jars.past = listOf(Opening("d1", ny2024, 2)); launch()
+        jars.down = true; click("Opened"); yes("Couldn't load what you've opened. $noSignal")
+        jars.down = false; click("Try again"); yes("2024", "Us"); no(noSignal)
+        click("Home"); yes("Your jars"); no(noSignal)
+    }
+
+    @Test
+    fun beforeAnythingOpensItSaysWhenWithoutCounting() {
+        launch(); click("Opened"); yes("Nothing has opened yet. Your jars open on 31 December, 8 pm")
+    }
+
+    @Test
+    fun theOpeningNotificationLeadsToWhatOpened() {
+        jars.home = listOf(duo.copy(name = "Us")); jars.past = listOf(Opening("d1", ny2024, 2)); launch("d1"); yes("Add a memory")
+        graph!!.showOpened.value = true; rule.waitForIdle()
+        yes("Years you've opened", "2024"); back(); yes("Your jars")
+    }
+
+    @Test
+    fun anInviteToldOnTheWelcomeScreenIsAskedForAfterSigningIn() {
+        auth.signedInUserId.value = null; auth.profile = Profile("u1", "Asha"); launch()
+        click("I have an invite"); yes("Sign in first, then add your code.")
+        auth.signedInUserId.value = "u1"; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Group code").assertExists()
     }
 }

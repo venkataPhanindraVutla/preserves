@@ -25,7 +25,7 @@ class JoinCircleScreenTest {
     fun namesWhoInvitedYouAndTheCircle() {
         show(Invite.Circle("Q4M8T2", "Priya", "The Gang"))
         rule.onNodeWithText("Priya invited you to The Gang", substring = true).assertExists()
-        rule.onNodeWithText("On 31 December, 8 pm the jars open and you read each other's notes.").assertExists()
+        rule.onNodeWithText("On 31 December, 8 pm the jars open and you read them together.").assertExists()
     }
 
     @Test

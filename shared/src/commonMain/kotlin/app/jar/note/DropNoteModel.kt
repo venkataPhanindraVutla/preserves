@@ -3,13 +3,13 @@ package app.jar.note
 import app.jar.account.Msg
 import app.jar.account.Notice
 import app.jar.jar.Jar
+import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.time.Clock
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 data class DropNoteState(
     val draft: NoteDraft,
@@ -23,7 +23,7 @@ data class DropNoteState(
 )
 
 class DropNoteModel(
-    private val jar: Jar,
+    private var jar: Jar,
     private val store: DraftStore,
     private val enqueueUpload: () -> Unit,
     private val clock: Clock,
@@ -41,6 +41,14 @@ class DropNoteModel(
     override val mediaId get() = _state.value.draft.id
 
     private fun edit(f: (NoteDraft) -> NoteDraft) { _state.value = _state.value.let { it.copy(draft = f(it.draft), problem = null) } }
+
+    /** Puts it in another jar of mine, with everything written and added so far. Not once it is on its way. */
+    fun moveTo(to: Jar) {
+        if (_state.value.saving || _state.value.saved) return
+        jar = to
+        edit { it.copy(jarId = to.id, kind = to.kind) }
+        _state.value = _state.value.copy(signed = to.visibility.isShared)
+    }
 
     override fun setBody(v: String) = edit { it.copy(body = v) }
     override fun setLink(v: String?) = edit { it.copy(linkUrl = v?.takeIf { s -> s.isNotBlank() }) }

@@ -11,10 +11,10 @@ class OpeningsTest {
     private fun i(s: String) = Instant.parse(s)
 
     @Test fun nextMatchesSql() {
-        assertEquals(i("2027-06-30T20:00:00+05:30"), Openings.next(i("2027-01-01T00:00:00+05:30")))
-        assertEquals(i("2027-06-30T20:00:00+05:30"), Openings.next(i("2027-06-30T19:59:00+05:30")))
-        assertEquals(i("2027-12-31T20:00:00+05:30"), Openings.next(i("2027-06-30T20:00:00+05:30")))
-        assertEquals(i("2028-06-30T20:00:00+05:30"), Openings.next(i("2027-12-31T20:00:00+05:30")))
+        assertEquals(i("2026-12-31T20:00:00+05:30"), Openings.next(i("2026-12-16T00:00:00+05:30")))
+        assertEquals(i("2026-12-31T20:00:00+05:30"), Openings.next(i("2026-12-31T19:59:00+05:30")))
+        assertEquals(i("2027-12-31T20:00:00+05:30"), Openings.next(i("2026-12-31T20:00:00+05:30")))
+        assertEquals(i("2027-12-31T20:00:00+05:30"), Openings.next(i("2027-06-01T00:00:00+05:30")))
     }
 
     @Test fun startIsTheTestRun() {

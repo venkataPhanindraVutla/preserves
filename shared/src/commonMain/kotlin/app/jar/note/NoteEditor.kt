@@ -2,6 +2,7 @@ package app.jar.note
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the note sheet drives: a new drop ([DropNoteModel]) or an edit inside the 24 hours ([EditNoteModel]). */
@@ -20,18 +21,24 @@ interface NoteEditor {
     suspend fun submit(): Boolean
 }
 
+/** The photo of one memory: [pick] opens the picker; [preview] is null until it is read, or when this phone does not have it. */
+class PhotoPick(val preview: ImageBitmap? = null, val problem: String? = null, val pick: () -> Unit = {})
+
+/** The voice of one memory. [seconds] is set while it records. [record] starts and stops recording; [hear] plays and stops it, null when this phone does not have it. */
+class VoicePick(val seconds: Int? = null, val playing: Boolean = false, val problem: String? = null, val record: () -> Unit = {}, val hear: (() -> Unit)? = null)
+
 /**
- * The platform's attachment pickers, drawn by the sheet where the kind allows them. Each gets the current file name
- * (null for none) and reports a new one, or null to remove it. Files are named relative to the draft store.
+ * The platform's pickers, which the composer draws the buttons for. Each gets the current file name (null for none) and
+ * reports a new one. Files are named relative to the draft store. [place] is a map with its pin in the middle.
  */
 class NoteMedia(
-    val photo: @Composable (file: String?, onFile: (String?) -> Unit, modifier: Modifier) -> Unit,
-    val voice: @Composable (file: String?, onFile: (String?) -> Unit, modifier: Modifier) -> Unit,
+    val photo: @Composable (file: String?, onFile: (String?) -> Unit) -> PhotoPick,
+    val voice: @Composable (file: String?, onFile: (String?) -> Unit) -> VoicePick,
     val place: @Composable (lat: Double?, lng: Double?, onMove: (Double, Double) -> Unit, modifier: Modifier) -> Unit,
 ) {
     companion object {
         /** Where a platform has no pickers. */
-        val None = NoteMedia({ _, _, _ -> }, { _, _, _ -> }, { _, _, _, _ -> })
+        val None = NoteMedia({ _, _ -> PhotoPick() }, { _, _ -> VoicePick() }, { _, _, _, _ -> })
     }
 }
 

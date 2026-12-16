@@ -22,6 +22,9 @@ import kotlinx.serialization.Serializable
 
 const val MAX_JAR_NAME = 40
 
+/** What every new jar is stored as; see [JarKind]. */
+private val KIND = JarKind.Beauty
+
 /** Who a new jar is with. */
 @Serializable
 sealed interface With {
@@ -38,7 +41,6 @@ data class NewJarForm(
     val with: With? = null,
     /** The mate picked for "One friend"; null sends a link. */
     val friend: Member? = null,
-    val kind: JarKind = JarKind.entries.first(),
     /** The jar's id for each version of this form that was sent: sending the same one again never makes a second jar. */
     val ids: Map<String, String> = emptyMap(),
 )
@@ -57,7 +59,6 @@ data class NewJarState(
     val name get() = form.name
     val with get() = form.with
     val friend get() = form.friend
-    val kind get() = form.kind
     val canStart get() = name.isNotBlank() && with != null && !creating && created == null
 }
 
@@ -117,8 +118,6 @@ class NewJarModel(
         f.copy(name = raw.replace('\n', ' ').take(MAX_JAR_NAME).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it })
     }
 
-    fun pickKind(k: JarKind) = edit { it.copy(kind = k) }
-
     fun pick(w: With) = edit { it.copy(with = w, friend = it.friend.takeIf { w == With.Friend }) }
 
     fun pickFriend(m: Member?) = edit { it.copy(with = With.Friend, friend = m) }
@@ -129,15 +128,15 @@ class NewJarModel(
         val with = s.with
         if (!s.canStart || with == null) return
         val name = s.name.trim()
-        val sent = "$with/${s.friend?.userId}/${s.kind.key}/$name"
+        val sent = "$with/${s.friend?.userId}/$name"
         val id = s.form.ids[sent] ?: Uuid.random().toString()
         _state.value = s.copy(form = s.form.copy(ids = s.form.ids + (sent to id)), creating = true, error = null)
         scope.launch {
             try {
                 val jar = when (with) {
-                    is With.Group -> jars.create(with.id, s.kind, Visibility.Circle, name, id)
-                    With.Friend -> jars.createDuo(s.kind, s.friend?.userId, name, id)
-                    With.Me -> jars.create(null, s.kind, Visibility.Private, name, id)
+                    is With.Group -> jars.create(with.id, KIND, Visibility.Circle, name, id)
+                    With.Friend -> jars.createDuo(KIND, s.friend?.userId, name, id)
+                    With.Me -> jars.create(null, KIND, Visibility.Private, name, id)
                 }
                 onStarted(jar.toHomeJar(_state.value, s.friend))
                 _state.value = _state.value.copy(created = jar)

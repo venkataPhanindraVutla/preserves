@@ -29,21 +29,15 @@ class HomeModelTest {
         myDropped = dropped, nextOpening = Instant.fromEpochSeconds(day * 86400),
     )
 
+    /** A jar added to, or one nobody has added to lately, does not move on its shelf. */
     @Test
-    fun ordersWaitingJarsFirst() = runTest {
-        jars.homeJars = listOf(
-            jar("done", true, 1), jar("late", false, 5), jar("songs", false, 2, JarKind.Songs),
-            jar("worries", false, 2, JarKind.Worries),
-        )
+    fun aJarKeepsItsPlaceWhateverIsAddedToIt() = runTest {
+        jars.homeJars = listOf(jar("c", false, 2).copy(name = "Goa"), jar("a", true, 5).copy(name = "Songs"), jar("b", false).copy(name = "Amma"))
         val m = HomeModel(jars, HomeCache(store, "u1"), this); advanceUntilIdle()
-        assertEquals(listOf("worries", "songs", "late", "done"), m.state.value.jars.map { it.id })
-    }
-
-    @Test
-    fun waitingJarsComeFirst() = runTest {
-        jars.homeJars = listOf(jar("a", true), jar("b", false))
-        val m = HomeModel(jars, HomeCache(store, "u1"), this); advanceUntilIdle()
-        assertEquals("b", m.state.value.jars[0].id)
+        assertEquals(listOf("b", "c", "a"), m.state.value.jars.map { it.id })
+        jars.homeJars = jars.homeJars.reversed().map { it.copy(myDropped = !it.myDropped, droppedCount = 4) }
+        m.refresh(); advanceUntilIdle()
+        assertEquals(listOf("b", "c", "a"), m.state.value.jars.map { it.id })
     }
 
     @Test
@@ -232,31 +226,10 @@ class HomeModelTest {
     }
 
     @Test
-    fun jarsOfOneKindAreInNameThenIdOrder() = runTest {
+    fun jarsAreInNameThenIdOrderWithNamelessOnesLast() = runTest {
         jars.homeJars = listOf(jar("3", true), jar("2", true).copy(name = "songs"), jar("1", true).copy(name = "Songs"), jar("0", true).copy(name = "Goa"), jar("9", true))
         val m = HomeModel(jars, HomeCache(store, "u1"), this); advanceUntilIdle()
-        assertEquals(listOf("3", "9", "0", "1", "2"), m.state.value.jars.map { it.id })
-    }
-
-    @Test
-    fun eachJarIsInOneSectionInAFixedOrder() {
-        val now = Instant.fromEpochSeconds(1_800_000_000)
-        val duo = jar("duo", false).copy(visibility = Visibility.Duo, code = "ABC123", memberCount = 1)
-        val list = listOf(
-            duo, duo.copy(id = "duoDone", myDropped = true), jar("done", true), jar("wait", false),
-            duo.copy(id = "joined", memberCount = 2, partnerName = "Priya"),
-            jar("open", true).copy(openedAt = now - 1.days, openedCount = 2),
-            duo.copy(id = "openDuo", openedAt = now - 1.days, openedCount = 1),
-            jar("openedLongAgo", true).copy(openedAt = now - 8.days, openedCount = 2),
-        )
-        assertEquals(
-            listOf(
-                HomeSection.OpenNow to listOf("open", "openDuo"), HomeSection.Waiting to listOf("wait", "joined"),
-                HomeSection.Added to listOf("done", "openedLongAgo"), HomeSection.NobodyJoined to listOf("duo", "duoDone"),
-            ),
-            homeSections(list, now).map { (s, js) -> s to js.map { it.id } },
-        )
-        assertEquals(listOf(HomeSection.Added), homeSections(listOf(jar("done", true)), now).map { it.first })
+        assertEquals(listOf("0", "1", "2", "3", "9"), m.state.value.jars.map { it.id })
     }
 
     @Test

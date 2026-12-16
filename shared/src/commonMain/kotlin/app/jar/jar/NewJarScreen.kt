@@ -48,28 +48,46 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jar.circle.Member
-import app.jar.note.JarKind
-import app.jar.seal.Openings
 import app.jar.ui.components.BackChevron
 import app.jar.ui.components.Backdrop
 import app.jar.ui.components.ChoiceChip
-import app.jar.ui.components.CornerSun
 import app.jar.ui.components.GroupLabel
 import app.jar.ui.components.JarField
 import app.jar.ui.components.PrimaryButton
 import app.jar.ui.components.TextAction
-import app.jar.ui.label
 import app.jar.ui.openingDate
 import app.jar.ui.text
 import app.jar.ui.theme.Jar as Theme
 import app.jar.ui.theme.JarDims
 import app.jar.ui.theme.LocalMotion
 import jar.shared.generated.resources.*
+import jar.shared.generated.resources.Res
+import jar.shared.generated.resources.newjar_close
+import jar.shared.generated.resources.newjar_friend
+import jar.shared.generated.resources.newjar_friend_sub
+import jar.shared.generated.resources.newjar_friend_sub_mates
+import jar.shared.generated.resources.newjar_group_alone
+import jar.shared.generated.resources.newjar_group_anyone
+import jar.shared.generated.resources.newjar_group_people
+import jar.shared.generated.resources.newjar_me
+import jar.shared.generated.resources.newjar_me_sub
+import jar.shared.generated.resources.newjar_name
+import jar.shared.generated.resources.newjar_seal_friend
+import jar.shared.generated.resources.newjar_seal_group
+import jar.shared.generated.resources.newjar_seal_me
+import jar.shared.generated.resources.newjar_send_link
+import jar.shared.generated.resources.newjar_start
+import jar.shared.generated.resources.newjar_start_group
+import jar.shared.generated.resources.newjar_start_neither
+import jar.shared.generated.resources.newjar_start_nobody
+import jar.shared.generated.resources.newjar_start_unnamed
+import jar.shared.generated.resources.newjar_title
+import jar.shared.generated.resources.newjar_who
+import kotlin.time.Instant
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
-/** Name it, say who it is with, pick what goes in. Every path goes straight to the jar; one with no friend yet offers Invite there. */
+/** Name it and say who it is with; anything can go in. Every path goes straight to the jar; one with no friend yet offers Invite there. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewJarScreen(model: NewJarModel, now: Instant, onOpenJar: (String) -> Unit, onStartGroup: () -> Unit, onClose: () -> Unit) {
@@ -88,14 +106,14 @@ fun NewJarScreen(model: NewJarModel, now: Instant, onOpenJar: (String) -> Unit, 
         val to = if (name.isEmpty()) 0 else whoTop
         scope.launch { if (still) scroll.scrollTo(to) else scroll.animateScrollTo(to) }
     }
-    Backdrop({ CornerSun(scroll) }) {
+    Backdrop {
         // The keyboard pushes the button up with it, so naming the jar and starting it needs no extra tap.
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = JarDims.listPad).padding(top = JarDims.tight, bottom = JarDims.gap), verticalArrangement = Arrangement.spacedBy(GAP)) {
-            Row(Modifier.offset(x = (-14).dp)) { BackChevron(onClose, stringResource(Res.string.newjar_close), Theme.colors.ink) }
+            BackChevron(onClose, stringResource(Res.string.newjar_close))
             Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(GAP)) {
                 Text(
                     stringResource(Res.string.newjar_title), Modifier.semantics { heading() },
-                    style = Theme.type.title.copy(fontSize = 28.sp, lineHeight = 31.sp, fontWeight = FontWeight.SemiBold),
+                    style = Theme.type.display,
                 )
                 JarField(
                     state.name, model::setName, stringResource(Res.string.newjar_name),
@@ -124,19 +142,13 @@ fun NewJarScreen(model: NewJarModel, now: Instant, onOpenJar: (String) -> Unit, 
                     }
                     if (state.groups.isEmpty()) TextAction(stringResource(Res.string.newjar_start_group), onStartGroup, Modifier.offset(x = (-8).dp))
                 }
-                Column {
-                    GroupLabel(stringResource(Res.string.newjar_what))
-                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JarKind.entries.forEach { k -> ChoiceChip(k.label(), k == state.kind, { model.pickKind(k) }) }
-                    }
-                }
                 val seal = when (state.with) {
                     null -> null
                     is With.Group -> Res.string.newjar_seal_group
                     With.Friend -> Res.string.newjar_seal_friend
                     With.Me -> Res.string.newjar_seal_me
                 }
-                if (seal != null) Text(stringResource(seal, openingDate(maxOf(now, Openings.start))), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
+                if (seal != null) Text(stringResource(seal, openingDate()), style = Theme.type.small.copy(color = Theme.colors.inkMuted))
             }
             // Beside the button, so a failed start is seen wherever the page is scrolled.
             state.error?.let { Text(it.text(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Theme.type.body) }
@@ -155,7 +167,7 @@ fun NewJarScreen(model: NewJarModel, now: Instant, onOpenJar: (String) -> Unit, 
 }
 
 private val GAP = 14.dp
-private val WhoShape = RoundedCornerShape(14.dp)
+private val WhoShape = RoundedCornerShape(20.dp)
 
 /** One choice of who the jar is with: a radio row, ringed when picked. */
 @Composable
@@ -163,11 +175,11 @@ private fun WhoRow(title: String, sub: String, on: Boolean, onPick: () -> Unit) 
     val c = Theme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(WhoShape).background(c.paper)
-            .border(if (on) 2.dp else 1.dp, if (on) c.ink else c.ink.copy(alpha = 0.14f), WhoShape)
+            .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.line, WhoShape)
             .selectable(on, role = Role.RadioButton, onClick = onPick).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(on, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.teal, unselectedColor = c.inkMuted))
+        RadioButton(on, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = c.accent, unselectedColor = c.inkMuted))
         Column(Modifier.weight(1f)) {
             Text(title, style = Theme.type.body.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold))
             if (sub.isNotEmpty()) Text(sub, style = Theme.type.small.copy(color = c.inkMuted))

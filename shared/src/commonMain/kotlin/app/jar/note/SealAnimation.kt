@@ -53,9 +53,9 @@ fun SealAnimation(onDone: () -> Unit, modifier: Modifier = Modifier) {
             },
         ) {
             val r = size.minDimension / 2
-            drawCircle(c.terracotta, r)
-            drawCircle(c.paper, r * 0.68f, style = Stroke(3.dp.toPx()))
-            drawCircle(c.paper, r * 0.12f)
+            drawCircle(c.accent, r)
+            drawCircle(c.onAccent, r * 0.68f, style = Stroke(3.dp.toPx()))
+            drawCircle(c.onAccent, r * 0.12f)
         }
     }
 }
