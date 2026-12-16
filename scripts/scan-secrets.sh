@@ -40,7 +40,7 @@ ALLOW_WORD=(
   "service_role|scripts/scan-secrets.sh"
 )
 # asha@gmail.com stays allowed: older commits in history still contain it (tests use asha@example.com now).
-EMAIL_ALLOW='^(admin@email\.com|(alice|bob|cara|dan|eve|gus|seed-[abc])@test\.in|asha@gmail\.com|user@evil\.test|venkataphanindravutla\.github\.io@evil\.example)$'
+EMAIL_ALLOW='^(admin@email\.com|(alice|bob|cara|dan|eve|gus|seed-[abc]|op[123])@test\.in|asha@gmail\.com|user@evil\.test|venkataphanindravutla\.github\.io@evil\.example)$'
 
 fail() { echo "scan error: $*" >&2; exit 2; }
 # cap OUTFILE MAXRC cmd...: run, keep stdout, abort the scan if the command fails (rc above MAXRC).
